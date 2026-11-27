@@ -79,13 +79,14 @@ const LiveStatsBanner = ({ stats }) => {
     }
   };
 
-  const rawTotal = Math.min(MAX_SIX_DIGIT_VALUE, stats?.total_internships ?? 1490);
-  const rawVisa = Math.min(MAX_SIX_DIGIT_VALUE, stats?.international_friendly_count ?? 1435);
-  const rawAi = Math.min(MAX_SIX_DIGIT_VALUE, stats?.ai_roles_count ?? 175);
-  const rawCompanies = Math.min(MAX_SIX_DIGIT_VALUE, stats?.companies_count ?? 493);
+  const isLoading = loading || !stats;
+  const rawTotal = Math.min(MAX_SIX_DIGIT_VALUE, stats?.total_internships ?? 0);
+  const rawVisa = Math.min(MAX_SIX_DIGIT_VALUE, stats?.international_friendly_count ?? 0);
+  const rawAi = Math.min(MAX_SIX_DIGIT_VALUE, stats?.ai_roles_count ?? 0);
+  const rawCompanies = Math.min(MAX_SIX_DIGIT_VALUE, stats?.companies_count ?? 0);
   const auditPassed = stats?.audit_summary?.passed_all_targets ?? true;
   const auditSampleSize = stats?.audit_summary?.sample_size ?? 120;
-  const updateTime = stats?.latest_update ? formatTime(stats.latest_update) : 'Just now';
+  const updateTime = stats?.latest_update ? formatTime(stats.latest_update) : (isLoading ? 'Syncing...' : 'Just now');
 
   // Synchronized continuous looping animated counters (3.6s smooth count-up + 2s pause)
   const animatedTotal = useAnimatedLoopingCounter(rawTotal, 3600, 2000, 85);
@@ -119,9 +120,13 @@ const LiveStatsBanner = ({ stats }) => {
               </div>
               <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-baseline gap-2 whitespace-nowrap">
                 {/* Fixed 6-digit display width (7ch including comma separator) */}
-                <span className="inline-block w-[6.5ch] text-left bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 text-3xl sm:text-4xl font-extrabold tabular-nums font-mono shrink-0">
-                  {animatedTotal.toLocaleString()}
-                </span>
+                {isLoading ? (
+                  <span className="inline-block w-[6.5ch] h-8 sm:h-9 rounded-lg bg-slate-200 dark:bg-slate-700 animate-pulse shrink-0" />
+                ) : (
+                  <span className="inline-block w-[6.5ch] text-left bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 text-3xl sm:text-4xl font-extrabold tabular-nums font-mono shrink-0">
+                    {animatedTotal.toLocaleString()}
+                  </span>
+                )}
                 <span className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-200">
                   Verified Internships
                 </span>
@@ -146,7 +151,11 @@ const LiveStatsBanner = ({ stats }) => {
                 <span>F-1 Visa</span>
               </div>
               <div className="inline-block w-[7.5ch] text-center sm:text-left text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums font-mono whitespace-nowrap">
-                {animatedVisa.toLocaleString()}+
+                {isLoading ? (
+                  <span className="inline-block w-12 h-6 rounded bg-slate-200 dark:bg-slate-700 animate-pulse align-middle" />
+                ) : (
+                  `${animatedVisa.toLocaleString()}+`
+                )}
               </div>
               <span className="text-[10px] text-slate-400 font-medium whitespace-nowrap">CPT/OPT Friendly</span>
             </div>
@@ -158,7 +167,11 @@ const LiveStatsBanner = ({ stats }) => {
                 <span>AI & LLM</span>
               </div>
               <div className="inline-block w-[7.5ch] text-center sm:text-left text-lg sm:text-xl font-black text-violet-600 dark:text-violet-400 tabular-nums font-mono whitespace-nowrap">
-                {animatedAi.toLocaleString()}+
+                {isLoading ? (
+                  <span className="inline-block w-12 h-6 rounded bg-slate-200 dark:bg-slate-700 animate-pulse align-middle" />
+                ) : (
+                  `${animatedAi.toLocaleString()}+`
+                )}
               </div>
               <span className="text-[10px] text-slate-400 font-medium whitespace-nowrap">GenAI / ML Grind</span>
             </div>
@@ -170,7 +183,11 @@ const LiveStatsBanner = ({ stats }) => {
                 <span>Companies</span>
               </div>
               <div className="inline-block w-[7.5ch] text-center sm:text-left text-lg sm:text-xl font-black text-blue-600 dark:text-blue-400 tabular-nums font-mono whitespace-nowrap">
-                {animatedCompanies.toLocaleString()}+
+                {isLoading ? (
+                  <span className="inline-block w-12 h-6 rounded bg-slate-200 dark:bg-slate-700 animate-pulse align-middle" />
+                ) : (
+                  `${animatedCompanies.toLocaleString()}+`
+                )}
               </div>
               <span className="text-[10px] text-slate-400 font-medium whitespace-nowrap">FAANG & Unicorns</span>
             </div>

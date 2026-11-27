@@ -1,5 +1,5 @@
 import React from 'react';
-import { MapPin, Building, Calendar, ExternalLink, Zap, Globe, ShieldCheck, CheckCircle2, Code2, Sparkles, AlertTriangle } from 'lucide-react';
+import { MapPin, Building, Calendar, ExternalLink, Zap, Globe, ShieldCheck, CheckCircle2, Code2, Sparkles, AlertTriangle, Bookmark, Check } from 'lucide-react';
 
 const SOURCE_TIER_BADGES = {
     official_api: {
@@ -82,7 +82,7 @@ const VISA_STATUS_BADGES = {
     },
 };
 
-const InternshipCard = ({ internship }) => {
+const InternshipCard = ({ internship, isSaved = false, isApplied = false, onToggleSave, onToggleApplied }) => {
     const formatDate = (dateString) => {
         if (!dateString) return null;
         try {
@@ -135,7 +135,11 @@ const InternshipCard = ({ internship }) => {
     const preferredSkills = internship.preferred_skills;
 
     return (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 border border-slate-200/80 dark:border-slate-700/80 group h-full flex flex-col relative hover:border-blue-300 dark:hover:border-slate-600">
+        <div className={`bg-white dark:bg-slate-800 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 border group h-full flex flex-col relative ${
+            isApplied
+                ? 'border-emerald-300/80 dark:border-emerald-800/80 opacity-90'
+                : 'border-slate-200/80 dark:border-slate-700/80 hover:border-blue-300 dark:hover:border-slate-600'
+        }`}>
             <div className="p-5 flex-1 flex flex-col">
                 {/* Header Row: Full-width for Logo + Job Title + Company so long role titles never get squeezed */}
                 <div className="flex items-start gap-3 mb-3">
@@ -305,16 +309,47 @@ const InternshipCard = ({ internship }) => {
                     </span>
                 </div>
 
-                {/* Card Footer: Industry & Direct Dedicated Apply Link */}
-                <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-700/80 pt-3 mt-auto">
-                    <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                        {internship.industry || 'Tech'}
-                    </span>
+                {/* Card Footer: Industry, Tracker Actions & Direct Dedicated Apply Link */}
+                <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-700/80 pt-3 mt-auto">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider truncate">
+                            {internship.industry || 'Tech'}
+                        </span>
+                        {onToggleSave && (
+                            <button
+                                type="button"
+                                onClick={() => onToggleSave(internship)}
+                                title={isSaved ? 'Remove from Saved' : 'Save role'}
+                                className={`p-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                                    isSaved
+                                        ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800'
+                                        : 'bg-slate-50 text-slate-400 border-slate-200/80 hover:text-amber-600 hover:border-amber-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600'
+                                }`}
+                            >
+                                <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                            </button>
+                        )}
+                        {onToggleApplied && (
+                            <button
+                                type="button"
+                                onClick={() => onToggleApplied(internship)}
+                                title={isApplied ? 'Marked as Applied' : 'Mark as Applied'}
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                                    isApplied
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                                        : 'bg-slate-50 text-slate-500 border-slate-200/80 hover:text-emerald-600 hover:border-emerald-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600'
+                                }`}
+                            >
+                                <Check className="w-3 h-3" />
+                                <span>{isApplied ? 'Applied' : 'Mark Applied'}</span>
+                            </button>
+                        )}
+                    </div>
                     <a
                         href={internship.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-sm font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline"
+                        className="inline-flex items-center gap-1.5 text-sm font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline shrink-0"
                     >
                         Apply Direct
                         <ExternalLink className="w-3.5 h-3.5" />

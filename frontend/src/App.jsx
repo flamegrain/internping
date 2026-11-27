@@ -6,6 +6,7 @@ import LiveStatsBanner from './components/LiveStatsBanner';
 import QuickFilterNav from './components/QuickFilterNav';
 import EmailSubscription from './components/EmailSubscription';
 import useDarkMode from './hooks/useDarkMode';
+import { useJobTracker, getJobKey } from './hooks/useJobTracker';
 import { 
   LayoutGrid, 
   Sparkles, 
@@ -16,7 +17,10 @@ import {
   ChevronRight,
   Briefcase,
   Github,
-  Flame
+  Flame,
+  Bookmark,
+  CheckCircle2,
+  EyeOff
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
@@ -33,6 +37,18 @@ function App() {
   const [sources, setSources] = useState([]);
   const [stats, setStats] = useState(null);
   const [theme, toggleTheme] = useDarkMode();
+  const [trackerTab, setTrackerTab] = useState('all'); // 'all' | 'saved' | 'applied'
+  const [hideApplied, setHideApplied] = useState(false);
+  const {
+    savedList,
+    appliedList,
+    savedCount,
+    appliedCount,
+    isSaved,
+    isApplied,
+    toggleSave,
+    toggleApplied,
+  } = useJobTracker();
 
   const [filters, setFilters] = useState({
     location: '',
@@ -151,6 +167,14 @@ function App() {
   };
 
   const totalPages = Math.ceil(total / ITEMS_PER_PAGE) || 1;
+  const displayedInternships =
+    trackerTab === 'saved'
+      ? savedList
+      : trackerTab === 'applied'
+      ? appliedList
+      : hideApplied
+      ? internships.filter((item) => !isApplied(item))
+      : internships;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 flex flex-col font-sans">
@@ -274,6 +298,62 @@ function App() {
           onReset={handleResetFilters}
         />
 
+        {/* Local Job Tracker Bar (Saved / Applied / Hide Applied) */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 px-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setTrackerTab('all')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                trackerTab === 'all'
+                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+              }`}
+            >
+              All Verified
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrackerTab('saved')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                trackerTab === 'saved'
+                  ? 'bg-amber-500 text-white border-amber-500'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-300'
+              }`}
+            >
+              <Bookmark className="w-3.5 h-3.5" />
+              <span>Saved ({savedCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrackerTab('applied')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                trackerTab === 'applied'
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Applied ({appliedCount})</span>
+            </button>
+          </div>
+
+          {trackerTab === 'all' && appliedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setHideApplied((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                hideApplied
+                  ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
+                  : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-700'
+              }`}
+            >
+              <EyeOff className="w-3.5 h-3.5" />
+              <span>{hideApplied ? 'Showing Unapplied Only' : 'Hide Applied'}</span>
+            </button>
+          )}
+        </div>
+
         {/* Results Section */}
         {error ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
@@ -291,7 +371,7 @@ function App() {
           </div>
         ) : (
           <>
-            {loading ? (
+            {loading && trackerTab === 'all' ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 animate-pulse">
                 {[...Array(6)].map((_, i) => (
                   <div
@@ -300,50 +380,74 @@ function App() {
                   ></div>
                 ))}
               </div>
-            ) : internships.length === 0 ? (
+            ) : displayedInternships.length === 0 ? (
               <div className="text-center py-20 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-8 shadow-xs">
                 <Briefcase className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">No Matching Roles Found</h3>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {trackerTab === 'saved'
+                    ? 'No Saved Roles Yet'
+                    : trackerTab === 'applied'
+                    ? 'No Applied Roles Yet'
+                    : 'No Matching Roles Found'}
+                </h3>
                 <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 mb-4">
-                  Try adjusting your keywords, expanding your location, or clearing filters.
+                  {trackerTab === 'all'
+                    ? 'Try adjusting your keywords, expanding your location, or clearing filters.'
+                    : 'Use the bookmark or Mark Applied buttons on any card to track your applications locally.'}
                 </p>
                 <button
-                  onClick={handleResetFilters}
+                  onClick={() => {
+                    if (trackerTab !== 'all') {
+                      setTrackerTab('all');
+                    } else {
+                      handleResetFilters();
+                    }
+                  }}
                   className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer shadow-xs"
                 >
-                  Reset All Filters
+                  {trackerTab !== 'all' ? 'Back to All Verified' : 'Reset All Filters'}
                 </button>
               </div>
             ) : (
               <>
-                <div className="mb-4 flex items-center justify-between text-xs sm:text-sm text-slate-500 dark:text-slate-400 px-1">
-                  <div>
-                    Showing{' '}
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {(page - 1) * ITEMS_PER_PAGE + 1}
-                    </span>{' '}
-                    -{' '}
-                    <span className="font-bold text-slate-900 dark:text-white">
-                      {Math.min(page * ITEMS_PER_PAGE, total)}
-                    </span>{' '}
-                    of <span className="font-extrabold text-blue-600 dark:text-blue-400">{total}</span> verified openings
-                  </div>
-                  {totalPages > 1 && (
-                    <div className="hidden sm:block font-medium">
-                      Page {page} of {totalPages}
+                {trackerTab === 'all' && (
+                  <div className="mb-4 flex items-center justify-between text-xs sm:text-sm text-slate-500 dark:text-slate-400 px-1">
+                    <div>
+                      Showing{' '}
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {(page - 1) * ITEMS_PER_PAGE + 1}
+                      </span>{' '}
+                      -{' '}
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {Math.min(page * ITEMS_PER_PAGE, total)}
+                      </span>{' '}
+                      of <span className="font-extrabold text-blue-600 dark:text-blue-400">{total}</span> verified openings
                     </div>
-                  )}
-                </div>
+                    {totalPages > 1 && (
+                      <div className="hidden sm:block font-medium">
+                        Page {page} of {totalPages}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Job Cards Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {internships.map((internship) => (
-                    <InternshipCard key={internship.id} internship={internship} />
+                  {displayedInternships.map((internship) => (
+                    <InternshipCard
+                      key={getJobKey(internship)}
+                      internship={internship}
+                      isSaved={isSaved(internship)}
+                      isApplied={isApplied(internship)}
+                      onToggleSave={toggleSave}
+                      onToggleApplied={toggleApplied}
+                    />
                   ))}
                 </div>
 
                 {/* Pagination Controls */}
-                <div className="mt-12 flex items-center justify-center gap-3">
+                {trackerTab === 'all' && (
+                  <div className="mt-12 flex items-center justify-center gap-3">
                   <button
                     onClick={() => handlePageChange(page - 1)}
                     disabled={page === 1}
@@ -365,7 +469,8 @@ function App() {
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
-                </div>
+                  </div>
+                )}
               </>
             )}
           </>
