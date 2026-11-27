@@ -1,5 +1,7 @@
-import requests
 import logging
+import random
+import time
+import requests
 from datetime import datetime
 
 try:
@@ -36,7 +38,21 @@ def crawl_microsoft(source_config):
 
         try:
             logging.info(f"Fetching Microsoft jobs starting from {start}...")
-            response = requests.get(search_api_url, headers=headers, params=params, timeout=30)
+            response = None
+            for attempt in range(4):
+                response = requests.get(search_api_url, headers=headers, params=params, timeout=30)
+                if response.status_code == 429 or response.status_code >= 500:
+                    retry_after = response.headers.get("Retry-After")
+                    if retry_after and retry_after.isdigit():
+                        delay = min(30.0, float(retry_after))
+                    else:
+                        delay = min(30.0, (2 ** attempt) * 3.0 + random.uniform(0.5, 2.0))
+                    logging.warning(f"Microsoft API returned {response.status_code} (attempt {attempt + 1}/4), backing off {delay:.1f}s...")
+                    if attempt < 3:
+                        time.sleep(delay)
+                        continue
+                break
+
             response.raise_for_status()
             data = response.json()
 
@@ -102,6 +118,8 @@ def crawl_microsoft(source_config):
 
         except Exception as e:
             logging.error(f"Error fetching Microsoft jobs (start={start}): {e}")
+            if start == 0:
+                raise RuntimeError(f"Microsoft API failed on initial page: {e}") from e
             break
 
     logging.info(f"Microsoft crawl complete. Found {len(internships)} verified student jobs.")

@@ -1,0 +1,46 @@
+name: Daily Internship Sync & Quality Audit
+
+on:
+  schedule:
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-and-audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Sync verified sources and prune stale postings
+        run: python backend/sync_verified_sources.py --prune-stale
+
+      - name: Run 120-sample stratified data quality audit
+        run: |
+          python backend/audit_data_quality.py
+          python -c "import json, sys; data = json.load(open('backend/data_quality_audit.json')); assert data.get('passed_all_targets') is True, 'Data quality audit failed!'"
+
+      - name: Commit and push updated database
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/database.db backend/data_quality_audit.json
+          if git diff --staged --quiet; then
+            echo "No database changes to commit."
+          else
+            git commit -m "chore(data): automated daily sync & audit ($(date -u +'%Y-%m-%d'))"
+            git push
+          fi

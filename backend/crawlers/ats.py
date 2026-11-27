@@ -3,9 +3,10 @@ import json
 import logging
 import re
 import requests
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Set
 
 try:
     from data_quality import (
@@ -259,7 +260,7 @@ def crawl_lever(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
     return internships
 
 
-def crawl_workday(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
+def crawl_workday(source_config: Dict[str, Any], known_urls: Optional[Set[str]] = None) -> List[Dict[str, Any]]:
     """
     Fetch verified internship postings directly from a company's public Workday CXS API:
     POST {host}/wday/cxs/{tenant}/{client_id}/jobs
@@ -304,10 +305,13 @@ def crawl_workday(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
     seen_paths = set()
     raw_postings = []
 
+    session = requests.Session()
+    session.headers.update(headers)
+
     for term in search_terms:
         payload = {"limit": 20, "offset": 0, "searchText": term}
         try:
-            resp = requests.post(api_jobs_url, json=payload, headers=headers, timeout=20)
+            resp = session.post(api_jobs_url, json=payload, timeout=20)
             if resp.status_code != 200:
                 continue
             data = resp.json()
@@ -332,13 +336,11 @@ def crawl_workday(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
         "philippines", "costa rica", "malaysia",
     ]
 
+    candidates = []
     for p in raw_postings:
         title = (p.get("title") or "").strip()
-        if not title:
-            continue
-
         ext_path = p.get("externalPath")
-        if not ext_path:
+        if not title or not ext_path:
             continue
 
         loc_text = (p.get("locationsText") or "United States").strip()
@@ -348,22 +350,36 @@ def crawl_workday(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
         ):
             continue
 
+        guess_url = canonicalize_url(f"{host}/en-US/{client_id}{ext_path}")
+        if known_urls and guess_url in known_urls:
+            internships.append({
+                "company": company_name,
+                "role": title,
+                "location": loc_text,
+                "url": guess_url,
+                "touch_only": True,
+            })
+            continue
+        candidates.append((title, ext_path, loc_text))
+
+    def _fetch_workday_detail(cand):
+        title, ext_path, loc_text = cand
         detail_api_url = f"{cxs_base}{ext_path}"
         try:
-            d_resp = requests.get(detail_api_url, headers=headers, timeout=15)
+            d_resp = session.get(detail_api_url, timeout=15)
             if d_resp.status_code != 200:
-                continue
+                return None
             info = d_resp.json().get("jobPostingInfo", {})
         except Exception as e:
             logging.warning(f"[Workday ATS] Error fetching detail for {title}: {e}")
-            continue
+            return None
 
         desc_html = info.get("jobDescription") or ""
         plain_text = _strip_html(desc_html)
 
         job_type = classify_job_type(title, plain_text)
         if job_type == "non_student":
-            continue
+            return None
 
         job_location = (info.get("location") or loc_text).strip()
         raw_job_url = info.get("externalUrl") or f"{host}/en-US/{client_id}{ext_path}"
@@ -371,7 +387,7 @@ def crawl_workday(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
 
         is_valid_url, _ = is_dedicated_job_detail_url(job_url)
         if not is_valid_url:
-            continue
+            return None
 
         comp = extract_structured_compensation(plain_text)
         skills = extract_structured_skills(plain_text)
@@ -406,43 +422,49 @@ def crawl_workday(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
                 if m_days:
                     posted_at = (now - timedelta(days=int(m_days.group(1)))).replace(hour=0, minute=0, second=0, microsecond=0)
 
-        internships.append(
-            {
-                "company": company_name,
-                "role": title,
-                "location": job_location,
-                "url": job_url,
-                "industry": industry,
-                "job_type": job_type,
-                "role_category": role_category,
-                "category_evidence": category_evidence,
-                "ai_label": role_category == "ai_ml",
-                "posted_at": posted_at,
-                "salary": comp["salary"],
-                "salary_min": comp["salary_min"],
-                "salary_max": comp["salary_max"],
-                "salary_period": comp["salary_period"],
-                "currency": comp["currency"],
-                "requirements": skills["required_skills"],
-                "required_skills": skills["required_skills"],
-                "preferred_skills": skills["preferred_skills"],
-                "extraction_evidence": json.dumps(evidence_dict) if evidence_dict else None,
-                "visa_status": visa_info["visa_status"],
-                "visa_evidence": visa_info["visa_evidence"],
-                "visa_source_url": visa_info["visa_source_url"],
-                "visa_verified_at": visa_info["visa_verified_at"],
-                "logo_url": logo_url,
-                "source": source_config.get("id", f"workday_{tenant}"),
-                "source_type": "public_ats",
-                "status": "active",
-            }
-        )
+        return {
+            "company": company_name,
+            "role": title,
+            "location": job_location,
+            "url": job_url,
+            "industry": industry,
+            "job_type": job_type,
+            "role_category": role_category,
+            "category_evidence": category_evidence,
+            "ai_label": role_category == "ai_ml",
+            "posted_at": posted_at,
+            "salary": comp["salary"],
+            "salary_min": comp["salary_min"],
+            "salary_max": comp["salary_max"],
+            "salary_period": comp["salary_period"],
+            "currency": comp["currency"],
+            "requirements": skills["required_skills"],
+            "required_skills": skills["required_skills"],
+            "preferred_skills": skills["preferred_skills"],
+            "extraction_evidence": json.dumps(evidence_dict) if evidence_dict else None,
+            "visa_status": visa_info["visa_status"],
+            "visa_evidence": visa_info["visa_evidence"],
+            "visa_source_url": visa_info["visa_source_url"],
+            "visa_verified_at": visa_info["visa_verified_at"],
+            "logo_url": logo_url,
+            "source": source_config.get("id", f"workday_{tenant}"),
+            "source_type": "public_ats",
+            "status": "active",
+        }
 
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = [executor.submit(_fetch_workday_detail, c) for c in candidates]
+        for fut in as_completed(futures):
+            res = fut.result()
+            if res:
+                internships.append(res)
+
+    session.close()
     logging.info(f"[Workday ATS] Found {len(internships)} verified student roles for {company_name}")
     return internships
 
 
-def crawl_smartrecruiters(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
+def crawl_smartrecruiters(source_config: Dict[str, Any], known_urls: Optional[Set[str]] = None) -> List[Dict[str, Any]]:
     """
     Fetch verified internship postings directly from a company's public SmartRecruiters API:
     https://api.smartrecruiters.com/v1/companies/{company_identifier}/postings
@@ -472,10 +494,12 @@ def crawl_smartrecruiters(source_config: Dict[str, Any]) -> List[Dict[str, Any]]
 
     raw_jobs = []
     seen_ids = set()
+    session = requests.Session()
+    session.headers.update(headers)
 
-    for query_param in ["?limit=100&q=intern", "?limit=100&q=co-op", "?limit=100"]:
+    for query_param in ["?limit=100&q=intern", "?limit=100&q=co-op", "?limit=100&q=summer"]:
         try:
-            resp = requests.get(f"{base_api}{query_param}", headers=headers, timeout=20)
+            resp = session.get(f"{base_api}{query_param}", timeout=20)
             if resp.status_code == 200:
                 data = resp.json()
                 for j in data.get("content", []):
@@ -487,23 +511,18 @@ def crawl_smartrecruiters(source_config: Dict[str, Any]) -> List[Dict[str, Any]]
             logging.warning(f"[SmartRecruiters ATS] Error fetching list for {company_name}: {e}")
 
     internships: List[Dict[str, Any]] = []
-    non_us_markers = [
-        "uk", "london", "dublin", "ireland", "germany", "berlin", "munich",
-        "france", "paris", "india", "bangalore", "bengaluru", "hyderabad",
-        "singapore", "tokyo", "japan", "australia", "sydney", "brazil",
-        "são paulo", "sao paulo", "poland", "warsaw", "krakow", "spain",
-        "madrid", "barcelona", "netherlands", "amsterdam", "israel", "tel aviv",
-        "korea", "seoul", "china", "beijing", "shanghai", "taiwan", "taipei",
-        "mexico", "romania", "bucharest", "serbia", "belgrade", "zurich", "switzerland",
-        "philippines", "costa rica", "malaysia",
-    ]
+    candidates = []
 
     for job in raw_jobs:
         title = (job.get("name") or "").strip()
-        if not title:
+        job_id = job.get("id")
+        if not title or not job_id:
             continue
 
-        job_id = job.get("id")
+        # Fast pre-filter: skip obvious non-student titles before making detail HTTP calls
+        if classify_job_type(title) == "non_student":
+            continue
+
         loc_obj = job.get("location") or {}
         country_code = (loc_obj.get("country") or "").lower()
         full_loc = loc_obj.get("fullLocation") or f"{loc_obj.get('city', '')}, {loc_obj.get('region', '')}, {country_code}".strip(", ")
@@ -514,15 +533,34 @@ def crawl_smartrecruiters(source_config: Dict[str, Any]) -> List[Dict[str, Any]]
         ):
             continue
 
+        job_url = canonicalize_url(f"https://jobs.smartrecruiters.com/{company_id}/{job_id}")
+        is_valid_url, _ = is_dedicated_job_detail_url(job_url)
+        if not is_valid_url:
+            continue
+
+        if known_urls and job_url in known_urls:
+            internships.append({
+                "company": company_name,
+                "role": title,
+                "location": full_loc or "United States",
+                "url": job_url,
+                "touch_only": True,
+            })
+            continue
+
+        candidates.append((title, job_id, full_loc, job_url))
+
+    def _fetch_sr_detail(cand):
+        title, job_id, full_loc, job_url = cand
         detail_url = f"{base_api}/{job_id}"
         try:
-            d_resp = requests.get(detail_url, headers=headers, timeout=15)
+            d_resp = session.get(detail_url, timeout=15)
             if d_resp.status_code != 200:
-                continue
+                return None
             det = d_resp.json()
         except Exception as e:
             logging.warning(f"[SmartRecruiters ATS] Error fetching detail for {title}: {e}")
-            continue
+            return None
 
         job_ad = det.get("jobAd") or {}
         sections = job_ad.get("sections") or {}
@@ -539,12 +577,7 @@ def crawl_smartrecruiters(source_config: Dict[str, Any]) -> List[Dict[str, Any]]
 
         job_type = classify_job_type(title, full_plain)
         if job_type == "non_student":
-            continue
-
-        job_url = canonicalize_url(f"https://jobs.smartrecruiters.com/{company_id}/{job_id}")
-        is_valid_url, _ = is_dedicated_job_detail_url(job_url)
-        if not is_valid_url:
-            continue
+            return None
 
         comp = extract_structured_compensation(full_plain)
         skills = extract_structured_skills(qualifications_plain or full_plain)
@@ -567,37 +600,43 @@ def crawl_smartrecruiters(source_config: Dict[str, Any]) -> List[Dict[str, Any]]
             except Exception:
                 posted_at = None
 
-        internships.append(
-            {
-                "company": company_name,
-                "role": title,
-                "location": full_loc or "United States",
-                "url": job_url,
-                "industry": industry,
-                "job_type": job_type,
-                "role_category": role_category,
-                "category_evidence": category_evidence,
-                "ai_label": role_category == "ai_ml",
-                "posted_at": posted_at,
-                "salary": comp["salary"],
-                "salary_min": comp["salary_min"],
-                "salary_max": comp["salary_max"],
-                "salary_period": comp["salary_period"],
-                "currency": comp["currency"],
-                "requirements": skills["required_skills"],
-                "required_skills": skills["required_skills"],
-                "preferred_skills": skills["preferred_skills"],
-                "extraction_evidence": json.dumps(evidence_dict) if evidence_dict else None,
-                "visa_status": visa_info["visa_status"],
-                "visa_evidence": visa_info["visa_evidence"],
-                "visa_source_url": visa_info["visa_source_url"],
-                "visa_verified_at": visa_info["visa_verified_at"],
-                "logo_url": logo_url,
-                "source": source_config.get("id", f"smartrecruiters_{company_id}"),
-                "source_type": "public_ats",
-                "status": "active",
-            }
-        )
+        return {
+            "company": company_name,
+            "role": title,
+            "location": full_loc or "United States",
+            "url": job_url,
+            "industry": industry,
+            "job_type": job_type,
+            "role_category": role_category,
+            "category_evidence": category_evidence,
+            "ai_label": role_category == "ai_ml",
+            "posted_at": posted_at,
+            "salary": comp["salary"],
+            "salary_min": comp["salary_min"],
+            "salary_max": comp["salary_max"],
+            "salary_period": comp["salary_period"],
+            "currency": comp["currency"],
+            "requirements": skills["required_skills"],
+            "required_skills": skills["required_skills"],
+            "preferred_skills": skills["preferred_skills"],
+            "extraction_evidence": json.dumps(evidence_dict) if evidence_dict else None,
+            "visa_status": visa_info["visa_status"],
+            "visa_evidence": visa_info["visa_evidence"],
+            "visa_source_url": visa_info["visa_source_url"],
+            "visa_verified_at": visa_info["visa_verified_at"],
+            "logo_url": logo_url,
+            "source": source_config.get("id", f"smartrecruiters_{company_id}"),
+            "source_type": "public_ats",
+            "status": "active",
+        }
 
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futures = [executor.submit(_fetch_sr_detail, c) for c in candidates]
+        for fut in as_completed(futures):
+            res = fut.result()
+            if res:
+                internships.append(res)
+
+    session.close()
     logging.info(f"[SmartRecruiters ATS] Found {len(internships)} verified student roles for {company_name}")
     return internships

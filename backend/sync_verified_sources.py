@@ -170,6 +170,16 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         return "rejected"
 
     clean_url = dq.canonicalize_url(raw_url)
+    now_iso = datetime.utcnow().isoformat()
+
+    if item.get("touch_only"):
+        cur.execute(
+            "UPDATE internship SET last_verified_at = ? WHERE url = ? OR url = ?",
+            (now_iso, clean_url, raw_url),
+        )
+        if cur.rowcount > 0:
+            return "merged"
+
     is_valid_url, _ = dq.is_dedicated_job_detail_url(clean_url)
     incoming_status = item.get("status", "active")
     if not is_valid_url:
@@ -473,10 +483,19 @@ def main():
         return
 
     simplify_only = "--simplify-only" in sys.argv
+    prune_stale = "--prune-stale" in sys.argv
+    sync_started_iso = datetime.utcnow().isoformat()
+
+    # Preload known URLs per source for incremental ATS skipping
+    known_urls_by_source = {}
+    for row in cur.execute("SELECT source, url FROM internship WHERE status = 'active' AND extraction_evidence IS NOT NULL").fetchall():
+        known_urls_by_source.setdefault(row["source"], set()).add(row["url"])
 
     with open(SOURCES_PATH, "r") as f:
         sources = json.load(f)
     sources.sort(key=lambda s: dq.SOURCE_PRIORITY.get(s.get("source_type", "official_portal"), 50), reverse=True)
+
+    succeeded_sources = []
 
     for src in sources:
         if not src.get("enabled", True):
@@ -493,29 +512,64 @@ def main():
 
         logging.info(f"Syncing [{src_tier}] {src_name} ({src_id})...")
         try:
+            count = 0
             if src_type == "github_readme":
-                crawl_simplify_readme(src, cur)
+                fetched, _, _, _ = crawl_simplify_readme(src, cur)
+                count = fetched
             elif src_type == "greenhouse_ats":
-                for item in crawl_greenhouse(src):
+                items = crawl_greenhouse(src)
+                for item in items:
                     upsert_sqlite_row(cur, item, src_id, src_tier)
+                count = len(items)
             elif src_type == "lever_ats":
-                for item in crawl_lever(src):
+                items = crawl_lever(src)
+                for item in items:
                     upsert_sqlite_row(cur, item, src_id, src_tier)
+                count = len(items)
             elif src_type == "workday_ats":
-                for item in crawl_workday(src):
+                items = crawl_workday(src, known_urls=known_urls_by_source.get(src_id))
+                for item in items:
                     upsert_sqlite_row(cur, item, src_id, src_tier)
+                count = len(items)
             elif src_type == "smartrecruiters_ats":
-                for item in crawl_smartrecruiters(src):
+                items = crawl_smartrecruiters(src, known_urls=known_urls_by_source.get(src_id))
+                for item in items:
                     upsert_sqlite_row(cur, item, src_id, src_tier)
+                count = len(items)
             elif src_type == "microsoft_official":
-                for item in crawl_microsoft(src):
+                items = crawl_microsoft(src)
+                for item in items:
                     upsert_sqlite_row(cur, item, src_id, src_tier)
+                count = len(items)
             elif src_type == "morgan_stanley_official":
-                for item in crawl_morgan_stanley(src):
+                items = crawl_morgan_stanley(src)
+                for item in items:
                     upsert_sqlite_row(cur, item, src_id, src_tier)
+                count = len(items)
+
+            if count > 0:
+                succeeded_sources.append(src_id)
             conn.commit()
         except Exception as e:
             logging.error(f"Error syncing {src_name}: {e}")
+
+    if prune_stale and succeeded_sources:
+        placeholders = ",".join("?" for _ in succeeded_sources)
+        cur.execute(
+            f"""
+            DELETE FROM internship
+            WHERE status != 'active'
+               OR job_type = 'non_student'
+               OR (source IN ({placeholders}) AND last_verified_at < ?)
+            """,
+            (*succeeded_sources, sync_started_iso),
+        )
+        pruned = cur.rowcount
+        conn.commit()
+        if pruned > 0:
+            cur.execute("VACUUM")
+            conn.commit()
+        logging.info(f"[prune-stale] Removed {pruned} expired/unverified rows across {len(succeeded_sources)} succeeded sources.")
 
     conn.close()
 
