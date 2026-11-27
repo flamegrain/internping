@@ -44,7 +44,7 @@ CRAWLER_STATUS_FILE = os.path.join(os.path.dirname(__file__), "crawler_status.js
 
 # Import specialized crawlers
 try:
-    from crawlers.ats import crawl_greenhouse, crawl_lever, crawl_workday, crawl_smartrecruiters
+    from crawlers.ats import crawl_greenhouse, crawl_lever, crawl_workday, crawl_smartrecruiters, crawl_ashby
 except ImportError:
     from backend.crawlers.ats import crawl_greenhouse, crawl_lever, crawl_workday, crawl_smartrecruiters
 
@@ -579,6 +579,8 @@ def _run_collector_for_source(source: Dict[str, Any]) -> List[Dict[str, Any]]:
         return crawl_workday(source)
     if source_type == "smartrecruiters_ats":
         return crawl_smartrecruiters(source)
+    if source_type == "ashby_ats":
+        return crawl_ashby(source)
     if source_type == "microsoft_official" and crawl_microsoft:
         return crawl_microsoft(source)
     if source_type == "morgan_stanley_official" and crawl_morgan_stanley:

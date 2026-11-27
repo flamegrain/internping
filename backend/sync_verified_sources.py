@@ -17,7 +17,7 @@ import requests
 from bs4 import BeautifulSoup
 
 import data_quality as dq
-from crawlers.ats import crawl_greenhouse, crawl_lever, crawl_workday, crawl_smartrecruiters
+from crawlers.ats import crawl_greenhouse, crawl_lever, crawl_workday, crawl_smartrecruiters, crawl_ashby
 from crawlers.microsoft import crawl_microsoft
 from crawlers.morgan_stanley import crawl_morgan_stanley
 
@@ -237,6 +237,22 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         """,
         (c_key, clean_url, raw_url),
     ).fetchone()
+
+    if not ex:
+        req_id = dq.extract_requisition_id(clean_url)
+        if req_id:
+            ex = cur.execute(
+                """
+                SELECT id, source, source_type, sources_list, url, salary, salary_min, salary_max,
+                       salary_period, currency, required_skills, preferred_skills, extraction_evidence,
+                       visa_status, visa_evidence, visa_source_url, visa_verified_at,
+                       posted_at, first_seen_at, status, status_authority, role_category, category_evidence
+                FROM internship
+                WHERE LOWER(company) = LOWER(?) AND url LIKE ?
+                LIMIT 1
+                """,
+                (company, f"%{req_id}%"),
+            ).fetchone()
 
     if ex:
         ex_id = ex["id"]
@@ -507,7 +523,7 @@ def main():
 
         if simplify_only and src_type != "github_readme":
             continue
-        if src_type not in ("greenhouse_ats", "lever_ats", "workday_ats", "smartrecruiters_ats", "microsoft_official", "morgan_stanley_official", "github_readme"):
+        if src_type not in ("greenhouse_ats", "lever_ats", "workday_ats", "smartrecruiters_ats", "ashby_ats", "microsoft_official", "morgan_stanley_official", "github_readme"):
             continue
 
         logging.info(f"Syncing [{src_tier}] {src_name} ({src_id})...")
@@ -533,6 +549,11 @@ def main():
                 count = len(items)
             elif src_type == "smartrecruiters_ats":
                 items = crawl_smartrecruiters(src, known_urls=known_urls_by_source.get(src_id))
+                for item in items:
+                    upsert_sqlite_row(cur, item, src_id, src_tier)
+                count = len(items)
+            elif src_type == "ashby_ats":
+                items = crawl_ashby(src)
                 for item in items:
                     upsert_sqlite_row(cur, item, src_id, src_tier)
                 count = len(items)

@@ -640,3 +640,154 @@ def crawl_smartrecruiters(source_config: Dict[str, Any], known_urls: Optional[Se
     session.close()
     logging.info(f"[SmartRecruiters ATS] Found {len(internships)} verified student roles for {company_name}")
     return internships
+
+
+def crawl_ashby(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """
+    Fetch verified internship postings directly from a company's public Ashby Job Board API:
+    https://api.ashbyhq.com/posting-api/job-board/{board_name}?includeCompensation=true
+    """
+    board_name = source_config.get("board_name") or source_config.get("board_token")
+    if not board_name and source_config.get("url"):
+        m = re.search(r"job-board/([^/?#]+)", source_config["url"])
+        if m:
+            board_name = m.group(1)
+
+    company_name = source_config.get("company") or source_config.get("name", "").replace(" (Ashby ATS)", "")
+    industry = source_config.get("industry", "Technology")
+    logo_url = resolve_logo_url(company_name, source_config.get("logo_url"))
+
+    if not board_name:
+        logging.error(f"[Ashby ATS] Missing board_name for {company_name}")
+        return []
+
+    api_url = f"https://api.ashbyhq.com/posting-api/job-board/{board_name}?includeCompensation=true"
+    logging.info(f"[Ashby ATS] Fetching {company_name} from {api_url}")
+
+    resp = requests.get(api_url, timeout=25)
+    resp.raise_for_status()
+    data = resp.json()
+    raw_jobs = data.get("jobs", [])
+
+    non_us_markers = [
+        "uk", "london", "dublin", "ireland", "germany", "berlin", "munich",
+        "france", "paris", "india", "bangalore", "bengaluru", "hyderabad",
+        "singapore", "tokyo", "japan", "australia", "sydney", "brazil",
+        "poland", "warsaw", "spain", "madrid", "netherlands", "amsterdam",
+        "israel", "tel aviv", "korea", "seoul", "china", "beijing", "shanghai",
+        "taiwan", "mexico", "romania", "zurich", "switzerland", "canada", "toronto",
+    ]
+
+    internships: List[Dict[str, Any]] = []
+    for job in raw_jobs:
+        if not job.get("isListed", True):
+            continue
+
+        title = (job.get("title") or "").strip()
+        if not title:
+            continue
+
+        loc_name = (job.get("location") or "United States").strip()
+        loc_lower = loc_name.lower()
+        if any(m in loc_lower for m in non_us_markers) and not any(
+            us_m in loc_lower for us_m in ["us", "united states", "ny", "ca", "wa", "tx", "il", "ma", "san francisco", "new york", "seattle", "remote"]
+        ):
+            continue
+
+        plain_text = (job.get("descriptionPlain") or "").strip()
+        if not plain_text and job.get("descriptionHtml"):
+            plain_text = _strip_html(job.get("descriptionHtml"))
+
+        emp_type = (job.get("employmentType") or "").lower()
+        job_type = classify_job_type(title, plain_text)
+        if job_type == "non_student":
+            if emp_type == "intern":
+                job_type = "internship"
+            else:
+                continue
+
+        raw_job_url = job.get("jobUrl") or f"https://jobs.ashbyhq.com/{board_name}/{job.get('id')}"
+        job_url = canonicalize_url(raw_job_url)
+        is_valid_url, _ = is_dedicated_job_detail_url(job_url)
+        if not is_valid_url:
+            continue
+
+        comp = extract_structured_compensation(plain_text)
+        if comp["salary"] is None and isinstance(job.get("compensation"), dict):
+            comp_obj = job["compensation"]
+            summary = comp_obj.get("compensationTierSummary")
+            for sc in comp_obj.get("summaryComponents") or []:
+                if sc.get("compensationType") == "Salary" and sc.get("minValue"):
+                    s_min = float(sc["minValue"])
+                    s_max = float(sc.get("maxValue") or s_min)
+                    interval = (sc.get("interval") or "").upper()
+                    period = "hour" if "HOUR" in interval else ("month" if "MONTH" in interval else "year")
+                    curr = sc.get("currencyCode") or "USD"
+                    if period == "hour":
+                        sal_fmt = f"${int(round(s_min))} - ${int(round(s_max))} / hr" if s_max > s_min else f"${int(round(s_min))} / hr"
+                    elif period == "month":
+                        sal_fmt = f"${int(round(s_min)):,} - ${int(round(s_max)):,} / mo" if s_max > s_min else f"${int(round(s_min)):,} / mo"
+                    else:
+                        sal_fmt = f"${int(round(s_min)):,} - ${int(round(s_max)):,} / yr" if s_max > s_min else f"${int(round(s_min)):,} / yr"
+                    comp["salary"] = sal_fmt
+                    comp["salary_min"] = s_min
+                    comp["salary_max"] = s_max
+                    comp["salary_period"] = period
+                    comp["currency"] = curr
+                    comp["salary_quote"] = f"{summary} (${int(round(s_min)):,})" if summary else f"${int(round(s_min)):,} / {period}"
+                    break
+
+        skills = extract_structured_skills(plain_text)
+        role_category, category_evidence = classify_role_category(title, plain_text)
+        visa_info = classify_visa_status(plain_text, job_url)
+
+        evidence_dict = {}
+        if comp["salary_quote"]:
+            evidence_dict["salary_quote"] = comp["salary_quote"]
+        if skills["required_skills_quote"]:
+            evidence_dict["required_skills_quote"] = skills["required_skills_quote"]
+        if skills["preferred_skills_quote"]:
+            evidence_dict["preferred_skills_quote"] = skills["preferred_skills_quote"]
+
+        posted_at = None
+        pub_str = job.get("publishedAt")
+        if pub_str:
+            try:
+                posted_at = datetime.fromisoformat(pub_str.replace("Z", "+00:00")).replace(tzinfo=None)
+            except Exception:
+                posted_at = None
+
+        internships.append(
+            {
+                "company": company_name,
+                "role": title,
+                "location": loc_name,
+                "url": job_url,
+                "industry": industry,
+                "job_type": job_type,
+                "role_category": role_category,
+                "category_evidence": category_evidence,
+                "ai_label": role_category == "ai_ml",
+                "posted_at": posted_at,
+                "salary": comp["salary"],
+                "salary_min": comp["salary_min"],
+                "salary_max": comp["salary_max"],
+                "salary_period": comp["salary_period"],
+                "currency": comp["currency"],
+                "requirements": skills["required_skills"],
+                "required_skills": skills["required_skills"],
+                "preferred_skills": skills["preferred_skills"],
+                "extraction_evidence": json.dumps(evidence_dict) if evidence_dict else None,
+                "visa_status": visa_info["visa_status"],
+                "visa_evidence": visa_info["visa_evidence"],
+                "visa_source_url": visa_info["visa_source_url"],
+                "visa_verified_at": visa_info["visa_verified_at"],
+                "logo_url": logo_url,
+                "source": source_config.get("id", f"ashby_{board_name}"),
+                "source_type": "public_ats",
+                "status": "active",
+            }
+        )
+
+    logging.info(f"[Ashby ATS] Found {len(internships)} verified student roles for {company_name}")
+    return internships

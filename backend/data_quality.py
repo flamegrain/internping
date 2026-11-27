@@ -118,6 +118,13 @@ COMPANY_DOMAIN_MAP: Dict[str, str] = {
     "western digital": "westerndigital.com",
     "bosch": "bosch.com",
     "hp": "hp.com",
+    "ramp": "ramp.com",
+    "perplexity": "perplexity.ai",
+    "cohere": "cohere.com",
+    "notion": "notion.so",
+    "vanta": "vanta.com",
+    "cursor": "cursor.com",
+    "linear": "linear.app",
 }
 
 TRACKING_QUERY_PARAMS: Set[str] = {
@@ -758,6 +765,43 @@ def compute_canonical_key(company: str, role: str, location: Optional[str]) -> s
     norm_role = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", (role or "").lower())).strip()
     norm_loc = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", (location or "remote").lower())).strip()
     return f"{norm_company}::{norm_role}::{norm_loc}"
+
+
+def extract_requisition_id(url: Optional[str]) -> Optional[str]:
+    """
+    Extracts a stable ATS requisition/posting ID from a dedicated job URL
+    for secondary cross-source deduplication (e.g., Workday vs SimplifyJobs).
+    """
+    if not url:
+        return None
+    u = url.strip()
+
+    # Workday req IDs: e.g. _R26-6982-1 -> R26-6982, _JR363252-1 -> JR363252
+    m_wd = re.search(r"_((?:JR|R)\d+(?:-\d+)?)(?:-\d+)?(?:$|[/?#])", u, re.IGNORECASE)
+    if m_wd and "myworkdayjobs.com" in u.lower():
+        return m_wd.group(1)
+
+    # Greenhouse gh_jid or /jobs/<digits>
+    m_gh = re.search(r"(?:gh_jid=|greenhouse\.io/[^/]+/jobs/)(\d+)", u, re.IGNORECASE)
+    if m_gh:
+        return m_gh.group(1)
+
+    # Lever / Ashby UUID
+    m_uuid = re.search(r"(?:lever\.co|ashbyhq\.com)/[^/]+/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", u, re.IGNORECASE)
+    if m_uuid:
+        return m_uuid.group(1).lower()
+
+    # SmartRecruiters numeric ID
+    m_sr = re.search(r"jobs\.smartrecruiters\.com/[^/]+/(\d+)", u, re.IGNORECASE)
+    if m_sr:
+        return m_sr.group(1)
+
+    # iCIMS / Jibe numeric job ID
+    m_icims = re.search(r"(?:icims\.com|jibeapply\.com)/jobs/(\d+)", u, re.IGNORECASE)
+    if m_icims:
+        return m_icims.group(1)
+
+    return None
 
 
 def resolve_logo_url(company: str, existing_logo_url: Optional[str] = None) -> str:
