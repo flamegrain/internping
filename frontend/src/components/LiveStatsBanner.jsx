@@ -62,7 +62,7 @@ function useAnimatedLoopingCounter(endValue, duration = 3600, pauseMs = 2000, st
   return count;
 }
 
-const LiveStatsBanner = ({ stats }) => {
+const LiveStatsBanner = ({ stats, loading = false }) => {
   const formatTime = (isoString) => {
     if (!isoString) return 'Just now';
     try {
