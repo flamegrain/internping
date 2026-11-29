@@ -3,6 +3,8 @@ import { useState, useEffect, useCallback } from 'react';
 const SAVED_STORAGE_KEY = 'ia_saved_jobs_v1';
 const APPLIED_STORAGE_KEY = 'ia_applied_jobs_v1';
 
+export const APPLICATION_STAGES = ['Applied', 'OA', 'Interview', 'Offer', 'Rejected'];
+
 export function getJobKey(internship) {
   if (!internship) return '';
   return internship.canonical_key || internship.url || String(internship.id);
@@ -15,6 +17,36 @@ function readStorage(key, fallback) {
   } catch {
     return fallback;
   }
+}
+
+export function exportJobsToCsv(jobs, filename = 'internships-tracker.csv') {
+  if (!jobs || jobs.length === 0) return;
+  const escapeCsv = (val) => {
+    const str = String(val ?? '').replace(/\r?\n/g, ' ');
+    return `"${str.replace(/"/g, '""')}"`;
+  };
+  const headers = ['Company', 'Role', 'Location', 'Job Type', 'Salary', 'Visa Status', 'Stage', 'Apply URL'];
+  const rows = jobs.map((job) => [
+    escapeCsv(job.company),
+    escapeCsv(job.role),
+    escapeCsv(job.location),
+    escapeCsv(job.job_type),
+    escapeCsv(job.salary),
+    escapeCsv(job.visa_status),
+    escapeCsv(job.stage || 'Saved'),
+    escapeCsv(job.url),
+  ].join(','));
+
+  const csvContent = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 export function useJobTracker() {
@@ -47,6 +79,11 @@ export function useJobTracker() {
     return Boolean(key && appliedMap[key]);
   }, [appliedMap]);
 
+  const getAppliedStage = useCallback((internship) => {
+    const key = getJobKey(internship);
+    return (key && appliedMap[key]?.stage) || 'Applied';
+  }, [appliedMap]);
+
   const toggleSave = useCallback((internship) => {
     const key = getJobKey(internship);
     if (!key) return;
@@ -69,9 +106,21 @@ export function useJobTracker() {
       if (next[key]) {
         delete next[key];
       } else {
-        next[key] = internship;
+        next[key] = { ...internship, stage: 'Applied', appliedAt: new Date().toISOString() };
       }
       return next;
+    });
+  }, []);
+
+  const updateAppliedStage = useCallback((internship, stage) => {
+    const key = getJobKey(internship);
+    if (!key) return;
+    setAppliedMap((prev) => {
+      if (!prev[key]) return prev;
+      return {
+        ...prev,
+        [key]: { ...prev[key], stage },
+      };
     });
   }, []);
 
@@ -82,7 +131,9 @@ export function useJobTracker() {
     appliedCount: Object.keys(appliedMap).length,
     isSaved,
     isApplied,
+    getAppliedStage,
     toggleSave,
     toggleApplied,
+    updateAppliedStage,
   };
 }

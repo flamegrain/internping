@@ -51,10 +51,10 @@ const EmailSubscription = ({ apiUrl }) => {
               <div>
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-400 bg-blue-950/80 px-2.5 py-0.5 rounded-full border border-blue-800 mb-1">
                   <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                  Daily Internship Radar • Zero Spam
+                  Weekly Monday Radar • Zero Spam
                 </div>
                 <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                  Never Miss The Drop: Get Daily Postings
+                  Never Miss The Drop: Weekly Top 20 Digest
                 </h3>
               </div>
             </div>
@@ -71,7 +71,7 @@ const EmailSubscription = ({ apiUrl }) => {
           </div>
 
           <p className="text-sm sm:text-base text-slate-300 max-w-2xl mb-6 leading-relaxed">
-            Drop your email below. We'll instantly blast the <strong className="text-white font-bold">20 freshest, highest-paying tech & finance internships</strong> directly to your inbox before they get flooded on LinkedIn.
+            Subscribe with your email to receive our <strong className="text-white font-bold">Monday weekly digest of the 20 freshest, verified tech & finance internships</strong>—or preview the live top 20 roles right now.
           </p>
 
           <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
@@ -98,7 +98,7 @@ const EmailSubscription = ({ apiUrl }) => {
               ) : (
                 <>
                   <Send className="w-4 h-4" />
-                  <span>Send Me Top 20 Postings ⚡</span>
+                  <span>Subscribe to Weekly Digest</span>
                 </>
               )}
             </button>

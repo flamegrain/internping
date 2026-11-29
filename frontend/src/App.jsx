@@ -6,7 +6,7 @@ import LiveStatsBanner from './components/LiveStatsBanner';
 import QuickFilterNav from './components/QuickFilterNav';
 import EmailSubscription from './components/EmailSubscription';
 import useDarkMode from './hooks/useDarkMode';
-import { useJobTracker, getJobKey } from './hooks/useJobTracker';
+import { useJobTracker, getJobKey, exportJobsToCsv } from './hooks/useJobTracker';
 import { 
   LayoutGrid, 
   Sparkles, 
@@ -20,20 +20,50 @@ import {
   Flame,
   Bookmark,
   CheckCircle2,
-  EyeOff
+  EyeOff,
+  Download,
+  ArrowUpDown
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 const ITEMS_PER_PAGE = 24; // Increased from 12 to 24 for better student browsing
 
+function getInitialUrlState() {
+  if (typeof window === 'undefined') {
+    return { q: '', page: 1, source: null, sort: 'latest', filters: {} };
+  }
+  const sp = new URLSearchParams(window.location.search);
+  return {
+    q: sp.get('q') || '',
+    page: Math.max(1, parseInt(sp.get('page') || '1', 10) || 1),
+    source: sp.get('source') || null,
+    sort: sp.get('sort') || 'latest',
+    filters: {
+      location: sp.get('location') || '',
+      visa_status: sp.get('visa') || '',
+      role_category: sp.get('cat') || '',
+      job_type: sp.get('job_type') || '',
+      min_score: null,
+      ai_only: false,
+      company_type: '',
+      high_salary: sp.get('sal') === '1',
+      source_type: sp.get('src_type') || '',
+      days: sp.get('days') ? parseInt(sp.get('days'), 10) : null,
+      term: sp.get('term') || '',
+    },
+  };
+}
+
 function App() {
+  const initial = getInitialUrlState();
   const [internships, setInternships] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [page, setPage] = useState(1);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedSource, setSelectedSource] = useState(null);
+  const [page, setPage] = useState(initial.page);
+  const [searchQuery, setSearchQuery] = useState(initial.q);
+  const [selectedSource, setSelectedSource] = useState(initial.source);
+  const [sortBy, setSortBy] = useState(initial.sort);
   const [sources, setSources] = useState([]);
   const [stats, setStats] = useState(null);
   const [theme, toggleTheme] = useDarkMode();
@@ -46,8 +76,10 @@ function App() {
     appliedCount,
     isSaved,
     isApplied,
+    getAppliedStage,
     toggleSave,
     toggleApplied,
+    updateAppliedStage,
   } = useJobTracker();
 
   const [filters, setFilters] = useState({
@@ -60,16 +92,20 @@ function App() {
     company_type: '',
     high_salary: false,
     source_type: '',
+    days: null,
+    term: '',
+    ...initial.filters,
   });
 
   // Fetch internships with all search and quick filters
-  const fetchInternships = useCallback(async (query, pageNum, sourceId, currentFilters) => {
+  const fetchInternships = useCallback(async (query, pageNum, sourceId, currentFilters, currentSort) => {
     setLoading(true);
     setError(null);
     try {
       const params = {
         offset: (pageNum - 1) * ITEMS_PER_PAGE,
         limit: ITEMS_PER_PAGE,
+        sort_by: currentSort || 'latest',
       };
       if (query) params.search = query;
       if (sourceId) params.source = sourceId;
@@ -82,6 +118,8 @@ function App() {
       if (currentFilters.ai_only) params.ai_only = true;
       if (currentFilters.company_type) params.company_type = currentFilters.company_type;
       if (currentFilters.high_salary) params.high_salary = true;
+      if (currentFilters.days) params.days = currentFilters.days;
+      if (currentFilters.term) params.term = currentFilters.term;
 
       const response = await axios.get(`${API_URL}/internships`, { params });
       const { items, total } = response.data;
@@ -109,10 +147,27 @@ function App() {
     fetchStats();
   }, []);
 
-  // Fetch data on page, search, source, or filter change
+  // Sync filters and search to URL query parameters + fetch data
   useEffect(() => {
-    fetchInternships(searchQuery, page, selectedSource, filters);
-  }, [page, searchQuery, selectedSource, filters, fetchInternships]);
+    const sp = new URLSearchParams();
+    if (searchQuery) sp.set('q', searchQuery);
+    if (page > 1) sp.set('page', String(page));
+    if (selectedSource) sp.set('source', selectedSource);
+    if (sortBy && sortBy !== 'latest') sp.set('sort', sortBy);
+    if (filters.location) sp.set('location', filters.location);
+    if (filters.visa_status) sp.set('visa', filters.visa_status);
+    if (filters.role_category) sp.set('cat', filters.role_category);
+    if (filters.high_salary) sp.set('sal', '1');
+    if (filters.source_type) sp.set('src_type', filters.source_type);
+    if (filters.days) sp.set('days', String(filters.days));
+    if (filters.term) sp.set('term', filters.term);
+    if (filters.job_type) sp.set('job_type', filters.job_type);
+    const qs = sp.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    window.history.replaceState(null, '', nextUrl);
+
+    fetchInternships(searchQuery, page, selectedSource, filters, sortBy);
+  }, [page, searchQuery, selectedSource, filters, sortBy, fetchInternships]);
 
   // Load sources for company icons row
   useEffect(() => {
@@ -153,9 +208,12 @@ function App() {
       company_type: '',
       high_salary: false,
       source_type: '',
+      days: null,
+      term: '',
     });
     setSelectedSource(null);
     setSearchQuery('');
+    setSortBy('latest');
     setPage(1);
   };
 
@@ -220,26 +278,26 @@ function App() {
       </header>
 
       {/* Main Container: Strictly aligned to unified max-w-5xl */}
-      <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 py-8 w-full">
-        {/* Hero Title & Value Proposition */}
-        <div className="text-center mb-7 pt-2">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200/90 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold mb-3 shadow-xs">
+      <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 py-5 w-full">
+        {/* Hero Title & Value Proposition (Compact) */}
+        <div className="text-center mb-5 pt-1">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200/90 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold mb-2 shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            Zero Ghosting • Direct Company Applications • Real Hourly Pay
+            Zero Ghosting • Direct Company Applications • Verbatim JD Evidence
           </div>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-slate-900 dark:text-white tracking-tight mb-3">
+          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight mb-2">
             Lock In Your Dream Internship
           </h2>
-          <p className="text-base sm:text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
-            Real-time aggregator tracking verified Tech, Quant, and AI roles. Transparent compensation and F-1 / CPT / OPT sponsorship odds.
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
+            Real-time aggregator tracking verified Tech, Quant, and AI roles. Evidence-backed compensation and F-1 / CPT / OPT work auth details.
           </p>
         </div>
 
         {/* 1. Live Stats Banner with Animated Numbers */}
         <LiveStatsBanner stats={stats} loading={!stats} />
 
-        {/* 2. Top Recruiting Companies Row (Crisp white tiles for high contrast in dark mode) */}
-        <div className="mb-6">
+        {/* 2. Top Recruiting Companies Row (Compact) */}
+        <div className="mb-4">
           <div className="text-center text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
             Top Recruiting Channels • Click to filter
           </div>
@@ -338,20 +396,52 @@ function App() {
             </button>
           </div>
 
-          {trackerTab === 'all' && appliedCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setHideApplied((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                hideApplied
-                  ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
-                  : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-700'
-              }`}
-            >
-              <EyeOff className="w-3.5 h-3.5" />
-              <span>{hideApplied ? 'Showing Unapplied Only' : 'Hide Applied'}</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            {trackerTab !== 'all' && displayedInternships.length > 0 && (
+              <button
+                type="button"
+                onClick={() => exportJobsToCsv(displayedInternships, `internships-${trackerTab}.csv`)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer"
+                title="Export tracked roles to CSV (data is stored locally in this browser)"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </button>
+            )}
+            {trackerTab === 'all' && appliedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setHideApplied((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                  hideApplied
+                    ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
+                    : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-700'
+                }`}
+              >
+                <EyeOff className="w-3.5 h-3.5" />
+                <span>{hideApplied ? 'Showing Unapplied Only' : 'Hide Applied'}</span>
+              </button>
+            )}
+            {trackerTab === 'all' && (
+              <div className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1 text-xs">
+                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => {
+                    setSortBy(e.target.value);
+                    setPage(1);
+                  }}
+                  aria-label="Sort postings"
+                  className="bg-transparent text-slate-700 dark:text-slate-200 font-semibold focus:outline-none cursor-pointer"
+                >
+                  <option value="latest">Sort: Newest Discovered</option>
+                  <option value="posted_at">Sort: Employer Posted Date</option>
+                  <option value="highest_salary">Sort: Highest Disclosed Pay</option>
+                  <option value="official_first">Sort: Official API / ATS First</option>
+                </select>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Results Section */}
@@ -363,7 +453,7 @@ function App() {
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">Unable to Load Postings</h3>
             <p className="text-slate-500 dark:text-slate-400 mt-1 max-w-md text-sm">{error}</p>
             <button
-              onClick={() => fetchInternships(searchQuery, page, selectedSource, filters)}
+              onClick={() => fetchInternships(searchQuery, page, selectedSource, filters, sortBy)}
               className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer shadow-sm"
             >
               Retry
@@ -439,8 +529,10 @@ function App() {
                       internship={internship}
                       isSaved={isSaved(internship)}
                       isApplied={isApplied(internship)}
+                      appliedStage={getAppliedStage(internship)}
                       onToggleSave={toggleSave}
                       onToggleApplied={toggleApplied}
+                      onStageChange={updateAppliedStage}
                     />
                   ))}
                 </div>

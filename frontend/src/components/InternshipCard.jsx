@@ -1,5 +1,6 @@
-import React from 'react';
-import { MapPin, Building, Calendar, ExternalLink, Zap, Globe, ShieldCheck, CheckCircle2, Code2, Sparkles, AlertTriangle, Bookmark, Check } from 'lucide-react';
+import React, { useState } from 'react';
+import { MapPin, Building, Calendar, ExternalLink, Zap, Globe, ShieldCheck, CheckCircle2, Code2, Sparkles, AlertTriangle, Bookmark, Check, FileText, ChevronDown, ChevronUp } from 'lucide-react';
+import { APPLICATION_STAGES } from '../hooks/useJobTracker';
 
 const SOURCE_TIER_BADGES = {
     official_api: {
@@ -82,7 +83,17 @@ const VISA_STATUS_BADGES = {
     },
 };
 
-const InternshipCard = ({ internship, isSaved = false, isApplied = false, onToggleSave, onToggleApplied }) => {
+const InternshipCard = ({
+    internship,
+    isSaved = false,
+    isApplied = false,
+    appliedStage = 'Applied',
+    onToggleSave,
+    onToggleApplied,
+    onStageChange,
+}) => {
+    const [showEvidence, setShowEvidence] = useState(false);
+    const [justClickedApply, setJustClickedApply] = useState(false);
     const formatDate = (dateString) => {
         if (!dateString) return null;
         try {
@@ -133,6 +144,13 @@ const InternshipCard = ({ internship, isSaved = false, isApplied = false, onTogg
 
     const requiredSkills = internship.required_skills || internship.requirements;
     const preferredSkills = internship.preferred_skills;
+    const hasEvidenceDetails = Boolean(
+        internship.visa_evidence ||
+        evidenceObj?.salary_quote ||
+        evidenceObj?.required_skills_quote ||
+        evidenceObj?.preferred_skills_quote ||
+        internship.category_evidence
+    );
 
     return (
         <div className={`bg-white dark:bg-slate-800 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 border group h-full flex flex-col relative ${
@@ -280,8 +298,8 @@ const InternshipCard = ({ internship, isSaved = false, isApplied = false, onTogg
                     )}
                 </div>
 
-                {/* Separated Timestamps Row: Employer Posted Date (when authentic), First Seen & Last Verified */}
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500 mt-1.5 mb-2.5">
+                {/* Separated Timestamps Row & Mobile-Friendly Evidence Toggle */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500 mt-1.5 mb-2">
                     <div className="flex items-center gap-2.5 flex-wrap">
                         {postedAtDate && (
                             <span
@@ -300,19 +318,68 @@ const InternshipCard = ({ internship, isSaved = false, isApplied = false, onTogg
                             First seen {firstSeenDate}
                         </span>
                     </div>
-                    <span
-                        className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium"
-                        title="Timestamp when our system most recently confirmed this posting is active"
-                    >
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
-                        Verified {verifiedDate}
-                    </span>
+                    <div className="flex items-center gap-2">
+                        {hasEvidenceDetails && (
+                            <button
+                                type="button"
+                                onClick={() => setShowEvidence((prev) => !prev)}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                            >
+                                <FileText className="w-3 h-3" />
+                                <span>{showEvidence ? 'Hide Evidence' : 'Evidence'}</span>
+                                {showEvidence ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                            </button>
+                        )}
+                        <span
+                            className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium"
+                            title="Timestamp when our system most recently confirmed this posting is active"
+                        >
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
+                            Verified {verifiedDate}
+                        </span>
+                    </div>
                 </div>
+
+                {/* Expandable Verbatim Evidence Drawer (Works on Mobile Touch & Desktop) */}
+                {showEvidence && hasEvidenceDetails && (
+                    <div className="mb-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
+                        {internship.visa_evidence && (
+                            <div>
+                                <span className="font-bold text-slate-800 dark:text-slate-200">Work Auth: </span>
+                                <span>"{internship.visa_evidence}"</span>
+                            </div>
+                        )}
+                        {evidenceObj?.salary_quote && (
+                            <div>
+                                <span className="font-bold text-emerald-700 dark:text-emerald-400">Pay Quote: </span>
+                                <span>"{evidenceObj.salary_quote}"</span>
+                            </div>
+                        )}
+                        {evidenceObj?.required_skills_quote && (
+                            <div>
+                                <span className="font-bold text-indigo-700 dark:text-indigo-400">Req Skills: </span>
+                                <span>"{evidenceObj.required_skills_quote}"</span>
+                            </div>
+                        )}
+                        {evidenceObj?.preferred_skills_quote && (
+                            <div>
+                                <span className="font-bold text-violet-700 dark:text-violet-400">Pref Skills: </span>
+                                <span>"{evidenceObj.preferred_skills_quote}"</span>
+                            </div>
+                        )}
+                        {internship.category_evidence && (
+                            <div>
+                                <span className="font-bold text-slate-800 dark:text-slate-200">Category: </span>
+                                <span>{internship.category_evidence}</span>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* Card Footer: Industry, Tracker Actions & Direct Dedicated Apply Link */}
                 <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-700/80 pt-3 mt-auto">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider truncate">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                        <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider truncate max-w-[75px]">
                             {internship.industry || 'Tech'}
                         </span>
                         {onToggleSave && (
@@ -332,23 +399,43 @@ const InternshipCard = ({ internship, isSaved = false, isApplied = false, onTogg
                         {onToggleApplied && (
                             <button
                                 type="button"
-                                onClick={() => onToggleApplied(internship)}
+                                onClick={() => {
+                                    setJustClickedApply(false);
+                                    onToggleApplied(internship);
+                                }}
                                 title={isApplied ? 'Marked as Applied' : 'Mark as Applied'}
-                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold transition-all cursor-pointer ${
                                     isApplied
                                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                                        : justClickedApply
+                                        ? 'bg-blue-50 text-blue-700 border-blue-400 ring-2 ring-blue-400/40 dark:bg-blue-950/60 dark:text-blue-300'
                                         : 'bg-slate-50 text-slate-500 border-slate-200/80 hover:text-emerald-600 hover:border-emerald-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600'
                                 }`}
                             >
                                 <Check className="w-3 h-3" />
-                                <span>{isApplied ? 'Applied' : 'Mark Applied'}</span>
+                                <span>{isApplied ? 'Applied' : justClickedApply ? 'Log Applied?' : 'Mark Applied'}</span>
                             </button>
+                        )}
+                        {isApplied && onStageChange && (
+                            <select
+                                value={appliedStage}
+                                onChange={(e) => onStageChange(internship, e.target.value)}
+                                aria-label="Application Stage"
+                                className="text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg px-1.5 py-0.5 cursor-pointer focus:outline-none"
+                            >
+                                {APPLICATION_STAGES.map((st) => (
+                                    <option key={st} value={st}>{st}</option>
+                                ))}
+                            </select>
                         )}
                     </div>
                     <a
                         href={internship.url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => {
+                            if (!isApplied) setJustClickedApply(true);
+                        }}
                         className="inline-flex items-center gap-1.5 text-sm font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline shrink-0"
                     >
                         Apply Direct

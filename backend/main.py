@@ -2,10 +2,12 @@ from fastapi import FastAPI, Depends, Query, APIRouter, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from sqlmodel import Session, select, func
+from sqlalchemy import case
 from typing import List, Optional, Dict, Any
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import os
+import requests
 from .database import create_db_and_tables, get_session
 from .models import Internship, Subscription, CrawlerAlert
 from .email_service import is_valid_email, generate_digest_html, send_digest_email
@@ -236,9 +238,32 @@ def subscribe(body: SubscribeRequest, session: Session = Depends(get_session)):
     ).all()
     sent = send_digest_email(email, latest_20)
 
+    # Persist to Resend Audience if configured (handles read-only serverless environments)
+    resend_key = os.getenv("RESEND_API_KEY")
+    audience_id = os.getenv("RESEND_AUDIENCE_ID")
+    if resend_key and audience_id:
+        try:
+            requests.post(
+                f"https://api.resend.com/audiences/{audience_id}/contacts",
+                headers={
+                    "Authorization": f"Bearer {resend_key}",
+                    "Content-Type": "application/json",
+                },
+                json={"email": email, "unsubscribed": False},
+                timeout=8,
+            )
+        except Exception as e:
+            print(f"Resend audience sync skipped: {e}")
+
+    msg = (
+        f"Subscribed! We've sent the top 20 verified internships to {email}."
+        if sent
+        else f"Subscribed ({email}) to the Monday Weekly Digest! You can also preview the top 20 roles right now."
+    )
+
     return {
         "status": "success",
-        "message": f"Subscribed! We've sent the top 20 verified internships to {email}.",
+        "message": msg,
         "email": email,
         "email_sent": sent,
         "count": len(latest_20),
@@ -270,6 +295,10 @@ def read_internships(
     limit: int = 24,
     search: Optional[str] = None,
     sort_by_date: bool = True,
+    sort_by: Optional[str] = "latest",
+    days: Optional[int] = None,
+    term: Optional[str] = None,
+    exclude_restricted: Optional[bool] = None,
     source: Optional[str] = None,
     source_type: Optional[str] = None,
     status: Optional[str] = "active",
@@ -317,15 +346,37 @@ def read_internships(
 
     # Requirement 4: Auditable visa_status filter
     if visa_status:
-        if visa_status == "not_restricted":
+        if visa_status in ("not_restricted", "open_to_international"):
             query = query.where(Internship.visa_status != "explicitly_restricted")
         else:
             query = query.where(Internship.visa_status == visa_status)
+    elif exclude_restricted:
+        query = query.where(Internship.visa_status != "explicitly_restricted")
     elif min_score is not None:
         if min_score >= 8:
             query = query.where(Internship.visa_status == "sponsorship_explicitly_supported")
         else:
             query = query.where(Internship.visa_status != "explicitly_restricted")
+
+    if days is not None and days > 0:
+        cutoff = datetime.utcnow() - timedelta(days=days)
+        query = query.where(func.coalesce(Internship.posted_at, Internship.first_seen_at) >= cutoff)
+
+    if term:
+        if term == "summer_2027":
+            query = query.where(
+                Internship.role.contains("2027"),
+                ~Internship.role.contains("Winter"),
+                ~Internship.role.contains("Spring"),
+            )
+        elif term == "winter_spring_2027":
+            query = query.where(
+                (Internship.role.contains("Winter"))
+                | (Internship.role.contains("Spring"))
+                | (Internship.role.contains("Jan"))
+            )
+        elif term == "summer_2026":
+            query = query.where(Internship.role.contains("2026"))
 
     if location:
         if location.lower() == "remote":
@@ -374,7 +425,33 @@ def read_internships(
     count_query = select(func.count()).select_from(query.subquery())
     total = session.exec(count_query).one()
 
-    if sort_by_date:
+    if sort_by == "posted_at":
+        query = query.order_by(
+            case((Internship.posted_at.is_not(None), 0), else_=1),
+            Internship.posted_at.desc(),
+            Internship.first_seen_at.desc(),
+        )
+    elif sort_by == "highest_salary":
+        hourly_equiv = case(
+            (Internship.salary_period == "hour", Internship.salary_max),
+            (Internship.salary_period == "month", Internship.salary_max / 160.0),
+            (Internship.salary_period == "year", Internship.salary_max / 2080.0),
+            else_=0.0,
+        )
+        query = query.order_by(
+            case((Internship.salary_max.is_not(None), 0), else_=1),
+            hourly_equiv.desc(),
+            Internship.first_seen_at.desc(),
+        )
+    elif sort_by == "official_first":
+        tier_rank = case(
+            (Internship.source_type == "official_api", 1),
+            (Internship.source_type == "public_ats", 2),
+            (Internship.source_type == "official_portal", 3),
+            else_=4,
+        )
+        query = query.order_by(tier_rank.asc(), Internship.first_seen_at.desc(), Internship.id.desc())
+    elif sort_by_date:
         query = query.order_by(Internship.first_seen_at.desc(), Internship.id.desc())
 
     query = query.offset(offset).limit(limit)

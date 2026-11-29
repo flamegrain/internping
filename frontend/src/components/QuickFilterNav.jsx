@@ -41,13 +41,15 @@ const ROLE_CATEGORIES = [
 ];
 
 const PRESETS = [
-  { id: 'official', label: '🛡️ Official API & ATS', apply: { source_type: 'official_verified', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false } },
-  { id: 'visa_open', label: '🌍 No Citizenship Restriction', apply: { visa_status: 'open_to_international', source_type: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false } },
-  { id: 'swe', label: '💻 Software Engineering', apply: { role_category: 'software_engineering', ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false } },
-  { id: 'ai', label: '🤖 AI & Machine Learning', apply: { role_category: 'ai_ml', ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false } },
-  { id: 'salary', label: '💰 Verified Pay Disclosed', apply: { high_salary: true, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', ai_only: false } },
-  { id: 'remote', label: '🏠 Fully Remote (WFH)', apply: { location: 'Remote', source_type: '', visa_status: '', role_category: '', company_type: '', high_salary: false, ai_only: false } },
-  { id: 'nyc', label: '🗽 NYC Finance & Tech', apply: { location: 'New York', source_type: '', visa_status: '', role_category: '', company_type: '', high_salary: false, ai_only: false } },
+  { id: 'fresh7', label: '🔥 Last 7 Days', apply: { days: 7, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '' } },
+  { id: 'official', label: '🛡️ Official API & ATS', apply: { source_type: 'official_verified', days: null, visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '' } },
+  { id: 'visa_open', label: '🌍 No Citizenship Restriction', apply: { visa_status: 'open_to_international', days: null, source_type: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '' } },
+  { id: 'swe', label: '💻 Software Engineering', apply: { role_category: 'software_engineering', days: null, ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '' } },
+  { id: 'ai', label: '🤖 AI & Machine Learning', apply: { role_category: 'ai_ml', days: null, ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '' } },
+  { id: 'salary', label: '💰 Verified Pay Disclosed', apply: { high_salary: true, days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', ai_only: false, job_type: '', term: '' } },
+  { id: 'summer2027', label: '🚀 Summer 2027', apply: { term: 'summer_2027', days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '' } },
+  { id: 'coop', label: '🎓 Co-op Only', apply: { job_type: 'co-op', days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, term: '' } },
+  { id: 'remote', label: '🏠 Fully Remote (WFH)', apply: { location: 'Remote', days: null, source_type: '', visa_status: '', role_category: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '' } },
 ];
 
 const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
@@ -58,8 +60,8 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
   }).length;
 
   return (
-    <div className="w-full max-w-5xl mx-auto mb-8">
-      <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm p-4 sm:p-5 transition-colors">
+    <div className="w-full max-w-5xl mx-auto mb-5">
+      <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm p-3.5 sm:p-4 transition-colors">
         {/* Top Header & Reset */}
         <div className="flex items-center justify-between mb-3.5 pb-2.5 border-b border-slate-100 dark:border-slate-700/80">
           <div className="flex items-center gap-2">
@@ -92,13 +94,15 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
             </span>
             {PRESETS.map((p) => {
               const isMatch = 
+                (p.id === 'fresh7' && filters.days === 7) ||
                 (p.id === 'official' && filters.source_type === 'official_verified') ||
                 (p.id === 'visa_open' && filters.visa_status === 'open_to_international') ||
                 (p.id === 'swe' && filters.role_category === 'software_engineering') ||
                 (p.id === 'ai' && filters.role_category === 'ai_ml') ||
                 (p.id === 'salary' && filters.high_salary) ||
-                (p.id === 'remote' && filters.location === 'Remote') ||
-                (p.id === 'nyc' && filters.location === 'New York');
+                (p.id === 'summer2027' && filters.term === 'summer_2027') ||
+                (p.id === 'coop' && filters.job_type === 'co-op') ||
+                (p.id === 'remote' && filters.location === 'Remote');
 
               return (
                 <button
