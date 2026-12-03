@@ -1,6 +1,6 @@
 from typing import Optional
 from sqlmodel import Field, SQLModel
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 class Internship(SQLModel, table=True):
@@ -19,6 +19,11 @@ class Internship(SQLModel, table=True):
     role_category: str = Field(default="unclassified", index=True)
     category_evidence: Optional[str] = None
     ai_label: bool = Field(default=False)  # True only when role_category == "ai_ml"
+
+    # Degree level extraction & verbatim evidence
+    # Values: "underclassmen", "bachelors", "masters", "phd", "bs_ms", "ms_phd", "bs_ms_phd", None
+    degree_level: Optional[str] = Field(default=None, index=True)
+    degree_evidence: Optional[str] = None
 
     summary: Optional[str] = None
 
@@ -83,3 +88,13 @@ class CrawlerAlert(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow, index=True)
     resolved: bool = Field(default=False, index=True)
     resolved_at: Optional[datetime] = None
+
+
+class ClosedReport(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    internship_id: int = Field(index=True)
+    url: str
+    reason: str = Field(default="no_longer_available")
+    client_hash: Optional[str] = Field(default=None, index=True)
+    verified_status: str = Field(default="pending")  # "pending" | "confirmed_closed" | "still_active"
+    reported_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), index=True)

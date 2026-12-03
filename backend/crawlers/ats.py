@@ -13,6 +13,7 @@ try:
         is_dedicated_job_detail_url,
         classify_job_type,
         classify_role_category,
+        classify_degree_level,
         classify_visa_status,
         extract_structured_compensation,
         extract_structured_skills,
@@ -24,6 +25,7 @@ except ImportError:
         is_dedicated_job_detail_url,
         classify_job_type,
         classify_role_category,
+        classify_degree_level,
         classify_visa_status,
         extract_structured_compensation,
         extract_structured_skills,
@@ -104,6 +106,7 @@ def crawl_greenhouse(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
         comp = extract_structured_compensation(plain_text)
         skills = extract_structured_skills(plain_text)
         role_category, category_evidence = classify_role_category(title, plain_text)
+        degree_level, degree_evidence = classify_degree_level(title, plain_text)
         visa_info = classify_visa_status(plain_text, job_url)
 
         evidence_dict = {}
@@ -134,6 +137,8 @@ def crawl_greenhouse(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "role_category": role_category,
                 "category_evidence": category_evidence,
                 "ai_label": role_category == "ai_ml",
+                "degree_level": degree_level,
+                "degree_evidence": degree_evidence,
                 "posted_at": posted_at,
                 "salary": comp["salary"],
                 "salary_min": comp["salary_min"],
@@ -206,6 +211,7 @@ def crawl_lever(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
         comp = extract_structured_compensation(full_text, job.get("salaryRange"))
         skills = extract_structured_skills(full_text)
         role_category, category_evidence = classify_role_category(title, full_text)
+        degree_level, degree_evidence = classify_degree_level(title, full_text)
         visa_info = classify_visa_status(full_text, job_url)
 
         evidence_dict = {}
@@ -235,6 +241,8 @@ def crawl_lever(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "role_category": role_category,
                 "category_evidence": category_evidence,
                 "ai_label": role_category == "ai_ml",
+                "degree_level": degree_level,
+                "degree_evidence": degree_evidence,
                 "posted_at": posted_at,
                 "salary": comp["salary"],
                 "salary_min": comp["salary_min"],
@@ -392,6 +400,7 @@ def crawl_workday(source_config: Dict[str, Any], known_urls: Optional[Set[str]] 
         comp = extract_structured_compensation(plain_text)
         skills = extract_structured_skills(plain_text)
         role_category, category_evidence = classify_role_category(title, plain_text)
+        degree_level, degree_evidence = classify_degree_level(title, plain_text)
         visa_info = classify_visa_status(plain_text, job_url)
 
         evidence_dict = {}
@@ -432,6 +441,8 @@ def crawl_workday(source_config: Dict[str, Any], known_urls: Optional[Set[str]] 
             "role_category": role_category,
             "category_evidence": category_evidence,
             "ai_label": role_category == "ai_ml",
+            "degree_level": degree_level,
+            "degree_evidence": degree_evidence,
             "posted_at": posted_at,
             "salary": comp["salary"],
             "salary_min": comp["salary_min"],
@@ -582,6 +593,7 @@ def crawl_smartrecruiters(source_config: Dict[str, Any], known_urls: Optional[Se
         comp = extract_structured_compensation(full_plain)
         skills = extract_structured_skills(qualifications_plain or full_plain)
         role_category, category_evidence = classify_role_category(title, full_plain)
+        degree_level, degree_evidence = classify_degree_level(title, full_plain)
         visa_info = classify_visa_status(full_plain, job_url)
 
         evidence_dict = {}
@@ -610,6 +622,8 @@ def crawl_smartrecruiters(source_config: Dict[str, Any], known_urls: Optional[Se
             "role_category": role_category,
             "category_evidence": category_evidence,
             "ai_label": role_category == "ai_ml",
+            "degree_level": degree_level,
+            "degree_evidence": degree_evidence,
             "posted_at": posted_at,
             "salary": comp["salary"],
             "salary_min": comp["salary_min"],
@@ -739,6 +753,7 @@ def crawl_ashby(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
 
         skills = extract_structured_skills(plain_text)
         role_category, category_evidence = classify_role_category(title, plain_text)
+        degree_level, degree_evidence = classify_degree_level(title, plain_text)
         visa_info = classify_visa_status(plain_text, job_url)
 
         evidence_dict = {}
@@ -768,6 +783,8 @@ def crawl_ashby(source_config: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "role_category": role_category,
                 "category_evidence": category_evidence,
                 "ai_label": role_category == "ai_ml",
+                "degree_level": degree_level,
+                "degree_evidence": degree_evidence,
                 "posted_at": posted_at,
                 "salary": comp["salary"],
                 "salary_min": comp["salary_min"],

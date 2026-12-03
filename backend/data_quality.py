@@ -7,10 +7,10 @@ from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 try:
     from sqlmodel import Session, select
-    try:
+    if __package__:
+        from .models import Internship
+    else:
         from models import Internship
-    except ImportError:
-        from backend.models import Internship
 except ImportError:
     Session = Any
     select = None
@@ -346,26 +346,45 @@ def classify_job_type(role: str, jd_text: Optional[str] = None) -> str:
 
 
 # Requirement 4: Auditable Work Authorization / Visa Classification Patterns
+# Note: No leading wildcards (prevents O(N^2) backtracking on single-line HTML-stripped JDs);
+# surrounding sentence context is sliced cleanly in _extract_context_snippet().
 RESTRICTED_VISA_PATTERNS: List[Tuple[re.Pattern, str]] = [
-    (re.compile(r"[^\n]*?\b(?:u\.?s\.?\s*citizen(?:ship)?|united\s+states\s+citizen(?:ship)?)\s+(?:is\s+)?(?:required|only|mandatory)[^\n]*", re.IGNORECASE), "U.S. citizenship required"),
-    (re.compile(r"[^\n]*?\bmust\s+be\s+a\s+u\.?s\.?\s*(?:citizen|person|national)[^\n]*", re.IGNORECASE), "Must be a U.S. Citizen / U.S. Person"),
-    (re.compile(r"[^\n]*?\b(?:active\s+|top\s+secret\s+|secret\s+)?security\s+clearance\s+(?:is\s+)?required[^\n]*", re.IGNORECASE), "Security clearance required"),
-    (re.compile(r"[^\n]*?\b(?:unable\s+to|do\s+not|does\s+not|will\s+not|cannot)\s+(?:offer\s+|provide\s+)?(?:visa\s+|work\s+authorization\s+|immigration\s+)?sponsor(?:ship)?(?!\s+for\s+an\s+export\s+license)[^\n]*", re.IGNORECASE), "Does not offer visa sponsorship"),
-    (re.compile(r"[^\n]*?\bno\s+visa\s+sponsorship[^\n]*", re.IGNORECASE), "No visa sponsorship available"),
-    (re.compile(r"[^\n]*?\bwithout\s+(?:the\s+need\s+for\s+)?(?:current\s+or\s+future\s+)?(?:visa|immigration|work\s+authorization)\s+sponsorship[^\n]*", re.IGNORECASE), "Requires work authorization without current or future visa sponsorship"),
-    (re.compile(r"[^\n]*?\bitar\b[^\n]*?(?:u\.?s\.?\s*person|u\.?s\.?\s*citizen|lawful\s+permanent\s+resident)[^\n]*", re.IGNORECASE), "ITAR U.S. Person / citizenship requirement"),
+    (re.compile(r"\b(?:u\.?s\.?\s*citizen(?:ship)?|united\s+states\s+citizen(?:ship)?)\s+(?:is\s+)?(?:required|only|mandatory)\b", re.IGNORECASE), "U.S. citizenship required"),
+    (re.compile(r"\bmust\s+be\s+a\s+u\.?s\.?\s*(?:citizen|person|national)\b", re.IGNORECASE), "Must be a U.S. Citizen / U.S. Person"),
+    (re.compile(r"\b(?:active\s+|top\s+secret\s+|secret\s+)?security\s+clearance\s+(?:is\s+)?required\b", re.IGNORECASE), "Security clearance required"),
+    (re.compile(r"\b(?:unable\s+to|do\s+not|does\s+not|will\s+not|cannot)\s+(?:offer\s+|provide\s+)?(?:visa\s+|work\s+authorization\s+|immigration\s+)?sponsor(?:ship)?(?!\s+for\s+an\s+export\s+license)\b", re.IGNORECASE), "Does not offer visa sponsorship"),
+    (re.compile(r"\bno\s+visa\s+sponsorship\b", re.IGNORECASE), "No visa sponsorship available"),
+    (re.compile(r"\bwithout\s+(?:the\s+need\s+for\s+)?(?:current\s+or\s+future\s+)?(?:visa|immigration|work\s+authorization)\s+sponsorship\b", re.IGNORECASE), "Requires work authorization without current or future visa sponsorship"),
+    (re.compile(r"\bitar\b.{0,120}?\b(?:u\.?s\.?\s*person|u\.?s\.?\s*citizen|lawful\s+permanent\s+resident)\b", re.IGNORECASE), "ITAR U.S. Person / citizenship requirement"),
 ]
 
 SUPPORTED_VISA_PATTERNS: List[Tuple[re.Pattern, str]] = [
-    (re.compile(r"[^.!?\n]*\bvisa\s+sponsorship\s+is\s+available[^.!?\n]*", re.IGNORECASE), "Visa sponsorship is available"),
-    (re.compile(r"[^.!?\n]*\b(?:will|can|able\s+to)\s+sponsor\s+(?:visas?|work\s+authorization|h-?1b)[^.!?\n]*", re.IGNORECASE), "Explicitly sponsors visas"),
-    (re.compile(r"[^.!?\n]*\b(?:accepts?|welcomes?|supports?|eligible\s+for)\s+(?:f-?1|cpt|opt|stem\s+opt)\b[^.!?\n]*", re.IGNORECASE), "Explicitly accepts F-1 / CPT / OPT work authorization"),
-    (re.compile(r"[^.!?\n]*\bsponsorship\s+available\s+for\s+qualified\s+candidates[^.!?\n]*", re.IGNORECASE), "Sponsorship available for qualified candidates"),
+    (re.compile(r"\bvisa\s+sponsorship\s+is\s+available\b", re.IGNORECASE), "Visa sponsorship is available"),
+    (re.compile(r"\b(?:will|can|able\s+to)\s+sponsor\s+(?:visas?|work\s+authorization|h-?1b)\b", re.IGNORECASE), "Explicitly sponsors visas"),
+    (re.compile(r"\b(?:accepts?|welcomes?|supports?|eligible\s+for)\s+(?:f-?1|cpt|opt|stem\s+opt)\b", re.IGNORECASE), "Explicitly accepts F-1 / CPT / OPT work authorization"),
+    (re.compile(r"\bsponsorship\s+available\s+for\s+qualified\s+candidates\b", re.IGNORECASE), "Sponsorship available for qualified candidates"),
 ]
 
 AMBIGUOUS_VISA_PATTERNS: List[Tuple[re.Pattern, str]] = [
-    (re.compile(r"[^.!?\n]*\bsponsorship\s+(?:may\s+be|is\s+limited|case[-\s]by[-\s]case)[^.!?\n]*", re.IGNORECASE), "Ambiguous or conditional sponsorship statement"),
+    (re.compile(r"\bsponsorship\s+(?:may\s+be|is\s+limited|case[-\s]by[-\s]case)\b", re.IGNORECASE), "Ambiguous or conditional sponsorship statement"),
 ]
+
+
+def _extract_context_snippet(text: str, start: int, end: int, before: int = 60, after: int = 140, max_len: int = 240) -> str:
+    left = max(0, start - before)
+    right = min(len(text), end + after)
+    # Snap left/right to nearest sentence/line boundary within window if present
+    for sep in ("\n", ". ", "; "):
+        idx_l = text.rfind(sep, left, start)
+        if idx_l != -1:
+            left = idx_l + len(sep)
+            break
+    for sep in ("\n", ". ", "; "):
+        idx_r = text.find(sep, end, right)
+        if idx_r != -1:
+            right = idx_r + (1 if sep == ". " else 0)
+            break
+    return re.sub(r"\s+", " ", text[left:right]).strip()[:max_len]
 
 
 def classify_visa_status(
@@ -399,22 +418,19 @@ def classify_visa_status(
         for pat, _ in RESTRICTED_VISA_PATTERNS:
             m = pat.search(jd_text)
             if m:
-                snippet = re.sub(r"\s+", " ", m.group(0)).strip()[:240]
-                restricted_quotes.append(snippet)
+                restricted_quotes.append(_extract_context_snippet(jd_text, m.start(), m.end()))
                 break
 
         for pat, _ in SUPPORTED_VISA_PATTERNS:
             m = pat.search(jd_text)
             if m:
-                snippet = re.sub(r"\s+", " ", m.group(0)).strip()[:240]
-                supported_quotes.append(snippet)
+                supported_quotes.append(_extract_context_snippet(jd_text, m.start(), m.end()))
                 break
 
         for pat, _ in AMBIGUOUS_VISA_PATTERNS:
             m = pat.search(jd_text)
             if m:
-                snippet = re.sub(r"\s+", " ", m.group(0)).strip()[:240]
-                ambiguous_quotes.append(snippet)
+                ambiguous_quotes.append(_extract_context_snippet(jd_text, m.start(), m.end()))
                 break
 
     # Conflicting evidence -> needs_review
@@ -756,6 +772,131 @@ def classify_role_category(role: str, jd_text: Optional[str] = None) -> Tuple[st
     return "unclassified", None
 
 
+# Degree Level Classification Patterns & Verbatim Evidence Extraction
+_TITLE_UNDERCLASS_RE = re.compile(
+    r"\b(freshman|sophomore|underclassm[ae]n|first[-\s]year|second[-\s]year|explore\s+intern|step\s+intern|discover\s+intern|ignite\s+intern|university\s+freshman)\b",
+    re.IGNORECASE,
+)
+_TITLE_PHD_RE = re.compile(r"\b(ph\.?d\.?|doctoral|doctorate)\b", re.IGNORECASE)
+_TITLE_MASTERS_RE = re.compile(
+    r"\b(master'?s?|masters|mba|m\.?eng\.?|graduate\s+(?:intern(?:ship)?|student|engineer|scientist|analyst|research|summer|fellow))\b|(?<![a-zA-Z])\bM\.?S\.?(?!\s*(?:Office|Excel|Word|PowerPoint|Teams|SQL|Windows|Project|Access|Visio|365|Azure|DOS))\b",
+)
+_TITLE_BACHELORS_RE = re.compile(
+    r"\b(undergrad(?:uate)?|bachelor'?s?|bachelors)\b|(?<![a-zA-Z])\bB\.?S\.?(?:/B\.?A\.?)?\b",
+)
+
+# High-precision JD qualification/enrollment clause extractor (linear-time, no leading wildcards)
+_JD_ENROLLMENT_CLAUSE_RE = re.compile(
+    r"\b(?:currently\s+)?(?:enrolled\s+in|pursuing|working\s+towards?|completing|studying\s+(?:for|toward|towards)?|candidate\s+for|graduating\s+with|seeking\s+(?:a|an)\s+(?:bachelor|master|ph\.?d|doctor|undergraduate)|open\s+to\s+(?:freshman|sophomore|undergraduate|graduate|master|ph\.?d)|must\s+be\s+(?:a|an|currently)|rising\s+(?:junior|senior|sophomore|freshman))[^\n.;!?]{0,160}",
+    re.IGNORECASE,
+)
+_JD_DEGREE_PHRASE_RE = re.compile(
+    r"\b(?:bachelor'?s?|undergraduate|master'?s?|mba|ph\.?d\.?|doctoral|doctorate|freshman|sophomore)\s+(?:degree|program|student|candidate|level|internship|standing|in\s+[a-zA-Z])[^\n.;!?]{0,120}",
+    re.IGNORECASE,
+)
+
+
+def _detect_levels_in_text(text: str, *, strict_case: bool = True) -> Set[str]:
+    levels: Set[str] = set()
+    if not text:
+        return levels
+    if _TITLE_UNDERCLASS_RE.search(text):
+        levels.add("underclassmen")
+    if _TITLE_PHD_RE.search(text):
+        levels.add("phd")
+    if re.search(
+        r"\b(master'?s?|masters|mba|m\.?eng\.?|graduate\s+(?:degree|program|student|intern|engineer|scientist|analyst|level))\b",
+        text,
+        re.IGNORECASE,
+    ) or (
+        strict_case
+        and re.search(
+            r"\bM\.?S\.?(?!\s*(?:Office|Excel|Word|PowerPoint|Teams|SQL|Windows|Project|Access|Visio|365|Azure|DOS))\b",
+            text,
+        )
+    ):
+        levels.add("masters")
+    if re.search(
+        r"\b(undergrad(?:uate)?|bachelor'?s?|bachelors|rising\s+(?:junior|senior))\b",
+        text,
+        re.IGNORECASE,
+    ) or (
+        strict_case
+        and re.search(r"\bB\.?S\.?(?:/B\.?A\.?)?\b|\bBA/BS\b", text)
+    ):
+        levels.add("bachelors")
+    return levels
+
+
+def _combine_degree_levels(levels: Set[str]) -> Optional[str]:
+    if not levels:
+        return None
+    if "underclassmen" in levels and not (levels - {"underclassmen", "bachelors"}):
+        return "underclassmen"
+    core = levels - {"underclassmen"}
+    if core == {"bachelors", "masters", "phd"}:
+        return "bs_ms_phd"
+    if core == {"bachelors", "masters"}:
+        return "bs_ms"
+    if core == {"masters", "phd"}:
+        return "ms_phd"
+    if core == {"bachelors", "phd"}:
+        return "bs_ms_phd"
+    if "phd" in core:
+        return "phd"
+    if "masters" in core:
+        return "masters"
+    if "bachelors" in core:
+        return "bachelors"
+    if "underclassmen" in levels:
+        return "underclassmen"
+    return None
+
+
+def classify_degree_level(role: str, jd_text: Optional[str] = None) -> Tuple[Optional[str], Optional[str]]:
+    """
+    Extracts auditable degree level targeting from role title and JD enrollment clauses.
+    Returns (degree_level, degree_evidence) where degree_level is one of:
+      'underclassmen', 'bachelors', 'masters', 'phd', 'bs_ms', 'ms_phd', 'bs_ms_phd', or None.
+    Never fabricates a degree requirement when none is stated.
+    """
+    role_clean = (role or "").strip()
+    if role_clean:
+        title_levels = _detect_levels_in_text(role_clean, strict_case=True)
+        # Also allow case-insensitive 'ms/phd' or 'bs/ms' patterns in titles
+        if re.search(r"\bms\s*/\s*phd\b|\bm\.s\.\s*/\s*ph\.d\.", role_clean, re.IGNORECASE):
+            title_levels.update({"masters", "phd"})
+        if re.search(r"\bbs\s*/\s*ms\b|\bb\.s\.\s*/\s*m\.s\.", role_clean, re.IGNORECASE):
+            title_levels.update({"bachelors", "masters"})
+        combined = _combine_degree_levels(title_levels)
+        if combined:
+            return combined, f"Role title match: '{role_clean}'"
+
+    if jd_text:
+        matched_clauses: List[str] = []
+        jd_levels: Set[str] = set()
+        for pat in (_JD_ENROLLMENT_CLAUSE_RE, _JD_DEGREE_PHRASE_RE):
+            for m in pat.finditer(jd_text):
+                clause = re.sub(r"\s+", " ", m.group(0)).strip()
+                clause_levels = _detect_levels_in_text(clause, strict_case=True)
+                if re.search(r"\bms\s*/\s*phd\b", clause, re.IGNORECASE):
+                    clause_levels.update({"masters", "phd"})
+                if re.search(r"\bbs\s*/\s*ms\b", clause, re.IGNORECASE):
+                    clause_levels.update({"bachelors", "masters"})
+                if clause_levels:
+                    jd_levels.update(clause_levels)
+                    if clause not in matched_clauses and len(matched_clauses) < 2:
+                        matched_clauses.append(clause[:220])
+            if jd_levels:
+                break
+
+        combined_jd = _combine_degree_levels(jd_levels)
+        if combined_jd and matched_clauses:
+            return combined_jd, f"JD match: '{matched_clauses[0]}'"
+
+    return None, None
+
+
 def compute_canonical_key(company: str, role: str, location: Optional[str]) -> str:
     """
     Generates a normalized canonical key (company::role::location) to identify and merge
@@ -884,6 +1025,14 @@ def upsert_or_merge_internship(
         role_category, category_evidence = classify_role_category(role, jd_text)
     ai_label = role_category == "ai_ml"
 
+    # Degree level & verbatim evidence
+    degree_level = payload.get("degree_level")
+    degree_evidence = payload.get("degree_evidence")
+    if not degree_level:
+        degree_level, degree_evidence = classify_degree_level(role, jd_text)
+    if degree_level and not degree_evidence:
+        degree_level = None
+
     # Requirement 5: Structured compensation & skills with verbatim extraction_evidence
     comp_info = extract_structured_compensation(jd_text, payload.get("structured_salary_range"))
     salary_min = payload.get("salary_min") if payload.get("salary_min") is not None else comp_info["salary_min"]
@@ -998,6 +1147,11 @@ def upsert_or_merge_internship(
             existing.category_evidence = category_evidence
             existing.ai_label = role_category == "ai_ml"
 
+        # Enrich degree_level & verbatim evidence
+        if degree_level and (not existing.degree_level or new_priority >= old_priority):
+            existing.degree_level = degree_level
+            existing.degree_evidence = degree_evidence
+
         # Enrich structured compensation & skills
         if clean_salary and (not existing.salary or new_priority >= old_priority):
             existing.salary = clean_salary
@@ -1038,6 +1192,8 @@ def upsert_or_merge_internship(
         role_category=role_category,
         category_evidence=category_evidence,
         ai_label=ai_label,
+        degree_level=degree_level,
+        degree_evidence=degree_evidence,
         summary=payload.get("summary"),
         salary=clean_salary,
         salary_min=salary_min,

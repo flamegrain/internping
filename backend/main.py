@@ -1,20 +1,51 @@
-from fastapi import FastAPI, Depends, Query, APIRouter, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Depends, Query, APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 from sqlmodel import Session, select, func
 from sqlalchemy import case
 from typing import List, Optional, Dict, Any
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
+from xml.sax.saxutils import escape as xml_escape
+import hashlib
 import json
 import os
+import statistics
 import requests
 from .database import create_db_and_tables, get_session
-from .models import Internship, Subscription, CrawlerAlert
+from .models import Internship, Subscription, CrawlerAlert, ClosedReport
 from .email_service import is_valid_email, generate_digest_html, send_digest_email
+from .h1b_sponsor_data import lookup_company_h1b_history
+from .check_dead_links import verify_url_liveness
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 DEFAULT_INTERNSHIP_TYPES = ["internship", "co-op", "fellowship"]
+
+# Degree eligibility mapping: hides postings whose explicit degree target conflicts with student's level
+DEGREE_ELIGIBILITY_MAP: Dict[str, List[str]] = {
+    "bachelors": ["bachelors", "bs_ms", "bs_ms_phd"],
+    "masters": ["masters", "bs_ms", "ms_phd", "bs_ms_phd"],
+    "phd": ["phd", "ms_phd", "bs_ms_phd"],
+    "underclassmen": ["underclassmen", "bachelors", "bs_ms", "bs_ms_phd"],
+}
+
+DEGREE_EXACT_MAP: Dict[str, List[str]] = {
+    "phd_only": ["phd", "ms_phd"],
+    "masters_only": ["masters", "bs_ms", "ms_phd"],
+    "undergrad_only": ["bachelors", "bs_ms", "underclassmen"],
+    "underclassmen_only": ["underclassmen"],
+}
+
+DEGREE_DISPLAY_LABELS: Dict[str, str] = {
+    "underclassmen": "Underclassmen (Fr/So)",
+    "bachelors": "BS / Undergrad",
+    "masters": "MS / Master's",
+    "phd": "PhD",
+    "bs_ms": "BS / MS",
+    "ms_phd": "MS / PhD",
+    "bs_ms_phd": "BS / MS / PhD",
+}
 
 
 @asynccontextmanager
@@ -68,6 +99,159 @@ def load_audit_report() -> Dict[str, Any]:
     return {}
 
 
+def serialize_internship(job: Internship) -> Dict[str, Any]:
+    data = job.model_dump() if hasattr(job, "model_dump") else job.dict()
+    data["company_h1b_history"] = lookup_company_h1b_history(job.company)
+    return data
+
+
+def _apply_internship_filters(
+    query,
+    *,
+    search: Optional[str] = None,
+    days: Optional[int] = None,
+    term: Optional[str] = None,
+    exclude_restricted: Optional[bool] = None,
+    source: Optional[str] = None,
+    source_type: Optional[str] = None,
+    status: Optional[str] = "active",
+    job_type: Optional[str] = None,
+    role_category: Optional[str] = None,
+    degree_level: Optional[str] = None,
+    visa_status: Optional[str] = None,
+    location: Optional[str] = None,
+    min_score: Optional[int] = None,
+    ai_only: Optional[bool] = None,
+    company_type: Optional[str] = None,
+    high_salary: Optional[bool] = None,
+):
+    # Requirement 1 & 7: Only active postings by default
+    if status and status != "all":
+        query = query.where(Internship.status == status)
+
+    # Requirement 3: Only verified internship / co-op / fellowship types enter default list
+    if job_type:
+        if job_type == "all_student":
+            query = query.where(Internship.job_type != "non_student")
+        else:
+            query = query.where(Internship.job_type == job_type)
+    else:
+        query = query.where(Internship.job_type.in_(DEFAULT_INTERNSHIP_TYPES))
+
+    if source:
+        query = query.where(Internship.source == source)
+
+    if source_type:
+        if source_type == "official_verified":
+            query = query.where(
+                Internship.source_type.in_(["official_api", "public_ats", "official_portal"])
+            )
+        else:
+            query = query.where(Internship.source_type == source_type)
+
+    # Requirement 6: Explicit role_category filter
+    if role_category:
+        query = query.where(Internship.role_category == role_category)
+    elif ai_only:
+        query = query.where(Internship.role_category == "ai_ml")
+
+    # Degree Level filter: smart eligibility matching (hides conflicting degree targets) or exact mode
+    if degree_level:
+        dl = degree_level.strip().lower()
+        if dl in DEGREE_ELIGIBILITY_MAP:
+            allowed = DEGREE_ELIGIBILITY_MAP[dl]
+            query = query.where(
+                Internship.degree_level.is_(None) | Internship.degree_level.in_(allowed)
+            )
+        elif dl in DEGREE_EXACT_MAP:
+            query = query.where(Internship.degree_level.in_(DEGREE_EXACT_MAP[dl]))
+        elif dl == "unspecified":
+            query = query.where(Internship.degree_level.is_(None))
+        else:
+            query = query.where(Internship.degree_level == dl)
+
+    # Requirement 4: Auditable visa_status filter + persistent international student toggle
+    if visa_status:
+        if visa_status in ("not_restricted", "open_to_international"):
+            query = query.where(Internship.visa_status != "explicitly_restricted")
+        else:
+            query = query.where(Internship.visa_status == visa_status)
+    elif min_score is not None:
+        if min_score >= 8:
+            query = query.where(Internship.visa_status == "sponsorship_explicitly_supported")
+        else:
+            query = query.where(Internship.visa_status != "explicitly_restricted")
+
+    if exclude_restricted and visa_status != "explicitly_restricted":
+        query = query.where(Internship.visa_status != "explicitly_restricted")
+
+    if days is not None and days > 0:
+        cutoff = datetime.utcnow() - timedelta(days=days)
+        query = query.where(func.coalesce(Internship.posted_at, Internship.first_seen_at) >= cutoff)
+
+    if term:
+        if term == "summer_2027":
+            query = query.where(
+                Internship.role.contains("2027"),
+                ~Internship.role.contains("Winter"),
+                ~Internship.role.contains("Spring"),
+            )
+        elif term == "winter_spring_2027":
+            query = query.where(
+                (Internship.role.contains("Winter"))
+                | (Internship.role.contains("Spring"))
+                | (Internship.role.contains("Jan"))
+            )
+        elif term == "summer_2026":
+            query = query.where(Internship.role.contains("2026"))
+
+    if location:
+        if location.lower() == "remote":
+            query = query.where(Internship.location.contains("Remote"))
+        else:
+            query = query.where(Internship.location.contains(location))
+
+    if company_type:
+        if company_type == "big_tech":
+            big_tech = ["Apple", "Google", "Meta", "Microsoft", "Amazon", "ByteDance", "Netflix", "Stripe", "Databricks", "Cloudflare"]
+            query = query.where(Internship.company.in_(big_tech))
+        elif company_type == "quant_finance":
+            finance = [
+                "Goldman Sachs", "Morgan Stanley", "JPMorgan Chase", "Bank of Montreal",
+                "Optiver", "Deutsche Bank", "Citadel", "Jane Street", "Stripe", "Robinhood",
+            ]
+            query = query.where((Internship.company.in_(finance)) | (Internship.industry == "Finance"))
+        elif company_type == "ai_ml":
+            query = query.where(Internship.role_category == "ai_ml")
+        elif company_type == "defense_aerospace":
+            defense = [
+                "NASA", "SpaceX", "General Dynamics", "General Dynamics Mission Systems",
+                "Booz Allen", "CACI", "Lockheed Martin", "Northrop Grumman",
+            ]
+            query = query.where((Internship.company.in_(defense)) | (Internship.industry == "Aerospace"))
+
+    # Requirement 5: Structured compensation filter
+    if high_salary:
+        query = query.where(
+            Internship.salary_min.is_not(None),
+            (
+                ((Internship.salary_period == "hour") & (Internship.salary_max >= 35))
+                | ((Internship.salary_period == "month") & (Internship.salary_max >= 6000))
+                | ((Internship.salary_period == "year") & (Internship.salary_max >= 75000))
+            ),
+        )
+
+    if search:
+        query = query.where(
+            (Internship.company.contains(search))
+            | (Internship.role.contains(search))
+            | (Internship.industry.contains(search))
+            | (Internship.location.contains(search))
+        )
+
+    return query
+
+
 @router.get("/health")
 def health_check():
     return {"status": "ok", "message": "Internship Aggregator API is running"}
@@ -113,6 +297,13 @@ def get_stats(session: Session = Depends(get_session)):
         )
     ).one()
 
+    degree_tagged_count = session.exec(
+        select(func.count(Internship.id)).where(
+            base_cond,
+            Internship.degree_level.is_not(None),
+        )
+    ).one()
+
     visa_supported_count = session.exec(
         select(func.count(Internship.id)).where(
             base_cond,
@@ -131,6 +322,8 @@ def get_stats(session: Session = Depends(get_session)):
     ).one()
 
     audit_report = load_audit_report()
+    audit_passed = bool(audit_report.get("passed_all_targets", False))
+    audit_sample_size = audit_report.get("sample_size", 0)
 
     return {
         "total_internships": total,
@@ -140,12 +333,151 @@ def get_stats(session: Session = Depends(get_session)):
         "swe_roles_count": swe_count,
         "official_and_ats_count": official_and_ats_count,
         "verified_salary_count": verified_salary_count,
+        "degree_tagged_count": degree_tagged_count,
         "visa_supported_count": visa_supported_count,
         "visa_restricted_count": visa_restricted_count,
+        "international_friendly_count": max(0, total - visa_restricted_count),
         "closed_or_expired_count": closed_or_expired_count,
-        "audit_passed": bool(audit_report.get("passed_all_targets", False)),
-        "audit_sample_size": audit_report.get("sample_size", 0),
+        "audit_passed": audit_passed,
+        "audit_sample_size": audit_sample_size,
+        "audit_summary": {
+            "passed_all_targets": audit_passed,
+            "sample_size": audit_sample_size,
+        },
         "audit_metrics": audit_report.get("metrics", {}),
+    }
+
+
+@router.get("/insights", response_model=Dict[str, Any])
+def get_market_insights(session: Session = Depends(get_session)):
+    """
+    Aggregates real-time recruiting season market insights directly from verified
+    active postings (zero fabricated benchmarks).
+    """
+    base_cond = (Internship.status == "active") & (Internship.job_type.in_(DEFAULT_INTERNSHIP_TYPES))
+    active_jobs = session.exec(select(Internship).where(base_cond)).all()
+
+    total_active = len(active_jobs)
+    now = datetime.utcnow()
+    fresh_24h = 0
+    fresh_7d = 0
+    fresh_30d = 0
+
+    category_counts: Dict[str, int] = {}
+    degree_counts: Dict[str, int] = {}
+    source_tier_counts: Dict[str, int] = {}
+    company_counts: Dict[str, int] = {}
+    hourly_by_category: Dict[str, List[float]] = {}
+    all_hourly: List[float] = []
+
+    visa_supported = 0
+    visa_restricted = 0
+    visa_unstated = 0
+    unstated_active_h1b = 0
+    h1b_active_postings = 0
+
+    for job in active_jobs:
+        ts = job.posted_at or job.first_seen_at
+        if ts:
+            if ts.tzinfo is not None:
+                ts = ts.astimezone(timezone.utc).replace(tzinfo=None)
+            delta = now - ts
+            if delta <= timedelta(hours=24):
+                fresh_24h += 1
+            if delta <= timedelta(days=7):
+                fresh_7d += 1
+            if delta <= timedelta(days=30):
+                fresh_30d += 1
+
+        cat = job.role_category or "unclassified"
+        category_counts[cat] = category_counts.get(cat, 0) + 1
+
+        deg = job.degree_level or "unspecified"
+        degree_counts[deg] = degree_counts.get(deg, 0) + 1
+
+        tier = job.source_type or "community_verified"
+        source_tier_counts[tier] = source_tier_counts.get(tier, 0) + 1
+
+        company_counts[job.company] = company_counts.get(job.company, 0) + 1
+
+        # Normalize disclosed compensation to hourly USD equivalent
+        if job.salary_min is not None and job.salary_max is not None and job.salary_period:
+            mid = (job.salary_min + job.salary_max) / 2.0
+            hourly_val = None
+            if job.salary_period == "hour":
+                hourly_val = mid
+            elif job.salary_period == "month":
+                hourly_val = mid / 160.0
+            elif job.salary_period == "year":
+                hourly_val = mid / 2080.0
+            if hourly_val is not None and 15 <= hourly_val <= 250:
+                hourly_by_category.setdefault(cat, []).append(round(hourly_val, 2))
+                all_hourly.append(round(hourly_val, 2))
+
+        h1b = lookup_company_h1b_history(job.company)
+        is_h1b_active = bool(h1b and h1b.get("tier") in ("high_volume", "active"))
+        if is_h1b_active:
+            h1b_active_postings += 1
+
+        if job.visa_status == "sponsorship_explicitly_supported":
+            visa_supported += 1
+        elif job.visa_status == "explicitly_restricted":
+            visa_restricted += 1
+        else:
+            visa_unstated += 1
+            if is_h1b_active:
+                unstated_active_h1b += 1
+
+    def _summarize_pay(vals: List[float]) -> Dict[str, Any]:
+        s = sorted(vals)
+        n = len(s)
+        if n == 0:
+            return {"count": 0, "median_hourly": None, "p25_hourly": None, "p75_hourly": None, "max_hourly": None}
+        return {
+            "count": n,
+            "median_hourly": round(statistics.median(s), 1),
+            "p25_hourly": round(s[max(0, int(0.25 * (n - 1)))], 1),
+            "p75_hourly": round(s[min(n - 1, int(0.75 * (n - 1)))], 1),
+            "max_hourly": round(s[-1], 1),
+        }
+
+    comp_by_cat = {
+        cat: _summarize_pay(vals)
+        for cat, vals in sorted(hourly_by_category.items(), key=lambda kv: len(kv[1]), reverse=True)
+        if len(vals) >= 1
+    }
+
+    top_companies = []
+    for comp_name, cnt in sorted(company_counts.items(), key=lambda kv: kv[1], reverse=True)[:10]:
+        h1b_info = lookup_company_h1b_history(comp_name)
+        top_companies.append({
+            "company": comp_name,
+            "count": cnt,
+            "h1b_tier": h1b_info["tier"] if h1b_info else None,
+            "h1b_label": h1b_info["short_label"] if h1b_info else None,
+        })
+
+    return {
+        "generated_at": now.isoformat(),
+        "total_active": total_active,
+        "freshness": {
+            "last_24h": fresh_24h,
+            "last_7d": fresh_7d,
+            "last_30d": fresh_30d,
+        },
+        "role_categories": category_counts,
+        "degree_distribution": degree_counts,
+        "source_tiers": source_tier_counts,
+        "compensation_overall": _summarize_pay(all_hourly),
+        "compensation_by_category": comp_by_cat,
+        "visa_and_h1b_landscape": {
+            "explicitly_supported": visa_supported,
+            "explicitly_restricted": visa_restricted,
+            "unstated": visa_unstated,
+            "unstated_with_active_h1b_history": unstated_active_h1b,
+            "total_active_h1b_company_postings": h1b_active_postings,
+        },
+        "top_companies": top_companies,
     }
 
 
@@ -284,6 +616,215 @@ def preview_newsletter(session: Session = Depends(get_session)):
     return HTMLResponse(content=generate_digest_html(latest_20))
 
 
+class ReportClosedRequest(BaseModel):
+    reason: Optional[str] = "no_longer_available"
+    verify_live: Optional[bool] = True
+
+
+@router.post("/internships/{internship_id}/report-closed", response_model=Dict[str, Any])
+def report_closed_internship(
+    internship_id: int,
+    request: Request,
+    body: Optional[ReportClosedRequest] = None,
+    session: Session = Depends(get_session),
+):
+    job = session.get(Internship, internship_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Internship posting not found")
+
+    req_body = body or ReportClosedRequest()
+    reason = (req_body.reason or "no_longer_available").strip()[:120]
+
+    # Run fast deterministic live check when requested (checks ATS JSON or 404/closed banner)
+    verified_state = "pending"
+    verified_reason = "Queued for verification"
+    if req_body.verify_live:
+        state, why = verify_url_liveness(job.url, role=job.role, timeout=5)
+        if state in ("confirmed_closed", "still_active"):
+            verified_state = state
+            verified_reason = why
+
+    client_ip = request.client.host if request.client else "unknown"
+    client_hash = hashlib.sha256(f"{client_ip}:{internship_id}".encode("utf-8")).hexdigest()[:16]
+
+    closed_in_db = False
+    persisted = False
+    try:
+        report = ClosedReport(
+            internship_id=internship_id,
+            url=job.url,
+            reason=reason,
+            client_hash=client_hash,
+            verified_status=verified_state,
+        )
+        session.add(report)
+        session.commit()
+        persisted = True
+
+        # Auto-close in DB if live check confirmed closure OR >= 3 distinct reports accumulated
+        distinct_reports = session.exec(
+            select(func.count(func.distinct(ClosedReport.client_hash))).where(
+                ClosedReport.internship_id == internship_id
+            )
+        ).one()
+
+        if verified_state == "confirmed_closed" or distinct_reports >= 3:
+            job.status = "closed"
+            job.last_verified_at = datetime.now(timezone.utc)
+            if verified_state == "confirmed_closed":
+                job.status_authority = "public_ats"
+            session.add(job)
+            session.commit()
+            closed_in_db = True
+    except Exception as e:
+        print(f"ClosedReport DB write handled (read-only environment): {e}")
+        try:
+            session.rollback()
+        except Exception:
+            pass
+
+    if verified_state == "confirmed_closed":
+        msg = "Confirmed closed on employer site. Hidden from your view and flagged for removal."
+    elif verified_state == "still_active":
+        msg = "Thanks for reporting! Automated check saw the page still responding; hidden locally for you."
+    else:
+        msg = "Thanks for reporting! Hidden from your view and queued for our next link-health check."
+
+    return {
+        "status": "reported",
+        "internship_id": internship_id,
+        "verified_state": verified_state,
+        "verified_reason": verified_reason,
+        "closed_in_db": closed_in_db,
+        "persisted": persisted,
+        "message": msg,
+    }
+
+
+@router.get("/rss")
+def get_rss_feed(
+    request: Request,
+    limit: int = Query(default=50, ge=1, le=100),
+    search: Optional[str] = None,
+    days: Optional[int] = None,
+    term: Optional[str] = None,
+    exclude_restricted: Optional[bool] = None,
+    source: Optional[str] = None,
+    source_type: Optional[str] = None,
+    job_type: Optional[str] = None,
+    role_category: Optional[str] = None,
+    degree_level: Optional[str] = None,
+    visa_status: Optional[str] = None,
+    location: Optional[str] = None,
+    high_salary: Optional[bool] = None,
+    session: Session = Depends(get_session),
+):
+    """
+    Standard RSS 2.0 XML feed for real-time monitoring in Discord bots, Slack,
+    or RSS readers (supports full filtering by role_category, term, degree_level,
+    visa_status, exclude_restricted, location, high_salary, etc.).
+    """
+    query = _apply_internship_filters(
+        select(Internship),
+        search=search,
+        days=days,
+        term=term,
+        exclude_restricted=exclude_restricted,
+        source=source,
+        source_type=source_type,
+        status="active",
+        job_type=job_type,
+        role_category=role_category,
+        degree_level=degree_level,
+        visa_status=visa_status,
+        location=location,
+        high_salary=high_salary,
+    )
+    query = query.order_by(
+        func.coalesce(Internship.posted_at, Internship.first_seen_at).desc(),
+        Internship.id.desc(),
+    ).limit(limit)
+    internships = session.exec(query).all()
+
+    base_site_url = "https://internship-aggregator-nu.vercel.app"
+    self_url = str(request.url)
+
+    filter_parts = []
+    if role_category:
+        filter_parts.append(role_category.upper())
+    if term:
+        filter_parts.append(term.replace("_", " ").title())
+    if degree_level:
+        filter_parts.append(DEGREE_DISPLAY_LABELS.get(degree_level, degree_level))
+    if exclude_restricted or visa_status == "open_to_international":
+        filter_parts.append("F-1 Friendly")
+    if location:
+        filter_parts.append(location)
+    if high_salary:
+        filter_parts.append("Verified Pay")
+
+    feed_title = "Internship Aggregator — Verified Internships"
+    if filter_parts:
+        feed_title += f" ({' • '.join(filter_parts)})"
+
+    now_rfc = format_datetime(datetime.now(timezone.utc))
+    items_xml: List[str] = []
+
+    for job in internships:
+        pub_dt = job.posted_at or job.first_seen_at or datetime.utcnow()
+        if pub_dt.tzinfo is None:
+            pub_dt = pub_dt.replace(tzinfo=timezone.utc)
+        pub_rfc = format_datetime(pub_dt)
+
+        h1b = lookup_company_h1b_history(job.company)
+        desc_lines = [
+            f"Company: {job.company}",
+            f"Role: {job.role}",
+            f"Location: {job.location}",
+            f"Type: {job.job_type}",
+        ]
+        if job.degree_level:
+            desc_lines.append(f"Degree Target: {DEGREE_DISPLAY_LABELS.get(job.degree_level, job.degree_level)}")
+        if job.salary:
+            desc_lines.append(f"Disclosed Pay: {job.salary}")
+        if job.required_skills:
+            desc_lines.append(f"Required Skills: {job.required_skills}")
+        desc_lines.append(f"Work Auth (JD): {job.visa_status}")
+        if h1b:
+            desc_lines.append(f"Company H-1B Trend: {h1b['label']} (Historical USCIS reference only)")
+        desc_lines.append(f"Source Tier: {job.source_type}")
+
+        item_title = f"[{job.company}] {job.role} — {job.location}"
+        item_desc = " | ".join(desc_lines)
+        cat_tag = job.role_category or "internship"
+
+        items_xml.append(
+            f"""    <item>
+      <title>{xml_escape(item_title)}</title>
+      <link>{xml_escape(job.url)}</link>
+      <guid isPermaLink="true">{xml_escape(job.url)}</guid>
+      <pubDate>{xml_escape(pub_rfc)}</pubDate>
+      <category>{xml_escape(cat_tag)}</category>
+      <description>{xml_escape(item_desc)}</description>
+    </item>"""
+        )
+
+    rss_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>{xml_escape(feed_title)}</title>
+    <link>{xml_escape(base_site_url)}</link>
+    <description>{xml_escape('Auditable, evidence-backed North America Tech, AI/ML, Quant & Research internships. Plug into Discord, Slack, or any RSS reader.')}</description>
+    <language>en-us</language>
+    <lastBuildDate>{xml_escape(now_rfc)}</lastBuildDate>
+    <atom:link href="{xml_escape(self_url)}" rel="self" type="application/rss+xml" />
+{chr(10).join(items_xml)}
+  </channel>
+</rss>
+"""
+    return Response(content=rss_xml, media_type="application/rss+xml; charset=utf-8")
+
+
 @router.get("/sources", response_model=List[Dict[str, Any]])
 def get_sources():
     return load_data_sources()
@@ -304,6 +845,7 @@ def read_internships(
     status: Optional[str] = "active",
     job_type: Optional[str] = None,
     role_category: Optional[str] = None,
+    degree_level: Optional[str] = None,
     visa_status: Optional[str] = None,
     location: Optional[str] = None,
     min_score: Optional[int] = None,
@@ -312,115 +854,25 @@ def read_internships(
     high_salary: Optional[bool] = None,
     session: Session = Depends(get_session),
 ):
-    query = select(Internship)
-
-    # Requirement 1 & 7: Only active postings by default
-    if status and status != "all":
-        query = query.where(Internship.status == status)
-
-    # Requirement 3: Only verified internship / co-op / fellowship types enter default list
-    if job_type:
-        if job_type == "all_student":
-            query = query.where(Internship.job_type != "non_student")
-        else:
-            query = query.where(Internship.job_type == job_type)
-    else:
-        query = query.where(Internship.job_type.in_(DEFAULT_INTERNSHIP_TYPES))
-
-    if source:
-        query = query.where(Internship.source == source)
-
-    if source_type:
-        if source_type == "official_verified":
-            query = query.where(
-                Internship.source_type.in_(["official_api", "public_ats", "official_portal"])
-            )
-        else:
-            query = query.where(Internship.source_type == source_type)
-
-    # Requirement 6: Explicit role_category filter
-    if role_category:
-        query = query.where(Internship.role_category == role_category)
-    elif ai_only:
-        query = query.where(Internship.role_category == "ai_ml")
-
-    # Requirement 4: Auditable visa_status filter
-    if visa_status:
-        if visa_status in ("not_restricted", "open_to_international"):
-            query = query.where(Internship.visa_status != "explicitly_restricted")
-        else:
-            query = query.where(Internship.visa_status == visa_status)
-    elif exclude_restricted:
-        query = query.where(Internship.visa_status != "explicitly_restricted")
-    elif min_score is not None:
-        if min_score >= 8:
-            query = query.where(Internship.visa_status == "sponsorship_explicitly_supported")
-        else:
-            query = query.where(Internship.visa_status != "explicitly_restricted")
-
-    if days is not None and days > 0:
-        cutoff = datetime.utcnow() - timedelta(days=days)
-        query = query.where(func.coalesce(Internship.posted_at, Internship.first_seen_at) >= cutoff)
-
-    if term:
-        if term == "summer_2027":
-            query = query.where(
-                Internship.role.contains("2027"),
-                ~Internship.role.contains("Winter"),
-                ~Internship.role.contains("Spring"),
-            )
-        elif term == "winter_spring_2027":
-            query = query.where(
-                (Internship.role.contains("Winter"))
-                | (Internship.role.contains("Spring"))
-                | (Internship.role.contains("Jan"))
-            )
-        elif term == "summer_2026":
-            query = query.where(Internship.role.contains("2026"))
-
-    if location:
-        if location.lower() == "remote":
-            query = query.where(Internship.location.contains("Remote"))
-        else:
-            query = query.where(Internship.location.contains(location))
-
-    if company_type:
-        if company_type == "big_tech":
-            big_tech = ["Apple", "Google", "Meta", "Microsoft", "Amazon", "ByteDance", "Netflix", "Stripe", "Databricks", "Cloudflare"]
-            query = query.where(Internship.company.in_(big_tech))
-        elif company_type == "quant_finance":
-            finance = [
-                "Goldman Sachs", "Morgan Stanley", "JPMorgan Chase", "Bank of Montreal",
-                "Optiver", "Deutsche Bank", "Citadel", "Jane Street", "Stripe", "Robinhood",
-            ]
-            query = query.where((Internship.company.in_(finance)) | (Internship.industry == "Finance"))
-        elif company_type == "ai_ml":
-            query = query.where(Internship.role_category == "ai_ml")
-        elif company_type == "defense_aerospace":
-            defense = [
-                "NASA", "SpaceX", "General Dynamics", "General Dynamics Mission Systems",
-                "Booz Allen", "CACI", "Lockheed Martin", "Northrop Grumman",
-            ]
-            query = query.where((Internship.company.in_(defense)) | (Internship.industry == "Aerospace"))
-
-    # Requirement 5: Structured compensation filter
-    if high_salary:
-        query = query.where(
-            Internship.salary_min.is_not(None),
-            (
-                ((Internship.salary_period == "hour") & (Internship.salary_max >= 35))
-                | ((Internship.salary_period == "month") & (Internship.salary_max >= 6000))
-                | ((Internship.salary_period == "year") & (Internship.salary_max >= 75000))
-            ),
-        )
-
-    if search:
-        query = query.where(
-            (Internship.company.contains(search))
-            | (Internship.role.contains(search))
-            | (Internship.industry.contains(search))
-            | (Internship.location.contains(search))
-        )
+    query = _apply_internship_filters(
+        select(Internship),
+        search=search,
+        days=days,
+        term=term,
+        exclude_restricted=exclude_restricted,
+        source=source,
+        source_type=source_type,
+        status=status,
+        job_type=job_type,
+        role_category=role_category,
+        degree_level=degree_level,
+        visa_status=visa_status,
+        location=location,
+        min_score=min_score,
+        ai_only=ai_only,
+        company_type=company_type,
+        high_salary=high_salary,
+    )
 
     count_query = select(func.count()).select_from(query.subquery())
     total = session.exec(count_query).one()
@@ -458,7 +910,7 @@ def read_internships(
     internships = session.exec(query).all()
 
     return {
-        "items": internships,
+        "items": [serialize_internship(job) for job in internships],
         "total": total,
     }
 

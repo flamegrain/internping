@@ -25,8 +25,8 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Sync verified sources and prune stale postings
-        run: python backend/sync_verified_sources.py --prune-stale
+      - name: Sync verified sources, enrich community ATS links, check dead links, and prune stale postings
+        run: python backend/sync_verified_sources.py --prune-stale --check-links
 
       - name: Run 120-sample stratified data quality audit
         run: |

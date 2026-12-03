@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Mail, Send, CheckCircle2, AlertCircle, Eye, X, Sparkles, Bell } from 'lucide-react';
+import { Mail, Send, CheckCircle2, AlertCircle, Eye, X, Sparkles, Bell, Rss } from 'lucide-react';
 
-const EmailSubscription = ({ apiUrl }) => {
+const EmailSubscription = ({ apiUrl, onOpenRss }) => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
@@ -59,15 +59,27 @@ const EmailSubscription = ({ apiUrl }) => {
               </div>
             </div>
 
-            {/* Preview Email Digest Button */}
-            <button
-              type="button"
-              onClick={() => setShowPreview(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-blue-300 border border-slate-700 px-3.5 py-2.5 rounded-xl transition-all self-start sm:self-center cursor-pointer shadow-sm hover:text-white"
-            >
-              <Eye className="w-4 h-4" />
-              <span>Preview 20-Post Digest</span>
-            </button>
+            {/* Preview Email Digest & RSS Feed Buttons */}
+            <div className="flex items-center gap-2 flex-wrap self-start sm:self-center">
+              {onOpenRss && (
+                <button
+                  type="button"
+                  onClick={onOpenRss}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/40 px-3.5 py-2.5 rounded-xl transition-all cursor-pointer shadow-sm hover:text-white"
+                >
+                  <Rss className="w-4 h-4" />
+                  <span>RSS / Discord Feed</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowPreview(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-blue-300 border border-slate-700 px-3.5 py-2.5 rounded-xl transition-all cursor-pointer shadow-sm hover:text-white"
+              >
+                <Eye className="w-4 h-4" />
+                <span>Preview 20-Post Digest</span>
+              </button>
+            </div>
           </div>
 
           <p className="text-sm sm:text-base text-slate-300 max-w-2xl mb-6 leading-relaxed">

@@ -16,15 +16,10 @@ function useAnimatedLoopingCounter(endValue, duration = 3600, pauseMs = 2000, st
     window.location.search.includes('screenshot')
   );
   const [count, setCount] = useState(() => isStatic ? clampSixDigits(endValue ?? 0) : 0);
+  const target = clampSixDigits(endValue ?? 0);
 
   useEffect(() => {
-    const target = clampSixDigits(endValue ?? 0);
-    if (isStatic) {
-      setCount(target);
-      return;
-    }
-    if (!target) {
-      setCount(0);
+    if (isStatic || !target) {
       return;
     }
 
@@ -57,9 +52,9 @@ function useAnimatedLoopingCounter(endValue, duration = 3600, pauseMs = 2000, st
 
     animationFrameId = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [endValue, duration, pauseMs, stepIntervalMs, isStatic]);
+  }, [target, duration, pauseMs, stepIntervalMs, isStatic]);
 
-  return count;
+  return isStatic || !target ? target : count;
 }
 
 const LiveStatsBanner = ({ stats, loading = false }) => {

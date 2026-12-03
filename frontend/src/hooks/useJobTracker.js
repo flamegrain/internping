@@ -25,12 +25,13 @@ export function exportJobsToCsv(jobs, filename = 'internships-tracker.csv') {
     const str = String(val ?? '').replace(/\r?\n/g, ' ');
     return `"${str.replace(/"/g, '""')}"`;
   };
-  const headers = ['Company', 'Role', 'Location', 'Job Type', 'Salary', 'Visa Status', 'Stage', 'Apply URL'];
+  const headers = ['Company', 'Role', 'Location', 'Job Type', 'Degree Level', 'Salary', 'Visa Status', 'Stage', 'Apply URL'];
   const rows = jobs.map((job) => [
     escapeCsv(job.company),
     escapeCsv(job.role),
     escapeCsv(job.location),
     escapeCsv(job.job_type),
+    escapeCsv(job.degree_level || ''),
     escapeCsv(job.salary),
     escapeCsv(job.visa_status),
     escapeCsv(job.stage || 'Saved'),
@@ -39,6 +40,19 @@ export function exportJobsToCsv(jobs, filename = 'internships-tracker.csv') {
 
   const csvContent = [headers.join(','), ...rows].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function downloadJsonFile(payload, filename) {
+  const jsonContent = JSON.stringify(payload, null, 2);
+  const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -124,7 +138,77 @@ export function useJobTracker() {
     });
   }, []);
 
+  const exportBackupJson = useCallback(
+    (preferences = null) => {
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const payload = {
+        app: 'internship-aggregator',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        saved: savedMap,
+        applied: appliedMap,
+        ...(preferences ? { preferences } : {}),
+      };
+      downloadJsonFile(payload, `internship-tracker-backup-${dateStr}.json`);
+    },
+    [savedMap, appliedMap]
+  );
+
+  const importBackupJson = useCallback((rawData) => {
+    if (!rawData || typeof rawData !== 'object') {
+      throw new Error('Invalid backup file format. Expected a JSON object.');
+    }
+    const incomingSaved = rawData.saved && typeof rawData.saved === 'object' ? rawData.saved : null;
+    const incomingApplied = rawData.applied && typeof rawData.applied === 'object' ? rawData.applied : null;
+
+    if (!incomingSaved && !incomingApplied) {
+      throw new Error('Backup JSON must contain "saved" or "applied" records.');
+    }
+
+    let savedAdded = 0;
+    let appliedAdded = 0;
+
+    if (incomingSaved) {
+      setSavedMap((prev) => {
+        const next = { ...prev };
+        for (const [k, v] of Object.entries(incomingSaved)) {
+          if (v && typeof v === 'object' && (v.company || v.role || v.url)) {
+            if (!next[k]) savedAdded += 1;
+            next[k] = v;
+          }
+        }
+        return next;
+      });
+    }
+
+    if (incomingApplied) {
+      setAppliedMap((prev) => {
+        const next = { ...prev };
+        for (const [k, v] of Object.entries(incomingApplied)) {
+          if (v && typeof v === 'object' && (v.company || v.role || v.url)) {
+            if (!next[k]) appliedAdded += 1;
+            next[k] = {
+              ...v,
+              stage: APPLICATION_STAGES.includes(v.stage) ? v.stage : 'Applied',
+            };
+          }
+        }
+        return next;
+      });
+    }
+
+    return {
+      savedAdded,
+      appliedAdded,
+      importedSavedCount: incomingSaved ? Object.keys(incomingSaved).length : 0,
+      importedAppliedCount: incomingApplied ? Object.keys(incomingApplied).length : 0,
+      preferences: rawData.preferences || null,
+    };
+  }, []);
+
   return {
+    savedMap,
+    appliedMap,
     savedList: Object.values(savedMap),
     appliedList: Object.values(appliedMap),
     savedCount: Object.keys(savedMap).length,
@@ -135,5 +219,7 @@ export function useJobTracker() {
     toggleSave,
     toggleApplied,
     updateAppliedStage,
+    exportBackupJson,
+    importBackupJson,
   };
 }

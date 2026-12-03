@@ -20,6 +20,8 @@ import data_quality as dq
 from crawlers.ats import crawl_greenhouse, crawl_lever, crawl_workday, crawl_smartrecruiters, crawl_ashby
 from crawlers.microsoft import crawl_microsoft
 from crawlers.morgan_stanley import crawl_morgan_stanley
+from enrich_community_ats import enrich_community_ats_postings
+from check_dead_links import run_dead_link_check
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
@@ -52,6 +54,8 @@ def ensure_schema(cur):
         ("job_type", "TEXT DEFAULT 'internship'"),
         ("role_category", "TEXT DEFAULT 'unclassified'"),
         ("category_evidence", "TEXT"),
+        ("degree_level", "TEXT"),
+        ("degree_evidence", "TEXT"),
         ("salary_min", "REAL"),
         ("salary_max", "REAL"),
         ("salary_period", "TEXT"),
@@ -79,8 +83,25 @@ def ensure_schema(cur):
 
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_job_type ON internship (job_type)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_role_category ON internship (role_category)")
+    cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_degree_level ON internship (degree_level)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_visa_status ON internship (visa_status)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_posted_at ON internship (posted_at)")
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS closedreport (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            internship_id INTEGER NOT NULL,
+            url TEXT NOT NULL,
+            reason TEXT DEFAULT 'no_longer_available',
+            client_hash TEXT,
+            verified_status TEXT DEFAULT 'pending',
+            reported_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    )
+    cur.execute("CREATE INDEX IF NOT EXISTS ix_closedreport_internship_id ON closedreport (internship_id)")
+    cur.execute("CREATE INDEX IF NOT EXISTS ix_closedreport_reported_at ON closedreport (reported_at)")
 
 
 def audit_and_migrate_existing_rows(cur):
@@ -121,6 +142,13 @@ def audit_and_migrate_existing_rows(cur):
         role_category, category_evidence = dq.classify_role_category(role)
         ai_label = 1 if role_category == "ai_ml" else 0
 
+        existing_deg = r["degree_level"] if "degree_level" in r.keys() else None
+        existing_deg_ev = r["degree_evidence"] if "degree_evidence" in r.keys() else None
+        if existing_deg and existing_deg_ev:
+            degree_level, degree_evidence = existing_deg, existing_deg_ev
+        else:
+            degree_level, degree_evidence = dq.classify_degree_level(role, r["summary"] if "summary" in r.keys() else None)
+
         # Clear unbacked international_score; preserve visa_status only if backed by evidence
         visa_status = r["visa_status"] if "visa_status" in r.keys() and r["visa_status"] else "not_specified"
         visa_evidence = r["visa_evidence"] if "visa_evidence" in r.keys() else None
@@ -148,6 +176,7 @@ def audit_and_migrate_existing_rows(cur):
             UPDATE internship
             SET role = ?, url = ?, canonical_key = ?, status = ?, status_authority = ?,
                 job_type = ?, role_category = ?, category_evidence = ?, ai_label = ?,
+                degree_level = ?, degree_evidence = ?,
                 visa_status = ?, visa_evidence = ?, visa_source_url = ?, visa_verified_at = ?,
                 international_score = NULL, posted_at = ?
             WHERE id = ?
@@ -155,6 +184,7 @@ def audit_and_migrate_existing_rows(cur):
             (
                 role, clean_url, c_key, status, status_authority,
                 job_type, role_category, category_evidence, ai_label,
+                degree_level, degree_evidence,
                 visa_status, visa_evidence, visa_source_url, visa_verified_at,
                 posted_at, row_id,
             ),
@@ -198,6 +228,13 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         role_category, category_evidence = dq.classify_role_category(role)
     ai_label = 1 if role_category == "ai_ml" else 0
 
+    degree_level = item.get("degree_level")
+    degree_evidence = item.get("degree_evidence")
+    if not degree_level:
+        degree_level, degree_evidence = dq.classify_degree_level(role, item.get("summary"))
+    if degree_level and not degree_evidence:
+        degree_level = None
+
     clean_sal = dq.sanitize_salary(item.get("salary"))
     salary_min = item.get("salary_min")
     salary_max = item.get("salary_max")
@@ -230,7 +267,8 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         SELECT id, source, source_type, sources_list, url, salary, salary_min, salary_max,
                salary_period, currency, required_skills, preferred_skills, extraction_evidence,
                visa_status, visa_evidence, visa_source_url, visa_verified_at,
-               posted_at, first_seen_at, status, status_authority, role_category, category_evidence
+               posted_at, first_seen_at, status, status_authority, role_category, category_evidence,
+               degree_level, degree_evidence
         FROM internship
         WHERE canonical_key = ? OR url = ? OR url = ?
         LIMIT 1
@@ -246,7 +284,8 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
                 SELECT id, source, source_type, sources_list, url, salary, salary_min, salary_max,
                        salary_period, currency, required_skills, preferred_skills, extraction_evidence,
                        visa_status, visa_evidence, visa_source_url, visa_verified_at,
-                       posted_at, first_seen_at, status, status_authority, role_category, category_evidence
+                       posted_at, first_seen_at, status, status_authority, role_category, category_evidence,
+                       degree_level, degree_evidence
                 FROM internship
                 WHERE LOWER(company) = LOWER(?) AND url LIKE ?
                 LIMIT 1
@@ -311,12 +350,15 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         final_posted = posted_at_iso if posted_at_iso else ex["posted_at"]
         final_cat = role_category if role_category != "unclassified" else ex["role_category"]
         final_cat_ev = category_evidence if role_category != "unclassified" else ex["category_evidence"]
+        final_deg = degree_level if degree_level else ex["degree_level"]
+        final_deg_ev = degree_evidence if degree_level else ex["degree_evidence"]
 
         cur.execute(
             """
             UPDATE internship
             SET source = ?, source_type = ?, sources_list = ?, url = ?, canonical_key = ?,
                 job_type = ?, role_category = ?, category_evidence = ?, ai_label = ?,
+                degree_level = ?, degree_evidence = ?,
                 salary = ?, salary_min = ?, salary_max = ?, salary_period = ?, currency = ?,
                 requirements = ?, required_skills = ?, preferred_skills = ?, extraction_evidence = ?,
                 visa_status = ?, visa_evidence = ?, visa_source_url = ?, visa_verified_at = ?,
@@ -328,6 +370,7 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
             (
                 new_src, new_src_type, json.dumps(ex_sources), new_url, c_key,
                 job_type, final_cat, final_cat_ev, 1 if final_cat == "ai_ml" else 0,
+                final_deg, final_deg_ev,
                 final_sal, final_smin, final_smax, final_sper, final_curr,
                 final_req, final_req, final_pref, final_ev,
                 final_vstatus, final_vev, final_vurl, final_vver,
@@ -342,15 +385,17 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         """
         INSERT INTO internship (
             company, role, location, industry, job_type, role_category, category_evidence, ai_label,
+            degree_level, degree_evidence,
             salary, salary_min, salary_max, salary_period, currency,
             requirements, required_skills, preferred_skills, extraction_evidence,
             visa_status, visa_evidence, visa_source_url, visa_verified_at, international_score,
             logo_url, url, source, source_type, sources_list, canonical_key,
             posted_at, posted_date, first_seen_at, last_verified_at, status, status_authority
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             company, role, location, industry, job_type, role_category, category_evidence, ai_label,
+            degree_level, degree_evidence,
             clean_sal, salary_min, salary_max, salary_period, currency,
             req_skills, req_skills, pref_skills, extraction_evidence,
             visa_status, visa_evidence, visa_source_url, visa_verified_iso,
@@ -500,6 +545,8 @@ def main():
 
     simplify_only = "--simplify-only" in sys.argv
     prune_stale = "--prune-stale" in sys.argv
+    skip_enrich = "--skip-enrich" in sys.argv
+    check_links = "--check-links" in sys.argv
     sync_started_iso = datetime.utcnow().isoformat()
 
     # Preload known URLs per source for incremental ATS skipping
@@ -573,6 +620,20 @@ def main():
             conn.commit()
         except Exception as e:
             logging.error(f"Error syncing {src_name}: {e}")
+
+    # Incremental Community ATS Enrichment (upgrades Greenhouse/Lever/Ashby/SmartRecruiters/Workday links)
+    if not skip_enrich:
+        try:
+            enrich_community_ats_postings(conn, max_items=350, max_workers=10)
+        except Exception as e:
+            logging.error(f"Error during community ATS enrichment: {e}")
+
+    # Lightweight Dead-Link Health Check (verifies user-reported closed links & oldest postings)
+    if check_links:
+        try:
+            run_dead_link_check(conn, max_items=120, max_workers=8)
+        except Exception as e:
+            logging.error(f"Error during dead-link health check: {e}")
 
     if prune_stale and succeeded_sources:
         placeholders = ",".join("?" for _ in succeeded_sources)
