@@ -747,58 +747,73 @@ function App() {
           }}
         />
 
-        {/* 2. Live Top Hiring Employers Row (Guaranteed > 0 active openings per logo) */}
+        {/* 2. Live Top Hiring Employers Row (Smooth Infinite Marquee, Pauses on Hover) */}
         {featuredCompanies.length > 0 && (
           <div className="mb-4">
-            <div className="text-center text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+            <div className="text-center text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5">
               Top Active Hiring Employers • Click to view all openings
             </div>
-            <div className="flex items-center justify-start gap-3 sm:gap-3.5 overflow-x-auto no-scrollbar py-2 px-1">
-              {featuredCompanies.map((emp) => {
-                const isSelected = filters.company.toLowerCase() === emp.company.toLowerCase();
-                return (
-                  <button
-                    key={emp.company}
-                    type="button"
-                    onClick={() => handleSelectCompany(emp.company)}
-                    className={`flex flex-col items-center gap-1.5 group transition-all duration-200 cursor-pointer shrink-0 relative ${
-                      isSelected ? 'scale-105 opacity-100' : 'opacity-80 hover:opacity-100'
-                    }`}
-                    title={`${emp.company} — ${emp.count} active openings`}
+            <div className="employer-marquee-viewport relative overflow-hidden">
+              {/* Soft edge fade masks */}
+              <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-14 z-10 bg-gradient-to-r from-slate-50 dark:from-slate-900 to-transparent" />
+              <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-14 z-10 bg-gradient-to-l from-slate-50 dark:from-slate-900 to-transparent" />
+
+              <div className="employer-marquee-track py-2.5">
+                {[0, 1].map((dupIdx) => (
+                  <div
+                    key={dupIdx}
+                    aria-hidden={dupIdx === 1}
+                    className="flex items-center gap-3.5 pr-3.5 shrink-0"
                   >
-                    <div
-                      className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border-2 flex items-center justify-center p-2.5 shadow-xs transition-all relative ${
-                        isSelected
-                          ? 'border-blue-600 ring-4 ring-blue-500/20 shadow-md'
-                          : 'border-slate-200 dark:border-slate-700 group-hover:border-blue-400 dark:group-hover:border-slate-500'
-                      }`}
-                    >
-                      <img
-                        src={emp.logo_url}
-                        alt={emp.company}
-                        className="max-w-full max-h-full object-contain transition-transform group-hover:scale-105"
-                        onError={(e) => {
-                          e.target.onerror = null;
-                          e.target.src =
-                            'https://ui-avatars.com/api/?name=' +
-                            encodeURIComponent(emp.company) +
-                            '&background=6366f1&color=fff';
-                        }}
-                      />
-                      <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black font-mono leading-none shadow-xs">
-                        {emp.count}
-                      </span>
-                    </div>
-                    <span
-                      className={`text-xs font-semibold whitespace-nowrap max-w-[74px] truncate transition-colors ${
-                        isSelected ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      {emp.company.split(' ')[0]}
-                    </span>
-                  </button>
-                );
-              })}
+                    {featuredCompanies.map((emp) => {
+                      const isSelected = filters.company.toLowerCase() === emp.company.toLowerCase();
+                      return (
+                        <button
+                          key={`${dupIdx}-${emp.company}`}
+                          type="button"
+                          tabIndex={dupIdx === 1 ? -1 : 0}
+                          onClick={() => handleSelectCompany(emp.company)}
+                          className={`flex flex-col items-center gap-1.5 group transition-all duration-200 cursor-pointer shrink-0 relative ${
+                            isSelected ? 'scale-105 opacity-100' : 'opacity-85 hover:opacity-100'
+                          }`}
+                          title={`${emp.company} — ${emp.count} active openings`}
+                        >
+                          <div
+                            className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border-2 flex items-center justify-center p-2.5 shadow-xs transition-all relative ${
+                              isSelected
+                                ? 'border-blue-600 ring-4 ring-blue-500/20 shadow-md'
+                                : 'border-slate-200 dark:border-slate-700 group-hover:border-blue-400 dark:group-hover:border-slate-500'
+                            }`}
+                          >
+                            <img
+                              src={emp.logo_url}
+                              alt={emp.company}
+                              className="max-w-full max-h-full object-contain transition-transform group-hover:scale-105"
+                              onError={(e) => {
+                                e.target.onerror = null;
+                                e.target.src =
+                                  'https://ui-avatars.com/api/?name=' +
+                                  encodeURIComponent(emp.company) +
+                                  '&background=6366f1&color=fff';
+                              }}
+                            />
+                            <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black font-mono leading-none shadow-xs">
+                              {emp.count}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-xs font-semibold whitespace-nowrap max-w-[74px] truncate transition-colors ${
+                              isSelected ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-600 dark:text-slate-400'
+                            }`}
+                          >
+                            {emp.company.split(' ')[0]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
