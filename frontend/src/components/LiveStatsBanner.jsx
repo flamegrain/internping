@@ -112,31 +112,31 @@ const LiveStatsBanner = ({ stats, loading = false }) => {
                 <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-full border border-emerald-200/80 dark:border-emerald-800 whitespace-nowrap">
                   LIVE RADAR ACTIVE
                 </span>
+                {auditPassed && (
+                  <span
+                    className="inline-block text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200/60 dark:border-emerald-800/60 cursor-help whitespace-nowrap"
+                    title={`Stratified Audit Passed (n=${auditSampleSize}): 100% Valid Detail URLs • 100% Internship Accuracy • 0% Duplicates • 100% Salary & Visa Evidence`}
+                  >
+                    Audit Passed (n={auditSampleSize})
+                  </span>
+                )}
                 <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 whitespace-nowrap">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
                   Verified: <span className="font-semibold text-slate-700 dark:text-slate-300">{updateTime}</span>
                 </span>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-baseline gap-2 whitespace-nowrap">
-                {/* Fixed 6-digit display width (7ch including comma separator) */}
+              <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-baseline gap-2.5 whitespace-nowrap">
+                {/* Fixed width tabular counter to prevent layout jitter */}
                 {isLoading ? (
-                  <span className="inline-block w-[6.5ch] h-8 sm:h-9 rounded-lg bg-slate-200 dark:bg-slate-700 animate-pulse shrink-0" />
+                  <span className="inline-block w-[5ch] h-8 sm:h-9 rounded-lg bg-slate-200 dark:bg-slate-700 animate-pulse shrink-0" />
                 ) : (
-                  <span className="inline-block w-[6.5ch] text-left bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 text-3xl sm:text-4xl font-extrabold tabular-nums font-mono shrink-0">
+                  <span className="inline-block min-w-[4.5ch] text-left bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 text-3xl sm:text-4xl font-extrabold tabular-nums font-mono shrink-0">
                     {animatedTotal.toLocaleString()}
                   </span>
                 )}
                 <span className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-200">
                   Verified Internships
                 </span>
-                {auditPassed && (
-                  <span
-                    className="hidden sm:inline-block text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-800/60 cursor-help"
-                    title={`Stratified Audit Passed (n=${auditSampleSize}): 100% Valid Detail URLs • 100% Internship Accuracy • 0% Duplicates • 100% Salary & Visa Evidence`}
-                  >
-                    Audit Passed (n={auditSampleSize})
-                  </span>
-                )}
               </div>
             </div>
           </div>
