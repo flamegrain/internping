@@ -16,6 +16,7 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
 
     const sp = new URLSearchParams();
     if (searchQuery) sp.set('search', searchQuery);
+    if (filters?.company) sp.set('company', filters.company);
     if (filters?.role_category) sp.set('role_category', filters.role_category);
     if (filters?.degree_level) sp.set('degree_level', filters.degree_level);
     if (filters?.skill) sp.set('skill', filters.skill);
@@ -23,6 +24,8 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
     if (filters?.location) sp.set('location', filters.location);
     if (filters?.visa_status) sp.set('visa_status', filters.visa_status);
     if (filters?.exclude_restricted) sp.set('exclude_restricted', 'true');
+    if (filters?.exclude_defense) sp.set('exclude_defense', 'true');
+    if (filters?.h1b_history) sp.set('h1b_history', filters.h1b_history);
     if (filters?.high_salary) sp.set('high_salary', 'true');
     if (filters?.source_type) sp.set('source_type', filters.source_type);
     if (filters?.job_type) sp.set('job_type', filters.job_type);
@@ -35,6 +38,7 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
 
   const hasActiveFilters = Boolean(
     searchQuery ||
+      filters?.company ||
       filters?.role_category ||
       filters?.degree_level ||
       filters?.skill ||
@@ -42,6 +46,8 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
       filters?.location ||
       filters?.visa_status ||
       filters?.exclude_restricted ||
+      filters?.exclude_defense ||
+      filters?.h1b_history ||
       filters?.high_salary ||
       filters?.source_type ||
       filters?.job_type

@@ -13,6 +13,8 @@ import {
   readStoredUserPrefs,
   writeStoredUserPrefs,
   useReportedClosed,
+  useMutedCompanies,
+  useLastVisitTracker,
 } from './hooks/useUserPreferences';
 import {
   LayoutGrid,
@@ -34,11 +36,36 @@ import {
   Rss,
   X,
   FileJson,
+  ExternalLink,
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 const ITEMS_PER_PAGE = 24;
 const MAX_BACKFILL_PAGES = 3;
+
+const DEGREE_CHIP_LABELS = {
+  bachelors: 'BS / Undergrad',
+  masters: "MS / Master's",
+  phd: 'PhD',
+  underclassmen: 'Underclassmen',
+  phd_only: 'PhD Only',
+  masters_only: "Master's Only",
+};
+
+const CATEGORY_CHIP_LABELS = {
+  software_engineering: 'Software Eng',
+  ai_ml: 'AI / ML',
+  data_analytics: 'Data Science',
+  research: 'Research',
+  other: 'Quant / PM / HW',
+};
+
+const TERM_CHIP_LABELS = {
+  summer_2027: 'Summer 2027',
+  winter_spring_2027: 'Winter / Spring 2027',
+  summer_2026: 'Summer 2026',
+  fall_2026: 'Fall 2026',
+};
 
 function getInitialUrlState() {
   const storedPrefs = readStoredUserPrefs();
@@ -51,12 +78,14 @@ function getInitialUrlState() {
       filters: {
         degree_level: storedPrefs.degree_level,
         exclude_restricted: storedPrefs.exclude_restricted,
+        exclude_defense: storedPrefs.exclude_defense,
       },
     };
   }
   const sp = new URLSearchParams(window.location.search);
   const hasUrlDegree = sp.has('degree');
   const hasUrlExclude = sp.has('no_citizen');
+  const hasUrlDefense = sp.has('no_defense');
 
   return {
     q: sp.get('q') || '',
@@ -64,12 +93,15 @@ function getInitialUrlState() {
     source: sp.get('source') || null,
     sort: sp.get('sort') || 'latest',
     filters: {
+      company: sp.get('company') || '',
       location: sp.get('location') || '',
       visa_status: sp.get('visa') || '',
+      h1b_history: sp.get('h1b') || '',
       role_category: sp.get('cat') || '',
       degree_level: hasUrlDegree ? sp.get('degree') || '' : storedPrefs.degree_level,
       skill: sp.get('skill') || '',
       exclude_restricted: hasUrlExclude ? sp.get('no_citizen') === '1' : storedPrefs.exclude_restricted,
+      exclude_defense: hasUrlDefense ? sp.get('no_defense') === '1' : storedPrefs.exclude_defense,
       job_type: sp.get('job_type') || '',
       min_score: null,
       ai_only: false,
@@ -77,6 +109,7 @@ function getInitialUrlState() {
       high_salary: sp.get('sal') === '1',
       source_type: sp.get('src_type') || '',
       days: sp.get('days') ? parseInt(sp.get('days'), 10) : null,
+      since: sp.get('since') || '',
       term: sp.get('term') || '',
     },
   };
@@ -92,7 +125,7 @@ function App() {
   const [searchQuery, setSearchQuery] = useState(initial.q);
   const [selectedSource, setSelectedSource] = useState(initial.source);
   const [sortBy, setSortBy] = useState(initial.sort);
-  const [sources, setSources] = useState([]);
+  const [featuredCompanies, setFeaturedCompanies] = useState([]);
   const [stats, setStats] = useState(null);
   const [theme, toggleTheme] = useDarkMode();
   const [trackerTab, setTrackerTab] = useState('all'); // 'all' | 'saved' | 'applied'
@@ -123,23 +156,32 @@ function App() {
   } = useJobTracker();
 
   const { reportedMap, markReportedClosed, isReportedClosed } = useReportedClosed();
+  const { mutedCompanies, muteCompany, unmuteCompany, isCompanyMuted, clearMutedCompanies } = useMutedCompanies();
+  const { previousVisitAt, isNewSinceLastVisit } = useLastVisitTracker();
 
   const appliedMapRef = useRef(appliedMap);
   const reportedMapRef = useRef(reportedMap);
+  const mutedCompaniesRef = useRef(mutedCompanies);
   useEffect(() => {
     appliedMapRef.current = appliedMap;
   }, [appliedMap]);
   useEffect(() => {
     reportedMapRef.current = reportedMap;
   }, [reportedMap]);
+  useEffect(() => {
+    mutedCompaniesRef.current = mutedCompanies;
+  }, [mutedCompanies]);
 
   const [filters, setFilters] = useState({
+    company: '',
     location: '',
     visa_status: '',
+    h1b_history: '',
     role_category: '',
     degree_level: '',
     skill: '',
     exclude_restricted: false,
+    exclude_defense: false,
     job_type: '',
     min_score: null,
     ai_only: false,
@@ -147,6 +189,7 @@ function App() {
     high_salary: false,
     source_type: '',
     days: null,
+    since: '',
     term: '',
     ...initial.filters,
   });
@@ -161,13 +204,14 @@ function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Persist user profile preferences (My Degree Level & International Mode) to localStorage
+  // Persist user profile preferences to localStorage
   useEffect(() => {
     writeStoredUserPrefs({
       degree_level: filters.degree_level,
       exclude_restricted: filters.exclude_restricted,
+      exclude_defense: filters.exclude_defense,
     });
-  }, [filters.degree_level, filters.exclude_restricted]);
+  }, [filters.degree_level, filters.exclude_restricted, filters.exclude_defense]);
 
   // Fetch internships with optional Hide-Applied backfill so pages stay full
   const fetchInternships = useCallback(
@@ -183,10 +227,13 @@ function App() {
           };
           if (query) params.search = query;
           if (sourceId) params.source = sourceId;
+          if (currentFilters.company) params.company = currentFilters.company;
           if (currentFilters.source_type) params.source_type = currentFilters.source_type;
           if (currentFilters.location) params.location = currentFilters.location;
           if (currentFilters.visa_status) params.visa_status = currentFilters.visa_status;
+          if (currentFilters.h1b_history) params.h1b_history = currentFilters.h1b_history;
           if (currentFilters.exclude_restricted) params.exclude_restricted = true;
+          if (currentFilters.exclude_defense) params.exclude_defense = true;
           if (currentFilters.role_category) params.role_category = currentFilters.role_category;
           if (currentFilters.degree_level) params.degree_level = currentFilters.degree_level;
           if (currentFilters.skill) params.skill = currentFilters.skill;
@@ -196,6 +243,7 @@ function App() {
           if (currentFilters.company_type) params.company_type = currentFilters.company_type;
           if (currentFilters.high_salary) params.high_salary = true;
           if (currentFilters.days) params.days = currentFilters.days;
+          if (currentFilters.since) params.since = currentFilters.since;
           if (currentFilters.term) params.term = currentFilters.term;
           return params;
         };
@@ -206,12 +254,15 @@ function App() {
         let collected = firstResp.data?.items || [];
         let extraFetched = 0;
 
-        // If Hide Applied is active and current page has holes, backfill from subsequent chunks
-        if (shouldHideApplied && collected.length > 0) {
+        if ((shouldHideApplied || mutedCompaniesRef.current.length > 0) && collected.length > 0) {
+          const mutedSet = new Set(mutedCompaniesRef.current.map((c) => c.toLowerCase()));
           const countVisible = (arr) =>
             arr.filter((it) => {
               const k = getJobKey(it);
-              return !appliedMapRef.current[k] && !reportedMapRef.current[k];
+              if (reportedMapRef.current[k]) return false;
+              if (shouldHideApplied && appliedMapRef.current[k]) return false;
+              if (mutedSet.has(String(it.company || '').toLowerCase())) return false;
+              return true;
             }).length;
 
           const seenKeys = new Set(collected.map((it) => getJobKey(it)));
@@ -252,7 +303,7 @@ function App() {
     []
   );
 
-  // Fetch stats for the live stats hero banner
+  // Fetch live stats banner
   useEffect(() => {
     const fetchStats = async () => {
       try {
@@ -265,6 +316,19 @@ function App() {
     fetchStats();
   }, []);
 
+  // Fetch live active featured employers (guaranteed count > 0, never empty)
+  useEffect(() => {
+    const fetchFeatured = async () => {
+      try {
+        const response = await axios.get(`${API_URL}/companies/featured`, { params: { limit: 18 } });
+        setFeaturedCompanies(Array.isArray(response.data) ? response.data : []);
+      } catch (err) {
+        console.error('Failed to fetch featured companies', err);
+      }
+    };
+    fetchFeatured();
+  }, []);
+
   // Sync filters and search to URL query parameters + fetch data
   useEffect(() => {
     const sp = new URLSearchParams();
@@ -272,15 +336,19 @@ function App() {
     if (page > 1) sp.set('page', String(page));
     if (selectedSource) sp.set('source', selectedSource);
     if (sortBy && sortBy !== 'latest') sp.set('sort', sortBy);
+    if (filters.company) sp.set('company', filters.company);
     if (filters.location) sp.set('location', filters.location);
     if (filters.visa_status) sp.set('visa', filters.visa_status);
+    if (filters.h1b_history) sp.set('h1b', filters.h1b_history);
     if (filters.exclude_restricted) sp.set('no_citizen', '1');
+    if (filters.exclude_defense) sp.set('no_defense', '1');
     if (filters.role_category) sp.set('cat', filters.role_category);
     if (filters.degree_level) sp.set('degree', filters.degree_level);
     if (filters.skill) sp.set('skill', filters.skill);
     if (filters.high_salary) sp.set('sal', '1');
     if (filters.source_type) sp.set('src_type', filters.source_type);
     if (filters.days) sp.set('days', String(filters.days));
+    if (filters.since) sp.set('since', filters.since);
     if (filters.term) sp.set('term', filters.term);
     if (filters.job_type) sp.set('job_type', filters.job_type);
     const qs = sp.toString();
@@ -290,26 +358,18 @@ function App() {
     fetchInternships(searchQuery, page, selectedSource, filters, sortBy, hideApplied);
   }, [page, searchQuery, selectedSource, filters, sortBy, hideApplied, fetchInternships]);
 
-  // Load sources for company icons row
-  useEffect(() => {
-    const fetchSources = async () => {
-      try {
-        const response = await axios.get(`${API_URL}/sources`);
-        setSources(response.data.filter((s) => s.enabled));
-      } catch (err) {
-        console.error('Failed to fetch sources', err);
-      }
-    };
-    fetchSources();
-  }, []);
-
   const handleSearch = (query) => {
     setSearchQuery(query);
     setPage(1);
   };
 
-  const handleSourceSelect = (sourceId) => {
-    setSelectedSource((prev) => (prev === sourceId ? null : sourceId));
+  const handleSelectCompany = (companyName) => {
+    setTrackerTab('all');
+    setFilters((prev) => ({
+      ...prev,
+      company: prev.company.toLowerCase() === companyName.toLowerCase() ? '' : companyName,
+    }));
+    setSelectedSource(null);
     setPage(1);
   };
 
@@ -320,12 +380,15 @@ function App() {
 
   const handleResetFilters = () => {
     setFilters({
+      company: '',
       location: '',
       visa_status: '',
+      h1b_history: '',
       role_category: '',
       degree_level: '',
       skill: '',
       exclude_restricted: false,
+      exclude_defense: false,
       job_type: '',
       min_score: null,
       ai_only: false,
@@ -333,6 +396,7 @@ function App() {
       high_salary: false,
       source_type: '',
       days: null,
+      since: '',
       term: '',
     });
     setSelectedSource(null);
@@ -346,6 +410,11 @@ function App() {
       setPage(newPage);
       window.scrollTo({ top: 380, behavior: 'smooth' });
     }
+  };
+
+  const handleMuteCompany = (companyName) => {
+    muteCompany(companyName);
+    showToast(`Muted "${companyName}". Click its chip above the list anytime to restore.`, 'info');
   };
 
   const handleReportClosed = async (internship) => {
@@ -366,6 +435,7 @@ function App() {
     exportBackupJson({
       degree_level: filters.degree_level,
       exclude_restricted: filters.exclude_restricted,
+      exclude_defense: filters.exclude_defense,
     });
     showToast(`Exported backup (${savedCount} saved, ${appliedCount} applied + preferences).`, 'success');
   };
@@ -389,6 +459,10 @@ function App() {
               typeof summary.preferences.exclude_restricted === 'boolean'
                 ? summary.preferences.exclude_restricted
                 : prev.exclude_restricted,
+            exclude_defense:
+              typeof summary.preferences.exclude_defense === 'boolean'
+                ? summary.preferences.exclude_defense
+                : prev.exclude_defense,
           }));
         }
         showToast(
@@ -404,16 +478,152 @@ function App() {
     reader.readAsText(file);
   };
 
+  const unappliedSavedList = savedList.filter((item) => !isApplied(item));
+  const handleBatchOpenSaved = () => {
+    const batch = unappliedSavedList.slice(0, 5);
+    if (batch.length === 0) return;
+    batch.forEach((job) => {
+      if (job.url) window.open(job.url, '_blank', 'noopener,noreferrer');
+    });
+    showToast(
+      `Opened ${batch.length} saved application ${batch.length === 1 ? 'tab' : 'tabs'} — mark each as Applied once submitted!`,
+      'success'
+    );
+  };
+
+  // Build Active Filter Chips for 1-click individual removal
+  const activeFilterChips = [];
+  if (searchQuery) {
+    activeFilterChips.push({
+      id: 'q',
+      label: `Search: "${searchQuery}"`,
+      onRemove: () => handleSearch(''),
+    });
+  }
+  if (filters.company) {
+    activeFilterChips.push({
+      id: 'company',
+      label: `Company: ${filters.company}`,
+      onRemove: () => handleFilterChange({ company: '' }),
+    });
+  }
+  if (filters.degree_level) {
+    activeFilterChips.push({
+      id: 'degree',
+      label: `Degree: ${DEGREE_CHIP_LABELS[filters.degree_level] || filters.degree_level}`,
+      onRemove: () => handleFilterChange({ degree_level: '' }),
+    });
+  }
+  if (filters.location) {
+    activeFilterChips.push({
+      id: 'location',
+      label: `Location: ${filters.location === 'San Francisco' ? 'SF Bay Area' : filters.location}`,
+      onRemove: () => handleFilterChange({ location: '' }),
+    });
+  }
+  if (filters.role_category) {
+    activeFilterChips.push({
+      id: 'cat',
+      label: `Category: ${CATEGORY_CHIP_LABELS[filters.role_category] || filters.role_category}`,
+      onRemove: () => handleFilterChange({ role_category: '' }),
+    });
+  }
+  if (filters.skill) {
+    activeFilterChips.push({
+      id: 'skill',
+      label: `Skill: ${filters.skill}`,
+      onRemove: () => handleFilterChange({ skill: '' }),
+    });
+  }
+  if (filters.h1b_history) {
+    activeFilterChips.push({
+      id: 'h1b',
+      label: 'H-1B Active Sponsors',
+      onRemove: () => handleFilterChange({ h1b_history: '' }),
+    });
+  }
+  if (filters.exclude_restricted) {
+    activeFilterChips.push({
+      id: 'no_citizen',
+      label: 'Hide U.S. Citizen / Clearance',
+      onRemove: () => handleFilterChange({ exclude_restricted: false }),
+    });
+  }
+  if (filters.exclude_defense) {
+    activeFilterChips.push({
+      id: 'no_defense',
+      label: 'Hide Defense / ITAR',
+      onRemove: () => handleFilterChange({ exclude_defense: false }),
+    });
+  }
+  if (filters.visa_status) {
+    activeFilterChips.push({
+      id: 'visa',
+      label: `Visa: ${filters.visa_status.replaceAll('_', ' ')}`,
+      onRemove: () => handleFilterChange({ visa_status: '' }),
+    });
+  }
+  if (filters.high_salary) {
+    activeFilterChips.push({
+      id: 'sal',
+      label: 'Verified Pay Only',
+      onRemove: () => handleFilterChange({ high_salary: false }),
+    });
+  }
+  if (filters.source_type) {
+    activeFilterChips.push({
+      id: 'src_type',
+      label: 'Official API & ATS',
+      onRemove: () => handleFilterChange({ source_type: '' }),
+    });
+  }
+  if (filters.term) {
+    activeFilterChips.push({
+      id: 'term',
+      label: `Season: ${TERM_CHIP_LABELS[filters.term] || filters.term}`,
+      onRemove: () => handleFilterChange({ term: '' }),
+    });
+  }
+  if (filters.job_type) {
+    activeFilterChips.push({
+      id: 'job_type',
+      label: `Type: ${filters.job_type}`,
+      onRemove: () => handleFilterChange({ job_type: '' }),
+    });
+  }
+  if (filters.since) {
+    activeFilterChips.push({
+      id: 'since',
+      label: 'Since Last Visit',
+      onRemove: () => handleFilterChange({ since: '' }),
+    });
+  } else if (filters.days) {
+    activeFilterChips.push({
+      id: 'days',
+      label: `Last ${filters.days} Days`,
+      onRemove: () => handleFilterChange({ days: null }),
+    });
+  }
+  if (selectedSource) {
+    activeFilterChips.push({
+      id: 'source',
+      label: `Source: ${selectedSource}`,
+      onRemove: () => setSelectedSource(null),
+    });
+  }
+
   const totalPages = Math.ceil(total / ITEMS_PER_PAGE) || 1;
 
-  // Compute visible list & count of applied/closed roles hidden on the current view
-  const nonClosedInternships = internships.filter((item) => !isReportedClosed(getJobKey(item)));
+  // Compute visible list & hidden counts (reported closed + muted companies + optional Hide Applied)
+  const activeFilteredInternships = internships.filter(
+    (item) => !isReportedClosed(getJobKey(item)) && !isCompanyMuted(item.company)
+  );
   const hiddenAppliedOnView = hideApplied
-    ? nonClosedInternships.filter((item) => isApplied(item)).length
+    ? activeFilteredInternships.filter((item) => isApplied(item)).length
     : 0;
   const filteredAllTab = hideApplied
-    ? nonClosedInternships.filter((item) => !isApplied(item)).slice(0, ITEMS_PER_PAGE)
-    : nonClosedInternships;
+    ? activeFilteredInternships.filter((item) => !isApplied(item)).slice(0, ITEMS_PER_PAGE)
+    : activeFilteredInternships.slice(0, ITEMS_PER_PAGE);
 
   // Compute stage funnel counts & filtered applied list
   const appliedStageCounts = APPLICATION_STAGES.reduce((acc, st) => {
@@ -530,76 +740,139 @@ function App() {
         {/* 1b. Collapsible Season Market Insights Panel */}
         <MarketInsightsPanel
           apiUrl={API_URL}
-          onSelectCompany={(companyName) => {
-            setTrackerTab('all');
-            handleSearch(companyName);
-          }}
+          onSelectCompany={(companyName) => handleSelectCompany(companyName)}
           onSelectSkill={(skillName) => {
             setTrackerTab('all');
             handleFilterChange({ skill: skillName });
           }}
         />
 
-        {/* 2. Top Recruiting Companies Row (Compact) */}
-        <div className="mb-4">
-          <div className="text-center text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
-            Top Recruiting Channels • Click to filter
-          </div>
-          <div className="flex items-center justify-start sm:justify-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar py-2 px-1">
-            {sources.map((source) => {
-              const isSelected = selectedSource === source.id;
-              return (
-                <button
-                  key={source.id}
-                  onClick={() => handleSourceSelect(source.id)}
-                  className={`flex flex-col items-center gap-1.5 group transition-all duration-200 cursor-pointer shrink-0 ${
-                    isSelected ? 'scale-105 opacity-100' : 'opacity-75 hover:opacity-100'
-                  }`}
-                >
-                  <div
-                    className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border-2 flex items-center justify-center p-2.5 shadow-xs transition-all ${
-                      isSelected
-                        ? 'border-blue-600 ring-4 ring-blue-500/20 shadow-md'
-                        : 'border-slate-200 dark:border-slate-700 group-hover:border-blue-400 dark:group-hover:border-slate-500'
+        {/* 2. Live Top Hiring Employers Row (Guaranteed > 0 active openings per logo) */}
+        {featuredCompanies.length > 0 && (
+          <div className="mb-4">
+            <div className="text-center text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3">
+              Top Active Hiring Employers • Click to view all openings
+            </div>
+            <div className="flex items-center justify-start gap-3 sm:gap-3.5 overflow-x-auto no-scrollbar py-2 px-1">
+              {featuredCompanies.map((emp) => {
+                const isSelected = filters.company.toLowerCase() === emp.company.toLowerCase();
+                return (
+                  <button
+                    key={emp.company}
+                    type="button"
+                    onClick={() => handleSelectCompany(emp.company)}
+                    className={`flex flex-col items-center gap-1.5 group transition-all duration-200 cursor-pointer shrink-0 relative ${
+                      isSelected ? 'scale-105 opacity-100' : 'opacity-80 hover:opacity-100'
                     }`}
+                    title={`${emp.company} — ${emp.count} active openings`}
                   >
-                    <img
-                      src={source.logo_url}
-                      alt={source.name}
-                      className="max-w-full max-h-full object-contain transition-transform group-hover:scale-105"
-                      onError={(e) => {
-                        e.target.onerror = null;
-                        e.target.src =
-                          'https://ui-avatars.com/api/?name=' +
-                          encodeURIComponent(source.name) +
-                          '&background=6366f1&color=fff';
-                      }}
-                    />
-                  </div>
-                  <span
-                    className={`text-xs font-semibold whitespace-nowrap transition-colors ${
-                      isSelected ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    {source.name.split(' ')[0]}
-                  </span>
-                </button>
-              );
-            })}
+                    <div
+                      className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border-2 flex items-center justify-center p-2.5 shadow-xs transition-all relative ${
+                        isSelected
+                          ? 'border-blue-600 ring-4 ring-blue-500/20 shadow-md'
+                          : 'border-slate-200 dark:border-slate-700 group-hover:border-blue-400 dark:group-hover:border-slate-500'
+                      }`}
+                    >
+                      <img
+                        src={emp.logo_url}
+                        alt={emp.company}
+                        className="max-w-full max-h-full object-contain transition-transform group-hover:scale-105"
+                        onError={(e) => {
+                          e.target.onerror = null;
+                          e.target.src =
+                            'https://ui-avatars.com/api/?name=' +
+                            encodeURIComponent(emp.company) +
+                            '&background=6366f1&color=fff';
+                        }}
+                      />
+                      <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black font-mono leading-none shadow-xs">
+                        {emp.count}
+                      </span>
+                    </div>
+                    <span
+                      className={`text-xs font-semibold whitespace-nowrap max-w-[74px] truncate transition-colors ${
+                        isSelected ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-600 dark:text-slate-400'
+                      }`}
+                    >
+                      {emp.company.split(' ')[0]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
-        {/* 3. Search Bar with fully displayed hot keywords */}
-        <SearchBar onSearch={handleSearch} value={searchQuery} />
+        {/* 3. Search Bar with Debounce, "/" Shortcut & Guaranteed-Recall Trending Shortcuts */}
+        <SearchBar
+          onSearch={handleSearch}
+          onFilterChange={handleFilterChange}
+          filters={filters}
+          value={searchQuery}
+        />
 
-        {/* 4. Quick Filter Navigation Bar (Degree Level + Persistent International Toggle) */}
+        {/* 4. Quick Filter Navigation Bar (Degree Level + H-1B + Defense/Citizen Switches + Skills) */}
         <QuickFilterNav
           filters={filters}
           onFilterChange={handleFilterChange}
           onReset={handleResetFilters}
+          previousVisitAt={previousVisitAt}
         />
 
-        {/* Local Job Tracker Bar (Saved / Applied / Cross-Device JSON Backup / Hide Applied / Sort) */}
+        {/* Active Filter Chips & Muted Companies Strip (1-Click Individual Removal) */}
+        {trackerTab === 'all' && (activeFilterChips.length > 0 || mutedCompanies.length > 0) && (
+          <div className="mb-4 px-1 flex flex-wrap items-center gap-1.5">
+            {activeFilterChips.map((chip) => (
+              <span
+                key={chip.id}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+              >
+                <span>{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={chip.onRemove}
+                  className="p-0.5 rounded-full hover:bg-blue-200/70 dark:hover:bg-blue-800/70 cursor-pointer"
+                  aria-label={`Remove ${chip.label}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+
+            {mutedCompanies.map((comp) => (
+              <span
+                key={`muted-${comp}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700"
+              >
+                <EyeOff className="w-3 h-3 text-slate-400" />
+                <span>Muted: {comp}</span>
+                <button
+                  type="button"
+                  onClick={() => unmuteCompany(comp)}
+                  className="p-0.5 rounded-full hover:bg-slate-300 dark:hover:bg-slate-700 cursor-pointer"
+                  aria-label={`Unmute ${comp}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+
+            {(activeFilterChips.length > 1 || mutedCompanies.length > 1) && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleResetFilters();
+                  clearMutedCompanies();
+                }}
+                className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline px-1.5 cursor-pointer"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Local Job Tracker Bar (Saved / Applied / Batch Open / Cross-Device JSON Backup / Hide Applied / Sort) */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2 flex-wrap">
             <button
@@ -640,7 +913,18 @@ function App() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Cross-Device JSON Backup & Restore (always accessible to restore on new device) */}
+            {trackerTab === 'saved' && unappliedSavedList.length > 0 && (
+              <button
+                type="button"
+                onClick={handleBatchOpenSaved}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border bg-blue-600 hover:bg-blue-500 text-white border-blue-600 transition-colors cursor-pointer shadow-xs"
+                title="Open up to 5 unapplied saved postings in new tabs for a focused apply sprint"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open Next {Math.min(5, unappliedSavedList.length)} Unapplied</span>
+              </button>
+            )}
+
             <input
               ref={importInputRef}
               type="file"
@@ -653,7 +937,7 @@ function App() {
                 type="button"
                 onClick={handleExportJsonBackup}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                title="Download JSON backup of Saved, Applied stages & preferences to transfer between devices"
+                title="Download JSON backup of Saved, Applied stages, notes & preferences"
               >
                 <FileJson className="w-3.5 h-3.5" />
                 <span>Backup JSON</span>
@@ -802,7 +1086,7 @@ function App() {
                   {trackerTab === 'saved'
                     ? 'No Saved Roles Yet'
                     : trackerTab === 'applied'
-                    ? 'No Applied Roles Yet'
+                    ? 'No Applied Roles in This Stage'
                     : hideApplied && hiddenAppliedOnView > 0
                     ? `All ${hiddenAppliedOnView} Roles on This Page Are Applied`
                     : 'No Matching Roles Found'}
@@ -811,7 +1095,7 @@ function App() {
                   {trackerTab === 'all'
                     ? hideApplied && hiddenAppliedOnView > 0
                       ? 'Great grind! Turn off Hide Applied or move to the next page to see more roles.'
-                      : 'Try adjusting your degree level, keywords, or clearing filters.'
+                      : 'Try removing a filter chip above, adjusting your degree level, or clearing filters.'
                     : 'Use the bookmark or Mark Applied buttons on any card to track your applications locally — or click Restore to import a JSON backup.'}
                 </p>
                 <div className="flex items-center justify-center gap-2 flex-wrap">
@@ -876,12 +1160,15 @@ function App() {
                       internship={internship}
                       isSaved={isSaved(internship)}
                       isApplied={isApplied(internship)}
+                      isNew={trackerTab === 'all' && isNewSinceLastVisit(internship)}
                       appliedStage={getAppliedStage(internship)}
                       note={getNote(internship)}
                       onToggleSave={toggleSave}
                       onToggleApplied={toggleApplied}
                       onStageChange={updateAppliedStage}
                       onUpdateNote={updateNote}
+                      onSelectCompany={handleSelectCompany}
+                      onMuteCompany={trackerTab === 'all' ? handleMuteCompany : undefined}
                       onReportClosed={trackerTab === 'all' ? handleReportClosed : undefined}
                     />
                   ))}

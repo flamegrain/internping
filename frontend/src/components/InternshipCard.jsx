@@ -20,6 +20,7 @@ import {
   Flag,
   Landmark,
   StickyNote,
+  EyeOff,
 } from 'lucide-react';
 import { APPLICATION_STAGES } from '../hooks/useJobTracker';
 
@@ -171,12 +172,15 @@ const InternshipCard = ({
   internship,
   isSaved = false,
   isApplied = false,
+  isNew = false,
   appliedStage = 'Applied',
   note = '',
   onToggleSave,
   onToggleApplied,
   onStageChange,
   onUpdateNote,
+  onSelectCompany,
+  onMuteCompany,
   onReportClosed,
 }) => {
   const [showEvidence, setShowEvidence] = useState(false);
@@ -295,6 +299,14 @@ const InternshipCard = ({
 
           <div className="min-w-0 flex-1">
             <h3 className="text-[15px] sm:text-base font-bold text-slate-900 dark:text-white leading-snug break-words">
+              {isNew && (
+                <span
+                  className="inline-block align-middle mr-1.5 px-1.5 py-0.5 rounded-md bg-emerald-500 text-white text-[10px] font-black tracking-wider uppercase shadow-2xs"
+                  title="New posting discovered since your last visit (or within last 48h)"
+                >
+                  NEW
+                </span>
+              )}
               <a
                 href={internship.url}
                 target="_blank"
@@ -305,7 +317,18 @@ const InternshipCard = ({
               </a>
             </h3>
             <div className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap">
-              <span className="text-slate-700 dark:text-slate-300">{internship.company}</span>
+              {onSelectCompany ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectCompany(internship.company)}
+                  className="text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:underline transition-colors cursor-pointer text-left"
+                  title={`View all active openings at ${internship.company}`}
+                >
+                  {internship.company}
+                </button>
+              ) : (
+                <span className="text-slate-700 dark:text-slate-300">{internship.company}</span>
+              )}
               <span className="text-slate-300 dark:text-slate-600">•</span>
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{jobTypeLabel}</span>
               {roleCatBadge && (
@@ -663,6 +686,16 @@ const InternshipCard = ({
                 }`}
               >
                 <StickyNote className="w-3 h-3" />
+              </button>
+            )}
+            {onMuteCompany && !confirmingClosed && (
+              <button
+                type="button"
+                onClick={() => onMuteCompany(internship.company)}
+                title={`Mute ${internship.company} (hide all roles from this company)`}
+                className="p-1.5 rounded-lg border bg-slate-50 text-slate-400 border-slate-200/80 hover:text-slate-700 hover:border-slate-400 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              >
+                <EyeOff className="w-3 h-3" />
               </button>
             )}
             {onReportClosed && !confirmingClosed && (

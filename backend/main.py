@@ -137,17 +137,22 @@ def _apply_internship_filters(
     exclude_restricted: Optional[bool] = None,
     source: Optional[str] = None,
     source_type: Optional[str] = None,
+    company: Optional[str] = None,
     status: Optional[str] = "active",
     job_type: Optional[str] = None,
     role_category: Optional[str] = None,
     degree_level: Optional[str] = None,
     skill: Optional[str] = None,
     visa_status: Optional[str] = None,
+    h1b_history: Optional[str] = None,
+    exclude_defense: Optional[bool] = None,
+    since: Optional[str] = None,
     location: Optional[str] = None,
     min_score: Optional[int] = None,
     ai_only: Optional[bool] = None,
     company_type: Optional[str] = None,
     high_salary: Optional[bool] = None,
+    session: Optional[Session] = None,
 ):
     # Requirement 1 & 7: Only active postings by default
     if status and status != "all":
@@ -164,6 +169,9 @@ def _apply_internship_filters(
 
     if source:
         query = query.where(Internship.source == source)
+
+    if company:
+        query = query.where(func.lower(Internship.company) == company.strip().lower())
 
     if source_type:
         if source_type == "official_verified":
@@ -209,9 +217,43 @@ def _apply_internship_filters(
     if exclude_restricted and visa_status != "explicitly_restricted":
         query = query.where(Internship.visa_status != "explicitly_restricted")
 
+    # Company-level USCIS H-1B history & Defense/ITAR exclusion (strictly separate from JD visa_status)
+    if (h1b_history or exclude_defense) and session is not None:
+        all_companies = session.exec(select(func.distinct(Internship.company))).all()
+        if h1b_history:
+            h_mode = h1b_history.strip().lower()
+            allowed_tiers = ("high_volume",) if h_mode == "high_volume" else ("high_volume", "active")
+            matching_h1b = [
+                c for c in all_companies
+                if (lookup_company_h1b_history(c) or {}).get("tier") in allowed_tiers
+            ]
+            if matching_h1b:
+                query = query.where(Internship.company.in_(matching_h1b))
+            else:
+                query = query.where(Internship.id == -1)
+
+        if exclude_defense:
+            defense_companies = [
+                c for c in all_companies
+                if (lookup_company_h1b_history(c) or {}).get("tier") == "rare_or_restricted"
+            ]
+            if defense_companies:
+                query = query.where(~Internship.company.in_(defense_companies))
+
     if days is not None and days > 0:
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         query = query.where(func.coalesce(Internship.posted_at, Internship.first_seen_at) >= cutoff)
+
+    if since:
+        try:
+            since_dt = datetime.fromisoformat(since.strip().replace("Z", "+00:00"))
+            if since_dt.tzinfo is None:
+                since_dt = since_dt.replace(tzinfo=timezone.utc)
+            else:
+                since_dt = since_dt.astimezone(timezone.utc)
+            query = query.where(Internship.first_seen_at >= since_dt)
+        except Exception:
+            pass
 
     if term:
         t_norm = term.strip().lower()
@@ -792,11 +834,15 @@ def get_rss_feed(
     exclude_restricted: Optional[bool] = None,
     source: Optional[str] = None,
     source_type: Optional[str] = None,
+    company: Optional[str] = None,
     job_type: Optional[str] = None,
     role_category: Optional[str] = None,
     degree_level: Optional[str] = None,
     skill: Optional[str] = None,
     visa_status: Optional[str] = None,
+    h1b_history: Optional[str] = None,
+    exclude_defense: Optional[bool] = None,
+    since: Optional[str] = None,
     location: Optional[str] = None,
     high_salary: Optional[bool] = None,
     session: Session = Depends(get_session),
@@ -804,7 +850,7 @@ def get_rss_feed(
     """
     Standard RSS 2.0 XML feed for real-time monitoring in Discord bots, Slack,
     or RSS readers (supports full filtering by role_category, term, degree_level,
-    visa_status, exclude_restricted, location, high_salary, etc.).
+    visa_status, exclude_restricted, h1b_history, exclude_defense, company, skill, location, etc.).
     """
     query = _apply_internship_filters(
         select(Internship),
@@ -814,14 +860,19 @@ def get_rss_feed(
         exclude_restricted=exclude_restricted,
         source=source,
         source_type=source_type,
+        company=company,
         status="active",
         job_type=job_type,
         role_category=role_category,
         degree_level=degree_level,
         skill=skill,
         visa_status=visa_status,
+        h1b_history=h1b_history,
+        exclude_defense=exclude_defense,
+        since=since,
         location=location,
         high_salary=high_salary,
+        session=session,
     )
     query = query.order_by(
         func.coalesce(Internship.posted_at, Internship.first_seen_at).desc(),
@@ -915,6 +966,43 @@ def get_sources():
     return load_data_sources()
 
 
+@router.get("/companies/featured", response_model=List[Dict[str, Any]])
+def get_featured_companies(
+    limit: int = Query(default=18, ge=4, le=40),
+    session: Session = Depends(get_session),
+):
+    """
+    Returns top currently hiring employers with guaranteed count > 0,
+    logos, and USCIS H-1B historical tier so clicking any employer logo
+    always shows real active openings (zero dead/empty channels).
+    """
+    base_cond = (Internship.status == "active") & (Internship.job_type.in_(DEFAULT_INTERNSHIP_TYPES))
+    rows = session.exec(
+        select(
+            Internship.company,
+            func.count(Internship.id).label("cnt"),
+            func.max(Internship.logo_url).label("logo_url"),
+        )
+        .where(base_cond)
+        .group_by(Internship.company)
+        .order_by(func.count(Internship.id).desc())
+        .limit(limit)
+    ).all()
+
+    featured: List[Dict[str, Any]] = []
+    for comp, cnt, logo_url in rows:
+        if not comp or cnt <= 0:
+            continue
+        h1b = lookup_company_h1b_history(comp)
+        featured.append({
+            "company": comp,
+            "count": int(cnt),
+            "logo_url": logo_url,
+            "h1b_tier": h1b["tier"] if h1b else None,
+        })
+    return featured
+
+
 @router.get("/internships", response_model=Dict[str, Any])
 def read_internships(
     offset: int = 0,
@@ -927,12 +1015,16 @@ def read_internships(
     exclude_restricted: Optional[bool] = None,
     source: Optional[str] = None,
     source_type: Optional[str] = None,
+    company: Optional[str] = None,
     status: Optional[str] = "active",
     job_type: Optional[str] = None,
     role_category: Optional[str] = None,
     degree_level: Optional[str] = None,
     skill: Optional[str] = None,
     visa_status: Optional[str] = None,
+    h1b_history: Optional[str] = None,
+    exclude_defense: Optional[bool] = None,
+    since: Optional[str] = None,
     location: Optional[str] = None,
     min_score: Optional[int] = None,
     ai_only: Optional[bool] = None,
@@ -948,17 +1040,22 @@ def read_internships(
         exclude_restricted=exclude_restricted,
         source=source,
         source_type=source_type,
+        company=company,
         status=status,
         job_type=job_type,
         role_category=role_category,
         degree_level=degree_level,
         skill=skill,
         visa_status=visa_status,
+        h1b_history=h1b_history,
+        exclude_defense=exclude_defense,
+        since=since,
         location=location,
         min_score=min_score,
         ai_only=ai_only,
         company_type=company_type,
         high_salary=high_salary,
+        session=session,
     )
 
     count_query = select(func.count()).select_from(query.subquery())

@@ -9,6 +9,7 @@ import {
   GraduationCap,
   ShieldAlert,
   Code2,
+  ShieldOff,
 } from 'lucide-react';
 
 const CITIES = [
@@ -71,19 +72,21 @@ const ROLE_CATEGORIES = [
 ];
 
 const PRESETS = [
-  { id: 'fresh7', label: '🔥 Last 7 Days', apply: { days: 7, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '' } },
-  { id: 'official', label: '🛡️ Official API & ATS', apply: { source_type: 'official_verified', days: null, visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '' } },
-  { id: 'visa_open', label: '🌍 No Citizenship Restriction', apply: { visa_status: 'open_to_international', days: null, source_type: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '' } },
-  { id: 'swe', label: '💻 Software Engineering', apply: { role_category: 'software_engineering', days: null, ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '' } },
-  { id: 'ai', label: '🤖 AI & Machine Learning', apply: { role_category: 'ai_ml', days: null, ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '' } },
-  { id: 'salary', label: '💰 Verified Pay Disclosed', apply: { high_salary: true, days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', ai_only: false, job_type: '', term: '' } },
-  { id: 'summer2027', label: '🚀 Summer 2027', apply: { term: 'summer_2027', days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', skill: '' } },
-  { id: 'ws2027', label: '❄️ Winter / Spring 2027', apply: { term: 'winter_spring_2027', days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', skill: '' } },
-  { id: 'coop', label: '🎓 Co-op Only', apply: { job_type: 'co-op', days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, term: '', skill: '' } },
-  { id: 'remote', label: '🏠 Fully Remote (WFH)', apply: { location: 'Remote', days: null, source_type: '', visa_status: '', role_category: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'since_visit', label: '✨ New Drops', apply: { days: 2, since: '', source_type: '', visa_status: '', h1b_history: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'fresh7', label: '🔥 Last 7 Days', apply: { days: 7, since: '', source_type: '', visa_status: '', h1b_history: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'h1b_active', label: '🏛️ H-1B Active Sponsors', apply: { h1b_history: 'active', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'official', label: '🛡️ Official API & ATS', apply: { source_type: 'official_verified', h1b_history: '', days: null, since: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'visa_open', label: '🌍 No Citizenship Restriction', apply: { visa_status: 'open_to_international', h1b_history: '', days: null, since: '', source_type: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'swe', label: '💻 Software Engineering', apply: { role_category: 'software_engineering', h1b_history: '', days: null, since: '', ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '', skill: '' } },
+  { id: 'ai', label: '🤖 AI & Machine Learning', apply: { role_category: 'ai_ml', h1b_history: '', days: null, since: '', ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '', skill: '' } },
+  { id: 'salary', label: '💰 Verified Pay Disclosed', apply: { high_salary: true, h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'summer2027', label: '🚀 Summer 2027', apply: { term: 'summer_2027', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', skill: '' } },
+  { id: 'ws2027', label: '❄️ Winter / Spring 2027', apply: { term: 'winter_spring_2027', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', skill: '' } },
+  { id: 'coop', label: '🎓 Co-op Only', apply: { job_type: 'co-op', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, term: '', skill: '' } },
+  { id: 'remote', label: '🏠 Fully Remote (WFH)', apply: { location: 'Remote', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
 ];
 
-const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
+const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = null }) => {
   const activeCount = Object.entries(filters).filter(([key, val]) => {
     if (key === 'source') return false;
     if (typeof val === 'boolean') return val;
@@ -91,6 +94,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
   }).length;
 
   const isInternationalLocked = Boolean(filters.exclude_restricted);
+  const isDefenseExcluded = Boolean(filters.exclude_defense);
   const isDegreeLocked = Boolean(filters.degree_level);
 
   return (
@@ -108,7 +112,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
                 {activeCount} active
               </span>
             )}
-            {(isDegreeLocked || isInternationalLocked) && (
+            {(isDegreeLocked || isInternationalLocked || isDefenseExcluded) && (
               <span
                 className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/80 px-2 py-0.5 rounded-full"
                 title="Saved in this browser so returning visits keep your degree & international preferences automatically"
@@ -118,7 +122,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
             )}
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             {/* Persistent International Student Switch */}
             <button
               type="button"
@@ -141,7 +145,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
               }`}
             >
               <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-              <span>Hide U.S. Citizen / Clearance Only</span>
+              <span>Hide U.S. Citizen / Clearance</span>
               <span
                 className={`ml-0.5 w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
                   isInternationalLocked ? 'bg-white/30 justify-end' : 'bg-slate-300 dark:bg-slate-700 justify-start'
@@ -149,6 +153,23 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
               >
                 <span className="w-3 h-3 rounded-full bg-white shadow-xs" />
               </span>
+            </button>
+
+            {/* Persistent Defense / ITAR Exclusion Switch */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isDefenseExcluded}
+              onClick={() => onFilterChange({ exclude_defense: !isDefenseExcluded })}
+              title="Remembered across visits: hides defense/federal/ITAR employers (e.g. SpaceX, Shield AI, Lockheed, Booz Allen) even if JD omits citizenship text"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                isDefenseExcluded
+                  ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                  : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-orange-400 hover:text-orange-600 dark:hover:text-orange-300'
+              }`}
+            >
+              <ShieldOff className="w-3.5 h-3.5 shrink-0" />
+              <span>Hide Defense / ITAR</span>
             </button>
 
             {activeCount > 0 && (
@@ -171,7 +192,9 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
             </span>
             {PRESETS.map((p) => {
               const isMatch =
+                (p.id === 'since_visit' && (Boolean(filters.since) || filters.days === 2)) ||
                 (p.id === 'fresh7' && filters.days === 7) ||
+                (p.id === 'h1b_active' && filters.h1b_history === 'active') ||
                 (p.id === 'official' && filters.source_type === 'official_verified') ||
                 (p.id === 'visa_open' && filters.visa_status === 'open_to_international') ||
                 (p.id === 'swe' && filters.role_category === 'software_engineering') ||
@@ -182,6 +205,13 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
                 (p.id === 'coop' && filters.job_type === 'co-op') ||
                 (p.id === 'remote' && filters.location === 'Remote');
 
+              const displayLabel =
+                p.id === 'since_visit'
+                  ? previousVisitAt
+                    ? '✨ Since Last Visit'
+                    : '✨ Last 48h Drops'
+                  : p.label;
+
               return (
                 <button
                   key={p.id}
@@ -189,6 +219,8 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
                     if (isMatch) {
                       onFilterChange({
                         days: null,
+                        since: '',
+                        h1b_history: '',
                         source_type: '',
                         visa_status: '',
                         role_category: '',
@@ -199,8 +231,10 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
                         job_type: '',
                         term: '',
                       });
+                    } else if (p.id === 'since_visit' && previousVisitAt) {
+                      onFilterChange({ ...p.apply, days: null, since: previousVisitAt });
                     } else {
-                      // Preserve persistent user profile prefs (degree_level & exclude_restricted)
+                      // Preserve persistent user profile prefs (degree_level, exclude_restricted, exclude_defense)
                       onFilterChange(p.apply);
                     }
                   }}
@@ -210,7 +244,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
                       : 'bg-slate-50 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-600 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-300'
                   }`}
                 >
-                  {p.label}
+                  {displayLabel}
                 </button>
               );
             })}
