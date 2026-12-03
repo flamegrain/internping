@@ -9,6 +9,7 @@ import {
   Landmark,
   Flame,
   Building2,
+  Code2,
 } from 'lucide-react';
 
 const CATEGORY_LABELS = {
@@ -31,7 +32,7 @@ const DEGREE_LABELS = {
   unspecified: 'Unstated',
 };
 
-const MarketInsightsPanel = ({ apiUrl, onSelectCompany }) => {
+const MarketInsightsPanel = ({ apiUrl, onSelectCompany, onSelectSkill }) => {
   const [expanded, setExpanded] = useState(false);
   const [insights, setInsights] = useState(null);
   const [fetchError, setFetchError] = useState(false);
@@ -227,6 +228,32 @@ const MarketInsightsPanel = ({ apiUrl, onSelectCompany }) => {
                     ))}
                   </div>
                 </div>
+
+                {/* 5. Top Verified JD Skills (Full-width compact strip) */}
+                {insights.top_skills && insights.top_skills.length > 0 && (
+                  <div className="md:col-span-2 p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80">
+                    <div className="flex items-center justify-between mb-2.5">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                        <Code2 className="w-4 h-4 text-indigo-500" />
+                        <span>Most Requested Skills in Verified JDs</span>
+                      </div>
+                      <span className="text-[10px] text-slate-400">Click any skill to filter</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {insights.top_skills.map((item) => (
+                        <button
+                          key={item.skill}
+                          type="button"
+                          onClick={() => onSelectSkill && onSelectSkill(item.skill)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200/70 dark:border-indigo-800/70 text-xs transition-colors cursor-pointer"
+                        >
+                          <span className="font-semibold text-indigo-700 dark:text-indigo-300">{item.skill}</span>
+                          <span className="font-mono font-bold text-indigo-500 dark:text-indigo-400">{item.count}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

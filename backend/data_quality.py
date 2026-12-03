@@ -613,25 +613,42 @@ def extract_verified_salary_from_text(text: str) -> Optional[str]:
 
 SKILL_PATTERNS: List[Tuple[str, str]] = [
     (r"\bPython\b", "Python"),
-    (r"\bJava\b", "Java"),
     (r"\bC\+\+", "C++"),
+    (r"\bJava\b", "Java"),
     (r"\bTypeScript\b", "TypeScript"),
     (r"\bJavaScript\b", "JavaScript"),
     (r"\bReact(?:\.js|JS)?\b", "React"),
+    (r"\bNext\.js\b", "Next.js"),
+    (r"\bNode\.js\b", "Node.js"),
     (r"\bSQL\b", "SQL"),
+    (r"\bPostgreSQL\b|\bPostgres\b", "PostgreSQL"),
     (r"\bGo(?:lang)?\b", "Go"),
     (r"\bRust\b", "Rust"),
+    (r"\bC#", "C#"),
     (r"\bKotlin\b", "Kotlin"),
     (r"\bSwift\b", "Swift"),
+    (r"\bScala\b", "Scala"),
     (r"\bPyTorch\b", "PyTorch"),
     (r"\bTensorFlow\b", "TensorFlow"),
-    (r"\bKubernetes\b", "Kubernetes"),
+    (r"\bJAX\b", "JAX"),
+    (r"\bCUDA\b", "CUDA"),
+    (r"\bKubernetes\b|\bK8s\b", "Kubernetes"),
     (r"\bDocker\b", "Docker"),
+    (r"\bTerraform\b", "Terraform"),
     (r"\bAWS\b", "AWS"),
     (r"\bGCP\b", "GCP"),
     (r"\bAzure\b", "Azure"),
     (r"\bLinux\b", "Linux"),
     (r"\bSpark\b", "Spark"),
+    (r"\bKafka\b", "Kafka"),
+    (r"\bSnowflake\b", "Snowflake"),
+    (r"\bMATLAB\b", "MATLAB"),
+    (r"\bSystemVerilog\b", "SystemVerilog"),
+    (r"\bVerilog\b", "Verilog"),
+    (r"\bFPGA\b", "FPGA"),
+    (r"\bROS2?\b", "ROS"),
+    (r"\bOpenCV\b", "OpenCV"),
+    (r"\bTableau\b", "Tableau"),
 ]
 
 
@@ -712,35 +729,35 @@ ROLE_CATEGORY_RULES: List[Tuple[str, re.Pattern]] = [
     (
         "ai_ml",
         re.compile(
-            r"\b(machine\s+learning|artificial\s+intelligence|deep\s+learning|computer\s+vision|natural\s+language\s+processing|generative\s+ai|genai|large\s+language\s+models?|llms?|reinforcement\s+learning|ai\s+engineer(?:ing)?|ai\s+research|ml\s+engineer(?:ing)?|neural\s+networks?|autonomous\s+vehicles?|ai/ml|ml/ai|foundational\s+models?|multimodal|agentic\s+ai)\b",
+            r"\b(machine\s+learning|artificial\s+intelligence|deep\s+learning|computer\s+vision|natural\s+language\s+processing|generative\s+ai|genai|large\s+language\s+models?|llms?|reinforcement\s+learning|post[-\s]training|ai\s+engineer(?:ing)?|ai\s+research|ai\s+agent|ai\s+software|ai\s+scientist|ai\s+labs?|ai\s+foundations?|ai\s+solutions?|ai\s+intern(?:ship)?|ai\s+specialist|ai\s+architect|ai\s+&\s+architecture|ai\s+and\s+dsp|applied\s+ai|embodied\s+ai|agentic\s+ai|semiconductor\s+ai|ml\s+engineer(?:ing)?|ml\s+systems?|mlops|neural\s+networks?|autonomous\s+vehicles?|onboard\s+autonomy|autonomy\s+&\s+robotics|perception\s+intern|robot\s+manipulation|robotics\s+phd|ai/ml|ml/ai|foundational\s+models?|multimodal|prompt\s+engineer(?:ing)?|nlp\s+intern|semantics\s+intern)\b",
             re.IGNORECASE,
         ),
     ),
     (
         "research",
         re.compile(
-            r"\b(research\s+scientist|research\s+intern(?:ship)?|research\s+fellow(?:ship)?|applied\s+scientist|quantitative\s+research(?:er)?|research\s+associate|phd\s+research|r&d\s+intern|science\s+intern)\b",
+            r"\b(research\s+scientist|research\s+intern(?:ship)?|research\s+fellow(?:ship)?|research\s+engineer|research\s+-\s+|applied\s+scientist|quantitative\s+research(?:er)?|operations\s+research|experience\s+researcher|ux\s+research(?:er)?|research\s+associate|research\s+application|phd\s+research|r&d\s+intern|r&d\s+engineer|science\s+intern|researcher\s+intern|economics\s+intern|causal\s+inference|biostatistics|epidemiology|clinical\s+research|scientific\s+computing|spectroscopy|chemometrics|mscac)\b",
             re.IGNORECASE,
         ),
     ),
     (
         "data_analytics",
         re.compile(
-            r"\b(data\s+scien(?:ce|tist)|data\s+analy(?:st|tics)|data\s+engineer(?:ing)?|business\s+intelligence|bi\s+analyst|bi\s+engineer|quantitative\s+analyst|analytics\s+intern|decision\s+science|statistician|actuarial\s+intern|data\s+&\s+analytics|data\s+&\s+technology)\b",
+            r"\b(data\s+scien(?:ce|tist)|data\s+analy(?:st|tics)|data\s+engineer(?:ing)?|analytics\s+engineer(?:ing)?|data\s+application\s+engineer|data\s+governance|data\s+management|data\s+systems?|data\s+scaling|data\s+support|data\s+warehouse|data\s+learning|enterprise\s+data|client\s+data|digital\s+data|digital\s+technology\s+&\s+data|it\s+data|business\s+intelligence|bi\s+analyst|bi\s+engineer|business\s+analyst|quantitative\s+analyst|analytics\s+intern|software\s+analytics|evaluation\s+analytics|velocity\s+analyst|decision\s+science|statistician|actuarial\s+intern|data\s+&\s+analytics|data\s+&\s+technology|gis\s+intern|geospatial|reporting\s+intern|risk\s+modeling|data\s+intern)\b",
             re.IGNORECASE,
         ),
     ),
     (
         "software_engineering",
         re.compile(
-            r"\b(software\s+engineer(?:ing)?|software\s+developer|software\s+development|sde\s+intern|swe\s+intern|frontend|front-end|backend|back-end|full\s*stack|ios\s+engineer|android\s+engineer|mobile\s+engineer|systems\s+software|systems\s+engineer|site\s+reliability|sre\s+intern|devops|cloud\s+engineer|platform\s+engineer|security\s+engineer|firmware\s+engineer|embedded\s+software|embedded\s+engineer|web\s+developer|application\s+developer|application\s+development|technology\s+summer\s+analyst|summer\s+technology\s+analyst|technology\s+intern(?:ship)?|tech\s+intern|forward\s+deployed\s+software\s+engineer|developer\s+intern)\b",
+            r"\b(software\s+engineer(?:ing)?|software\s+developer|software\s+development|software/systems|software\s+intern|software\s+test|robotics\s+software|sde\s+intern|swe\s+intern|swe\s+fellow|frontend|front-end|backend|back-end|full\s*stack|ios\s+engineer|android\s+engineer|mobile\s+engineer|systems\s+software|systems\s+engineer(?:ing)?|systems\s+integration|site\s+reliability|sre\s+intern|devops|devsecops|cloud\s+engineer(?:ing)?|cloud\s+intern|platform\s+engineer(?:ing)?|infrastructure\s+engineer(?:ing)?|distributed\s+systems|security\s+engineer(?:ing)?|information\s+security|firmware|embedded\s+software|embedded\s+engineer(?:ing)?|web\s+developer|application\s+developer|application\s+development|application\s+analyst|application\s+engineer|applications\s+engineer|applications\s+intern|gameplay\s+engineer|extreme\s+programming|math\s+libraries|linear\s+algebra\s+libraries|technology\s+summer\s+analyst|summer\s+technology\s+analyst|technology\s+intern(?:ship)?|technology\s+college|tech\s+intern|tech\s+execution|it\s+engineer|it\s+systems|forward\s+deployed\s+(?:software\s+)?engineer|developer\s+intern|development\s+engineer|compiler|kernel|sdet|qa\s+engineer|quality\s+assurance|automation\s+engineer(?:ing)?|engineering\s+intern(?:ship)?|graduate\s+engineer(?:ing)?)\b",
             re.IGNORECASE,
         ),
     ),
     (
         "other",
         re.compile(
-            r"\b(product\s+manag(?:er|ement)|product\s+design(?:er)?|ux\s+design(?:er)?|ux\s+engineer|ui/ux|hardware\s+engineer(?:ing)?|electrical\s+engineer(?:ing)?|mechanical\s+engineer(?:ing)?|civil\s+engineer(?:ing)?|silicon\s+engineer(?:ing)?|aerospace\s+engineer(?:ing)?|manufacturing\s+engineer|quality\s+engineer|business\s+operations|financial\s+analyst|finance\s+intern|accounting\s+intern|it\s+intern(?:ship)?|information\s+technology\s+intern|cyber\s*security|network\s+engineer|technical\s+program\s+manager|program\s+manager|project\s+manager|quant(?:itative)?\s+trad(?:er|ing)|trading\s+intern|sales\s+&\s+trading|investment\s+banking|wealth\s+management|risk\s+management|supply\s+chain|marketing\s+intern|human\s+resources|hr\s+intern|legal\s+intern|operations\s+intern|solutions?\s+architect|solution\s+engineer|customer\s+success|account\s+executive|account\s+tech\s+strategist|data\s+center\s+technician)\b",
+            r"\b(product\s+manag(?:er|ement)|product\s+planning|product\s+design(?:er)?|product\s+intern|media\s+product|product\s+test|ux\s+design(?:er)?|ux\s+engineer|user\s+experience|ui/ux|hardware\s+engineer(?:ing)?|hardware\s+development|hardware\s+systems|hardware\s+test|physical\s+design|digital\s+design|analog\s+design|mixed-signal|ic\s+design|vlsi|tapeout|camera\s+design|module\s+engineer(?:ing)?|electrical\s+engineer(?:ing)?|electrical\s+component|electronics\s+technician|mechanical\s+engineer(?:ing)?|civil\s+engineer(?:ing)?|silicon\s+engineer(?:ing)?|design\s+verification|asic|rtl|fpga|device\s+characterization|power\s+system|acoustic|automotive\s+engineer(?:ing)?|robotics\s+engineer(?:ing)?|aerospace\s+engineer(?:ing)?|manufacturing|industrial\s+engineer(?:ing)?|process\s+engineer(?:ing)?|controls?\s+engineer(?:ing)?|mechatronics|quality\s+engineer(?:ing)?|test\s+engineer|field\s+application|customer\s+response|continuous\s+improvement|business\s+operations|business\s+development|business\s+planning|feature\s+strategy|deployment\s+strategist|strategy\s+intern|financial\s+analyst|finance\s+intern|finance\s+engineer|finance\s+operator|fp&a|investment\s+analyst|accounting\s+intern|tax\s+intern|audit\s+intern|it\s+intern(?:ship)?|information\s+technology\s+intern|cyber\s*security|network\s+engineer(?:ing)?|technical\s+program\s+manager|program\s+manager|project\s+manager|quant(?:itative)?\s+(?:trad(?:er|ing)|services|investment|modell?ing)|trading\s+intern|sales\s+&\s+trading|sales\s+&\s+marketing|global\s+markets|liquidity\s+optimization|investment\s+banking|wealth\s+management|risk\s+management|supply\s+chain|logistics|purchasing|aftersales|midstream|renewable\s+energy|facilities|marketing\s+intern|marketing\s+engineer|brand\s+creative|media\s+&\s+editorial|content\s+enablement|human\s+resources|hr\s+intern|legal\s+intern|legal\s+fellow|medical\s+fellow|stem\s+fellow|fellowship|operations\s+(?:intern|analyst)|safety\s+(?:intern|methodologies)|solutions?\s+architect|solutions?\s+engineer|delivery\s+consultant|delivery\s+-|channel\s+integration|consulting|consultant\s+intern|customer\s+success|account\s+executive|account\s+tech\s+strategist|data\s+center\s+technician|technical\s+innovation|technician|biomedical|chemical|materials\s+engineer|optical\s+engineer|rf\s+engineer|thermal\s+engineer|structural\s+engineer|packaging\s+engineer|validation\s+engineer|verification\s+engineer|depot\s+automation|carflow|multiple\s+teams)\b",
             re.IGNORECASE,
         ),
     ),
@@ -897,6 +914,94 @@ def classify_degree_level(role: str, jd_text: Optional[str] = None) -> Tuple[Opt
     return None, None
 
 
+_STATE_BOUNDARY_RE = re.compile(
+    r"(,\s*(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC|ON|BC|QC|AB|MB|NS|UK|Canada|USA))\s+(?=[A-Z])"
+)
+
+
+def clean_location(location: Optional[str]) -> str:
+    """
+    Cleans raw scraped location strings (such as SimplifyJobs '<details>' prefixes
+    like '4 locations Santa Clara, CA West Palm Beach, FL ...') into clean,
+    semicolon-delimited multi-location strings while preserving city/state names.
+    """
+    if not location:
+        return "United States"
+    text = re.sub(r"\s+", " ", str(location)).strip()
+    # Strip leading "4 locations", "2 locations,", etc.
+    text = re.sub(r"^\d+\s*locations?\s*[,;:\-]?\s*", "", text, flags=re.IGNORECASE).strip()
+    if not text:
+        return "United States"
+    # Insert clean '; ' separator between adjacent City, ST City, ST pairs
+    text = _STATE_BOUNDARY_RE.sub(r"\1; ", text)
+    # Also separate "SF Bellevue, WA" -> "SF; Bellevue, WA" when SF/NYC starts a multi-loc string
+    text = re.sub(r"^(SF|NYC|LA|DC)\s+(?=[A-Z][a-z]+,\s*[A-Z]{2}\b)", r"\1; ", text)
+    # Remove duplicate trailing punctuation
+    text = re.sub(r"\s*;\s*;\s*", "; ", text).strip(" ,;")
+    return text or "United States"
+
+
+def classify_season_term(
+    role: str,
+    jd_text: Optional[str] = None,
+    source_id: Optional[str] = None,
+) -> str:
+    """
+    Classifies recruiting cycle season_term from role title, JD text, and source provenance:
+      - 'winter_spring_2027'
+      - 'summer_2027'
+      - 'fall_2027'
+      - 'fall_2026'
+      - 'summer_2026'
+      - 'rolling'
+    """
+    title = (role or "").strip()
+    src = (source_id or "").lower()
+
+    # 1. Explicit season + year in title
+    if re.search(r"\b(?:winter|spring|jan(?:uary)?)\s*[/\-]?\s*(?:spring\s*)?2027\b|\b2027\s*(?:winter|spring)\b", title, re.IGNORECASE):
+        return "winter_spring_2027"
+    if re.search(r"\b(?:fall|autumn)\s*2027\b|\b2027\s*(?:fall|autumn)\b", title, re.IGNORECASE):
+        return "fall_2027"
+    if re.search(r"\bsummer\s*2027\b|\b2027\s*summer\b", title, re.IGNORECASE):
+        return "summer_2027"
+    if re.search(r"\b(?:fall|autumn)\s*2026\b|\b2026\s*(?:fall|autumn)\b", title, re.IGNORECASE):
+        return "fall_2026"
+    if re.search(r"\bsummer\s*2026\b|\b2026\s*summer\b", title, re.IGNORECASE):
+        return "summer_2026"
+    if re.search(r"\b(?:winter|spring)\b", title, re.IGNORECASE) and not re.search(r"\b2026\b", title):
+        return "winter_spring_2027"
+    if re.search(r"\b(?:fall|autumn)\b", title, re.IGNORECASE) and not re.search(r"\b2027\b", title):
+        return "fall_2026"
+    if re.search(r"\b2027\b", title):
+        return "summer_2027"
+    if re.search(r"\b2026\b", title):
+        return "summer_2026"
+
+    # 2. Check JD text for explicit season/year phrases
+    if jd_text:
+        if re.search(r"\b(?:winter|spring)\s+2027\b", jd_text, re.IGNORECASE):
+            return "winter_spring_2027"
+        if re.search(r"\bsummer\s+2027\b", jd_text, re.IGNORECASE):
+            return "summer_2027"
+        if re.search(r"\b(?:fall|autumn)\s+2027\b", jd_text, re.IGNORECASE):
+            return "fall_2027"
+        if re.search(r"\b(?:fall|autumn)\s+2026\b", jd_text, re.IGNORECASE):
+            return "fall_2026"
+        if re.search(r"\bsummer\s+2026\b", jd_text, re.IGNORECASE):
+            return "summer_2026"
+
+    # 3. Seasonal repository provenance (e.g. SimplifyJobs Summer 2027)
+    if "2027" in src:
+        return "summer_2027"
+    if "simplify_jobs_github" == src:
+        return "summer_2026"
+    if re.search(r"\bsummer\b", title, re.IGNORECASE):
+        return "summer_2027"
+
+    return "rolling"
+
+
 def compute_canonical_key(company: str, role: str, location: Optional[str]) -> str:
     """
     Generates a normalized canonical key (company::role::location) to identify and merge
@@ -1011,7 +1116,7 @@ def upsert_or_merge_internship(
         logging.warning(f"URL failed dedicated job detail check ({url_reason}): {clean_url} -> marking pending_review")
         incoming_status = "pending_review"
 
-    location = (payload.get("location") or "United States").strip()
+    location = clean_location(payload.get("location"))
     c_key = compute_canonical_key(company, role, location)
     jd_text = payload.get("jd_text") or payload.get("summary") or ""
 
@@ -1032,6 +1137,9 @@ def upsert_or_merge_internship(
         degree_level, degree_evidence = classify_degree_level(role, jd_text)
     if degree_level and not degree_evidence:
         degree_level = None
+
+    # Recruiting cycle / season term
+    season_term = payload.get("season_term") or classify_season_term(role, jd_text, source_id)
 
     # Requirement 5: Structured compensation & skills with verbatim extraction_evidence
     comp_info = extract_structured_compensation(jd_text, payload.get("structured_salary_range"))
@@ -1152,6 +1260,10 @@ def upsert_or_merge_internship(
             existing.degree_level = degree_level
             existing.degree_evidence = degree_evidence
 
+        # Enrich season_term
+        if season_term and season_term != "rolling" and (not existing.season_term or existing.season_term == "rolling" or new_priority >= old_priority):
+            existing.season_term = season_term
+
         # Enrich structured compensation & skills
         if clean_salary and (not existing.salary or new_priority >= old_priority):
             existing.salary = clean_salary
@@ -1194,6 +1306,7 @@ def upsert_or_merge_internship(
         ai_label=ai_label,
         degree_level=degree_level,
         degree_evidence=degree_evidence,
+        season_term=season_term,
         summary=payload.get("summary"),
         salary=clean_salary,
         salary_min=salary_min,

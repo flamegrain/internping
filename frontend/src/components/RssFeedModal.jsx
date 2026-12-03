@@ -18,6 +18,7 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
     if (searchQuery) sp.set('search', searchQuery);
     if (filters?.role_category) sp.set('role_category', filters.role_category);
     if (filters?.degree_level) sp.set('degree_level', filters.degree_level);
+    if (filters?.skill) sp.set('skill', filters.skill);
     if (filters?.term) sp.set('term', filters.term);
     if (filters?.location) sp.set('location', filters.location);
     if (filters?.visa_status) sp.set('visa_status', filters.visa_status);
@@ -36,6 +37,7 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
     searchQuery ||
       filters?.role_category ||
       filters?.degree_level ||
+      filters?.skill ||
       filters?.term ||
       filters?.location ||
       filters?.visa_status ||

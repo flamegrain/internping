@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 
 const SAVED_STORAGE_KEY = 'ia_saved_jobs_v1';
 const APPLIED_STORAGE_KEY = 'ia_applied_jobs_v1';
+const NOTES_STORAGE_KEY = 'ia_job_notes_v1';
 
 export const APPLICATION_STAGES = ['Applied', 'OA', 'Interview', 'Offer', 'Rejected'];
 
@@ -19,24 +20,40 @@ function readStorage(key, fallback) {
   }
 }
 
-export function exportJobsToCsv(jobs, filename = 'internships-tracker.csv') {
+export function exportJobsToCsv(jobs, filename = 'internships-tracker.csv', notesMap = {}) {
   if (!jobs || jobs.length === 0) return;
   const escapeCsv = (val) => {
     const str = String(val ?? '').replace(/\r?\n/g, ' ');
     return `"${str.replace(/"/g, '""')}"`;
   };
-  const headers = ['Company', 'Role', 'Location', 'Job Type', 'Degree Level', 'Salary', 'Visa Status', 'Stage', 'Apply URL'];
-  const rows = jobs.map((job) => [
-    escapeCsv(job.company),
-    escapeCsv(job.role),
-    escapeCsv(job.location),
-    escapeCsv(job.job_type),
-    escapeCsv(job.degree_level || ''),
-    escapeCsv(job.salary),
-    escapeCsv(job.visa_status),
-    escapeCsv(job.stage || 'Saved'),
-    escapeCsv(job.url),
-  ].join(','));
+  const headers = [
+    'Company',
+    'Role',
+    'Location',
+    'Job Type',
+    'Degree Level',
+    'Salary',
+    'Visa Status',
+    'Stage',
+    'Personal Note',
+    'Apply URL',
+  ];
+  const rows = jobs.map((job) => {
+    const key = getJobKey(job);
+    const note = (notesMap && notesMap[key]) || '';
+    return [
+      escapeCsv(job.company),
+      escapeCsv(job.role),
+      escapeCsv(job.location),
+      escapeCsv(job.job_type),
+      escapeCsv(job.degree_level || ''),
+      escapeCsv(job.salary),
+      escapeCsv(job.visa_status),
+      escapeCsv(job.stage || 'Saved'),
+      escapeCsv(note),
+      escapeCsv(job.url),
+    ].join(',');
+  });
 
   const csvContent = [headers.join(','), ...rows].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -66,6 +83,7 @@ export function downloadJsonFile(payload, filename) {
 export function useJobTracker() {
   const [savedMap, setSavedMap] = useState(() => readStorage(SAVED_STORAGE_KEY, {}));
   const [appliedMap, setAppliedMap] = useState(() => readStorage(APPLIED_STORAGE_KEY, {}));
+  const [notesMap, setNotesMap] = useState(() => readStorage(NOTES_STORAGE_KEY, {}));
 
   useEffect(() => {
     try {
@@ -83,6 +101,14 @@ export function useJobTracker() {
     }
   }, [appliedMap]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(notesMap));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [notesMap]);
+
   const isSaved = useCallback((internship) => {
     const key = getJobKey(internship);
     return Boolean(key && savedMap[key]);
@@ -97,6 +123,26 @@ export function useJobTracker() {
     const key = getJobKey(internship);
     return (key && appliedMap[key]?.stage) || 'Applied';
   }, [appliedMap]);
+
+  const getNote = useCallback((internship) => {
+    const key = getJobKey(internship);
+    return (key && notesMap[key]) || '';
+  }, [notesMap]);
+
+  const updateNote = useCallback((internship, text) => {
+    const key = getJobKey(internship);
+    if (!key) return;
+    const cleaned = String(text ?? '').trim();
+    setNotesMap((prev) => {
+      const next = { ...prev };
+      if (!cleaned) {
+        delete next[key];
+      } else {
+        next[key] = cleaned.slice(0, 300);
+      }
+      return next;
+    });
+  }, []);
 
   const toggleSave = useCallback((internship) => {
     const key = getJobKey(internship);
@@ -143,15 +189,16 @@ export function useJobTracker() {
       const dateStr = new Date().toISOString().slice(0, 10);
       const payload = {
         app: 'internship-aggregator',
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
         saved: savedMap,
         applied: appliedMap,
+        notes: notesMap,
         ...(preferences ? { preferences } : {}),
       };
       downloadJsonFile(payload, `internship-tracker-backup-${dateStr}.json`);
     },
-    [savedMap, appliedMap]
+    [savedMap, appliedMap, notesMap]
   );
 
   const importBackupJson = useCallback((rawData) => {
@@ -160,9 +207,10 @@ export function useJobTracker() {
     }
     const incomingSaved = rawData.saved && typeof rawData.saved === 'object' ? rawData.saved : null;
     const incomingApplied = rawData.applied && typeof rawData.applied === 'object' ? rawData.applied : null;
+    const incomingNotes = rawData.notes && typeof rawData.notes === 'object' ? rawData.notes : null;
 
-    if (!incomingSaved && !incomingApplied) {
-      throw new Error('Backup JSON must contain "saved" or "applied" records.');
+    if (!incomingSaved && !incomingApplied && !incomingNotes) {
+      throw new Error('Backup JSON must contain "saved", "applied", or "notes" records.');
     }
 
     let savedAdded = 0;
@@ -197,11 +245,24 @@ export function useJobTracker() {
       });
     }
 
+    if (incomingNotes) {
+      setNotesMap((prev) => {
+        const next = { ...prev };
+        for (const [k, v] of Object.entries(incomingNotes)) {
+          if (typeof v === 'string' && v.trim()) {
+            next[k] = v.trim().slice(0, 300);
+          }
+        }
+        return next;
+      });
+    }
+
     return {
       savedAdded,
       appliedAdded,
       importedSavedCount: incomingSaved ? Object.keys(incomingSaved).length : 0,
       importedAppliedCount: incomingApplied ? Object.keys(incomingApplied).length : 0,
+      importedNotesCount: incomingNotes ? Object.keys(incomingNotes).length : 0,
       preferences: rawData.preferences || null,
     };
   }, []);
@@ -209,6 +270,7 @@ export function useJobTracker() {
   return {
     savedMap,
     appliedMap,
+    notesMap,
     savedList: Object.values(savedMap),
     appliedList: Object.values(appliedMap),
     savedCount: Object.keys(savedMap).length,
@@ -216,6 +278,8 @@ export function useJobTracker() {
     isSaved,
     isApplied,
     getAppliedStage,
+    getNote,
+    updateNote,
     toggleSave,
     toggleApplied,
     updateAppliedStage,

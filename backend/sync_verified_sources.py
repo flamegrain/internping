@@ -56,6 +56,7 @@ def ensure_schema(cur):
         ("category_evidence", "TEXT"),
         ("degree_level", "TEXT"),
         ("degree_evidence", "TEXT"),
+        ("season_term", "TEXT"),
         ("salary_min", "REAL"),
         ("salary_max", "REAL"),
         ("salary_period", "TEXT"),
@@ -84,6 +85,7 @@ def ensure_schema(cur):
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_job_type ON internship (job_type)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_role_category ON internship (role_category)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_degree_level ON internship (degree_level)")
+    cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_season_term ON internship (season_term)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_visa_status ON internship (visa_status)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_posted_at ON internship (posted_at)")
 
@@ -123,7 +125,7 @@ def audit_and_migrate_existing_rows(cur):
         company = (r["company"] or "").strip()
         role = re.sub(r"[🛂🇺🇸🔒🎓🔥]", "", r["role"] or "").strip()
         role = re.sub(r"\s+", " ", role)
-        location = (r["location"] or "United States").strip()
+        location = dq.clean_location(r["location"])
         clean_url = dq.canonicalize_url(r["url"] or "")
         c_key = dq.compute_canonical_key(company, role, location)
 
@@ -140,6 +142,11 @@ def audit_and_migrate_existing_rows(cur):
                 status = "closed"
 
         role_category, category_evidence = dq.classify_role_category(role)
+        # Preserve existing JD-derived category if title-only check is unclassified
+        existing_cat = r["role_category"] if "role_category" in r.keys() else None
+        existing_cat_ev = r["category_evidence"] if "category_evidence" in r.keys() else None
+        if role_category == "unclassified" and existing_cat and existing_cat != "unclassified" and existing_cat_ev:
+            role_category, category_evidence = existing_cat, existing_cat_ev
         ai_label = 1 if role_category == "ai_ml" else 0
 
         existing_deg = r["degree_level"] if "degree_level" in r.keys() else None
@@ -148,6 +155,16 @@ def audit_and_migrate_existing_rows(cur):
             degree_level, degree_evidence = existing_deg, existing_deg_ev
         else:
             degree_level, degree_evidence = dq.classify_degree_level(role, r["summary"] if "summary" in r.keys() else None)
+
+        existing_term = r["season_term"] if "season_term" in r.keys() else None
+        if existing_term and existing_term != "rolling":
+            season_term = existing_term
+        else:
+            season_term = dq.classify_season_term(
+                role,
+                r["summary"] if "summary" in r.keys() else None,
+                r["source"] if "source" in r.keys() else None,
+            )
 
         # Clear unbacked international_score; preserve visa_status only if backed by evidence
         visa_status = r["visa_status"] if "visa_status" in r.keys() and r["visa_status"] else "not_specified"
@@ -174,17 +191,17 @@ def audit_and_migrate_existing_rows(cur):
         cur.execute(
             """
             UPDATE internship
-            SET role = ?, url = ?, canonical_key = ?, status = ?, status_authority = ?,
+            SET role = ?, location = ?, url = ?, canonical_key = ?, status = ?, status_authority = ?,
                 job_type = ?, role_category = ?, category_evidence = ?, ai_label = ?,
-                degree_level = ?, degree_evidence = ?,
+                degree_level = ?, degree_evidence = ?, season_term = ?,
                 visa_status = ?, visa_evidence = ?, visa_source_url = ?, visa_verified_at = ?,
                 international_score = NULL, posted_at = ?
             WHERE id = ?
             """,
             (
-                role, clean_url, c_key, status, status_authority,
+                role, location, clean_url, c_key, status, status_authority,
                 job_type, role_category, category_evidence, ai_label,
-                degree_level, degree_evidence,
+                degree_level, degree_evidence, season_term,
                 visa_status, visa_evidence, visa_source_url, visa_verified_at,
                 posted_at, row_id,
             ),
@@ -215,7 +232,7 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
     if not is_valid_url:
         incoming_status = "pending_review"
 
-    location = (item.get("location") or "United States").strip()
+    location = dq.clean_location(item.get("location"))
     c_key = dq.compute_canonical_key(company, role, location)
 
     job_type = item.get("job_type") or dq.classify_job_type(role)
@@ -234,6 +251,8 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         degree_level, degree_evidence = dq.classify_degree_level(role, item.get("summary"))
     if degree_level and not degree_evidence:
         degree_level = None
+
+    season_term = item.get("season_term") or dq.classify_season_term(role, item.get("summary"), source_id)
 
     clean_sal = dq.sanitize_salary(item.get("salary"))
     salary_min = item.get("salary_min")
@@ -268,7 +287,7 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
                salary_period, currency, required_skills, preferred_skills, extraction_evidence,
                visa_status, visa_evidence, visa_source_url, visa_verified_at,
                posted_at, first_seen_at, status, status_authority, role_category, category_evidence,
-               degree_level, degree_evidence
+               degree_level, degree_evidence, season_term
         FROM internship
         WHERE canonical_key = ? OR url = ? OR url = ?
         LIMIT 1
@@ -285,7 +304,7 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
                        salary_period, currency, required_skills, preferred_skills, extraction_evidence,
                        visa_status, visa_evidence, visa_source_url, visa_verified_at,
                        posted_at, first_seen_at, status, status_authority, role_category, category_evidence,
-                       degree_level, degree_evidence
+                       degree_level, degree_evidence, season_term
                 FROM internship
                 WHERE LOWER(company) = LOWER(?) AND url LIKE ?
                 LIMIT 1
@@ -352,13 +371,14 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         final_cat_ev = category_evidence if role_category != "unclassified" else ex["category_evidence"]
         final_deg = degree_level if degree_level else ex["degree_level"]
         final_deg_ev = degree_evidence if degree_level else ex["degree_evidence"]
+        final_term = season_term if (season_term and season_term != "rolling") else (ex["season_term"] or season_term)
 
         cur.execute(
             """
             UPDATE internship
             SET source = ?, source_type = ?, sources_list = ?, url = ?, canonical_key = ?,
                 job_type = ?, role_category = ?, category_evidence = ?, ai_label = ?,
-                degree_level = ?, degree_evidence = ?,
+                degree_level = ?, degree_evidence = ?, season_term = ?,
                 salary = ?, salary_min = ?, salary_max = ?, salary_period = ?, currency = ?,
                 requirements = ?, required_skills = ?, preferred_skills = ?, extraction_evidence = ?,
                 visa_status = ?, visa_evidence = ?, visa_source_url = ?, visa_verified_at = ?,
@@ -370,7 +390,7 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
             (
                 new_src, new_src_type, json.dumps(ex_sources), new_url, c_key,
                 job_type, final_cat, final_cat_ev, 1 if final_cat == "ai_ml" else 0,
-                final_deg, final_deg_ev,
+                final_deg, final_deg_ev, final_term,
                 final_sal, final_smin, final_smax, final_sper, final_curr,
                 final_req, final_req, final_pref, final_ev,
                 final_vstatus, final_vev, final_vurl, final_vver,
@@ -385,17 +405,17 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         """
         INSERT INTO internship (
             company, role, location, industry, job_type, role_category, category_evidence, ai_label,
-            degree_level, degree_evidence,
+            degree_level, degree_evidence, season_term,
             salary, salary_min, salary_max, salary_period, currency,
             requirements, required_skills, preferred_skills, extraction_evidence,
             visa_status, visa_evidence, visa_source_url, visa_verified_at, international_score,
             logo_url, url, source, source_type, sources_list, canonical_key,
             posted_at, posted_date, first_seen_at, last_verified_at, status, status_authority
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             company, role, location, industry, job_type, role_category, category_evidence, ai_label,
-            degree_level, degree_evidence,
+            degree_level, degree_evidence, season_term,
             clean_sal, salary_min, salary_max, salary_period, currency,
             req_skills, req_skills, pref_skills, extraction_evidence,
             visa_status, visa_evidence, visa_source_url, visa_verified_iso,
@@ -444,12 +464,9 @@ def crawl_simplify_readme(source: dict, cur):
                 continue
 
             if location_col.find("details"):
-                loc_clean = location_col.get_text(", ", strip=True)
-                loc_clean = re.sub(r"^\d+\s*locations?\s*,?\s*", "", loc_clean, flags=re.IGNORECASE)
+                loc_clean = dq.clean_location(location_col.get_text(" ", strip=True))
             else:
-                loc_clean = location_col.get_text(", ", strip=True)
-            if not loc_clean:
-                loc_clean = "United States"
+                loc_clean = dq.clean_location(location_col.get_text(", ", strip=True))
 
             c_key = dq.compute_canonical_key(company_name, role_clean, loc_clean)
             if is_closed:

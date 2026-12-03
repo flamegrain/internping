@@ -25,6 +25,9 @@ import os
 import re
 import sqlite3
 import sys
+import threading
+import time
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
@@ -62,6 +65,28 @@ CUSTOM_DOMAIN_GREENHOUSE_BOARDS: Dict[str, str] = {
     "www.pinterestcareers.com": "pinterest",
     "careers.duolingo.com": "duolingo",
     "www.cloudflare.com": "cloudflare",
+    "careers.nintendo.com": "nintendo",
+    "lucidmotors.com": "lucidmotors",
+    "www.lucidmotors.com": "lucidmotors",
+    "sambanova.ai": "sambanovasystems",
+    "www.sambanova.ai": "sambanovasystems",
+    "www.riotgames.com": "riotgames",
+    "riotgames.com": "riotgames",
+    "www.calicolabs.com": "calicolabs",
+    "careers.roblox.com": "roblox",
+    "careers.formlabs.com": "formlabs",
+    "www.hudsonrivertrading.com": "hudsonrivertrading",
+    "www.mongodb.com": "mongodb",
+    "www.rubrik.com": "rubrik",
+    "www.weareroku.com": "roku",
+    "www.zipline.com": "flyzipline",
+    "amperity.com": "amperity",
+    "www.biodesix.com": "biodesix",
+    "pqshield.com": "pqshield",
+    "www.acadian-asset.com": "acadianassetmanagement",
+    "peakenergy.com": "peakenergy",
+    "triafed.com": "triafederal",
+    "www.playfly.com": "playflysports",
     "boards.greenhouse.io": "",
 }
 
@@ -179,6 +204,7 @@ def _build_enriched_fields(
     plain_text: str,
     posted_at: Optional[datetime],
     provider: str,
+    source_id: Optional[str] = None,
     structured_salary: Optional[Dict[str, Any]] = None,
     ashby_comp_override: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
@@ -186,6 +212,7 @@ def _build_enriched_fields(
     skills = dq.extract_structured_skills(plain_text)
     role_category, category_evidence = dq.classify_role_category(role, plain_text)
     degree_level, degree_evidence = dq.classify_degree_level(role, plain_text)
+    season_term = dq.classify_season_term(role, plain_text, source_id)
     visa_info = dq.classify_visa_status(plain_text, job_url)
 
     evidence_dict: Dict[str, str] = {}
@@ -212,6 +239,7 @@ def _build_enriched_fields(
         "category_evidence": category_evidence,
         "degree_level": degree_level,
         "degree_evidence": degree_evidence,
+        "season_term": season_term,
         "visa_status": visa_info["visa_status"],
         "visa_evidence": visa_info["visa_evidence"],
         "visa_source_url": visa_info["visa_source_url"],
@@ -225,6 +253,8 @@ def fetch_single_ats_enrichment(
     session: Optional[requests.Session] = None,
     ashby_cache: Optional[Dict[str, Optional[Dict[str, Any]]]] = None,
     timeout: Any = (4, 8),
+    host_rate_guard: Optional[Dict[str, Any]] = None,
+    source_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Fetches live JSON metadata for a single ATS posting URL.
@@ -411,7 +441,31 @@ def fetch_single_ats_enrichment(
 
         if provider == "workday":
             api_url = f"{target['host']}/wday/cxs/{target['tenant']}/{target['site']}{target['job_path']}"
-            resp = sess.get(api_url, headers=DEFAULT_HEADERS, timeout=timeout)
+            wd_host = urlparse(target["host"]).netloc.lower()
+            wd_headers = {
+                **DEFAULT_HEADERS,
+                "Origin": target["host"],
+                "Referer": url,
+            }
+            # Per-host rate limiting & 429 circuit breaker so we don't hammer a single Workday tenant
+            if host_rate_guard is not None:
+                if host_rate_guard["blocked_hosts"].get(wd_host, 0) >= 2:
+                    return None
+                host_lock = host_rate_guard["locks"][wd_host]
+                with host_lock:
+                    if host_rate_guard["blocked_hosts"].get(wd_host, 0) >= 2:
+                        return None
+                    last_ts = host_rate_guard["last_req"].get(wd_host, 0.0)
+                    wait_s = 0.45 - (time.monotonic() - last_ts)
+                    if wait_s > 0:
+                        time.sleep(wait_s)
+                    resp = sess.get(api_url, headers=wd_headers, timeout=timeout)
+                    host_rate_guard["last_req"][wd_host] = time.monotonic()
+                    if resp.status_code == 429:
+                        host_rate_guard["blocked_hosts"][wd_host] = host_rate_guard["blocked_hosts"].get(wd_host, 0) + 1
+                        return None
+            else:
+                resp = sess.get(api_url, headers=wd_headers, timeout=timeout)
             if resp.status_code in (404, 410):
                 return {"provider": "workday", "status": "closed", "reason": f"Workday HTTP {resp.status_code}"}
             if resp.status_code != 200:
@@ -475,7 +529,7 @@ def enrich_community_ats_postings(
                required_skills, preferred_skills, extraction_evidence,
                visa_status, visa_evidence, visa_source_url, visa_verified_at,
                role_category, category_evidence, degree_level, degree_evidence,
-               posted_at
+               season_term, posted_at
         FROM internship
         WHERE {where_clause}
         ORDER BY first_seen_at DESC
@@ -488,10 +542,23 @@ def enrich_community_ats_postings(
         if target:
             candidates.append((r, target))
 
-    # Prioritize Greenhouse, Ashby, Lever, SmartRecruiters (very fast single JSON), then Workday
-    provider_order = {"ashby": 0, "greenhouse": 1, "lever": 2, "smartrecruiters": 3, "workday": 4}
-    candidates.sort(key=lambda pair: provider_order.get(pair[1]["provider"], 9))
-    candidates = candidates[:max_items]
+    # Interleave Workday candidates round-robin by host so concurrent workers hit distinct tenants
+    non_workday = [pair for pair in candidates if pair[1]["provider"] != "workday"]
+    workday_only = [pair for pair in candidates if pair[1]["provider"] == "workday"]
+    provider_order = {"ashby": 0, "greenhouse": 1, "lever": 2, "smartrecruiters": 3}
+    non_workday.sort(key=lambda pair: provider_order.get(pair[1]["provider"], 9))
+
+    wd_buckets: Dict[str, List[Tuple[sqlite3.Row, Dict[str, str]]]] = defaultdict(list)
+    for pair in workday_only:
+        wd_buckets[pair[1]["host"]].append(pair)
+    interleaved_wd: List[Tuple[sqlite3.Row, Dict[str, str]]] = []
+    while wd_buckets:
+        for h in list(wd_buckets.keys()):
+            interleaved_wd.append(wd_buckets[h].pop(0))
+            if not wd_buckets[h]:
+                del wd_buckets[h]
+
+    candidates = (non_workday + interleaved_wd)[:max_items]
 
     logging.info(f"[ATS Enrich] Found {len(candidates)} enrichable ATS candidates (cap={max_items})")
     if not candidates:
@@ -520,6 +587,11 @@ def enrich_community_ats_postings(
         logging.info(f"[ATS Enrich] Ashby boards pre-fetched ({sum(1 for v in ashby_cache.values() if v)}/{len(ashby_boards)} ok)")
 
     results: List[Tuple[sqlite3.Row, Optional[Dict[str, Any]]]] = []
+    host_rate_guard = {
+        "locks": defaultdict(threading.Lock),
+        "last_req": {},
+        "blocked_hosts": {},
+    }
 
     def _worker(row_and_target):
         row, _ = row_and_target
@@ -530,6 +602,8 @@ def enrich_community_ats_postings(
                 session=sess,
                 ashby_cache=ashby_cache,
                 timeout=(4, 8),
+                host_rate_guard=host_rate_guard,
+                source_id=row["source"],
             )
         return row, res
 
@@ -605,6 +679,7 @@ def enrich_community_ats_postings(
 
         final_deg = res["degree_level"] or row["degree_level"]
         final_deg_ev = res["degree_evidence"] if res["degree_level"] else row["degree_evidence"]
+        final_term = res.get("season_term") if (res.get("season_term") and res.get("season_term") != "rolling") else (row["season_term"] or res.get("season_term"))
 
         posted_at_dt = res.get("posted_at")
         posted_at_iso = posted_at_dt.isoformat() if isinstance(posted_at_dt, datetime) else row["posted_at"]
@@ -620,6 +695,7 @@ def enrich_community_ats_postings(
                 ai_label = ?,
                 degree_level = ?,
                 degree_evidence = ?,
+                season_term = ?,
                 salary = ?,
                 salary_min = ?,
                 salary_max = ?,
@@ -645,6 +721,7 @@ def enrich_community_ats_postings(
                 1 if final_cat == "ai_ml" else 0,
                 final_deg,
                 final_deg_ev,
+                final_term,
                 final_sal,
                 final_smin,
                 final_smax,

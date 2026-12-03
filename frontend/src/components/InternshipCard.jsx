@@ -19,6 +19,7 @@ import {
   GraduationCap,
   Flag,
   Landmark,
+  StickyNote,
 } from 'lucide-react';
 import { APPLICATION_STAGES } from '../hooks/useJobTracker';
 
@@ -113,6 +114,32 @@ const JOB_TYPE_LABELS = {
   other_student_program: 'Student Program',
 };
 
+const SEASON_TERM_LABELS = {
+  summer_2027: 'Summer 2027',
+  winter_spring_2027: 'W/S 2027',
+  fall_2027: 'Fall 2027',
+  fall_2026: 'Fall 2026',
+  summer_2026: 'Summer 2026',
+};
+
+function formatLocationDisplay(rawLoc) {
+  const cleaned = String(rawLoc || 'United States')
+    .replace(/^\d+\s*locations?\s*[,;:-]?\s*/i, '')
+    .trim();
+  const parts = cleaned
+    .split(/\s*;\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length <= 1) {
+    return { primary: cleaned || 'United States', extraCount: 0, fullTitle: cleaned || 'United States' };
+  }
+  return {
+    primary: parts[0],
+    extraCount: parts.length - 1,
+    fullTitle: parts.join(' • '),
+  };
+}
+
 const VISA_STATUS_BADGES = {
   sponsorship_explicitly_supported: {
     label: 'Sponsor OK',
@@ -145,15 +172,19 @@ const InternshipCard = ({
   isSaved = false,
   isApplied = false,
   appliedStage = 'Applied',
+  note = '',
   onToggleSave,
   onToggleApplied,
   onStageChange,
+  onUpdateNote,
   onReportClosed,
 }) => {
   const [showEvidence, setShowEvidence] = useState(false);
   const [justClickedApply, setJustClickedApply] = useState(false);
   const [confirmingClosed, setConfirmingClosed] = useState(false);
   const [reportingClosed, setReportingClosed] = useState(false);
+  const [editingNote, setEditingNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState(note);
 
   const formatDate = (dateString) => {
     if (!dateString) return null;
@@ -179,6 +210,8 @@ const InternshipCard = ({
   const degreeBadge = internship.degree_level ? DEGREE_LEVEL_BADGES[internship.degree_level] || null : null;
   const h1bHistory = internship.company_h1b_history || null;
   const jobTypeLabel = JOB_TYPE_LABELS[internship.job_type] || 'Internship';
+  const seasonLabel = internship.season_term ? SEASON_TERM_LABELS[internship.season_term] || null : null;
+  const locationInfo = formatLocationDisplay(internship.location);
 
   let sourcesCount = 1;
   if (internship.sources_list) {
@@ -288,12 +321,27 @@ const InternshipCard = ({
           </div>
         </div>
 
-        {/* Metadata Pills: Location, Degree, Provenance, Posting Visa Status, Company H-1B History, Pay & Skills */}
+        {/* Metadata Pills: Location, Season, Degree, Provenance, Posting Visa Status, Company H-1B History, Pay & Skills */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 my-2">
-          <div className="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-700/60 px-2.5 py-1 rounded-lg max-w-full">
+          <div
+            className="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-700/60 px-2.5 py-1 rounded-lg max-w-full cursor-default"
+            title={locationInfo.fullTitle}
+          >
             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="font-medium truncate">{internship.location}</span>
+            <span className="font-medium truncate max-w-[175px]">{locationInfo.primary}</span>
+            {locationInfo.extraCount > 0 && (
+              <span className="ml-0.5 px-1.5 py-0.2 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold shrink-0">
+                +{locationInfo.extraCount}
+              </span>
+            )}
           </div>
+
+          {/* Recruiting Cycle / Season Term Pill */}
+          {seasonLabel && (
+            <span className="text-[11px] px-2 py-1 rounded-lg font-semibold bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 whitespace-nowrap">
+              {seasonLabel}
+            </span>
+          )}
 
           {/* Extracted Degree Level Pill */}
           {degreeBadge && (
@@ -496,7 +544,57 @@ const InternshipCard = ({
           </div>
         )}
 
-        {/* Card Footer: Industry, Tracker Actions, Report Closed & Direct Dedicated Apply Link */}
+        {/* Local Personal Note Preview / Inline Editor */}
+        {editingNote && onUpdateNote ? (
+          <div className="mb-3 p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-2">
+            <textarea
+              rows={2}
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              placeholder="Add personal note (e.g. Referred by Alex, OA due Friday, system design round)..."
+              className="w-full text-xs bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400/40 resize-none"
+            />
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setNoteDraft(note);
+                  setEditingNote(false);
+                }}
+                className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onUpdateNote(internship, noteDraft);
+                  setEditingNote(false);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold cursor-pointer"
+              >
+                Save Note
+              </button>
+            </div>
+          </div>
+        ) : (
+          note && (
+            <button
+              type="button"
+              onClick={() => {
+                setNoteDraft(note);
+                setEditingNote(true);
+              }}
+              className="mb-3 w-full text-left px-2.5 py-1.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-1.5 hover:border-amber-400 transition-colors cursor-pointer"
+              title="Click to edit personal note"
+            >
+              <StickyNote className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+              <span className="line-clamp-2">{note}</span>
+            </button>
+          )
+        )}
+
+        {/* Card Footer: Industry, Tracker Actions, Personal Note, Report Closed & Direct Dedicated Apply Link */}
         <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-700/80 pt-3 mt-auto">
           <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
             <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider truncate max-w-[70px]">
@@ -549,6 +647,23 @@ const InternshipCard = ({
                   </option>
                 ))}
               </select>
+            )}
+            {onUpdateNote && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNoteDraft(note);
+                  setEditingNote((prev) => !prev);
+                }}
+                title={note ? 'Edit personal note' : 'Add personal note (referral, OA deadline, etc.)'}
+                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                  note
+                    ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800'
+                    : 'bg-slate-50 text-slate-400 border-slate-200/80 hover:text-amber-600 hover:border-amber-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600'
+                }`}
+              >
+                <StickyNote className="w-3 h-3" />
+              </button>
             )}
             {onReportClosed && !confirmingClosed && (
               <button

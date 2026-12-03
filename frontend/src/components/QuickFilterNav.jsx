@@ -8,16 +8,34 @@ import {
   SlidersHorizontal,
   GraduationCap,
   ShieldAlert,
+  Code2,
 } from 'lucide-react';
 
 const CITIES = [
   { label: 'All Locations', value: '' },
   { label: '🏠 Fully Remote (WFH)', value: 'Remote' },
-  { label: '🗽 New York City, NY', value: 'New York' },
-  { label: '🌉 San Francisco / Bay Area, CA', value: 'San Francisco' },
-  { label: '🌲 Seattle, WA', value: 'Seattle' },
-  { label: '🤠 Austin, TX', value: 'Austin' },
-  { label: '🎓 Boston, MA', value: 'Boston' },
+  { label: '🌉 SF Bay Area (SF / MV / SJ / PA / SC)', value: 'San Francisco' },
+  { label: '🗽 NYC Metro (NYC / Brooklyn / JC)', value: 'New York' },
+  { label: '🌲 Seattle Metro (Seattle / Bellevue / Redmond)', value: 'Seattle' },
+  { label: '🤠 Austin & Texas (Austin / Dallas / Houston)', value: 'Austin' },
+  { label: '🎓 Boston Metro (Boston / Cambridge)', value: 'Boston' },
+  { label: '🌬️ Chicago Metro (IL)', value: 'Chicago' },
+  { label: '🍁 Canada (Toronto / Waterloo / Vancouver)', value: 'Canada' },
+];
+
+const HOT_SKILLS = [
+  'Python',
+  'C++',
+  'Java',
+  'TypeScript',
+  'React',
+  'PyTorch',
+  'SQL',
+  'Go',
+  'Rust',
+  'Docker',
+  'AWS',
+  'Kubernetes',
 ];
 
 const DEGREE_OPTIONS = [
@@ -59,9 +77,10 @@ const PRESETS = [
   { id: 'swe', label: '💻 Software Engineering', apply: { role_category: 'software_engineering', days: null, ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '' } },
   { id: 'ai', label: '🤖 AI & Machine Learning', apply: { role_category: 'ai_ml', days: null, ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '' } },
   { id: 'salary', label: '💰 Verified Pay Disclosed', apply: { high_salary: true, days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', ai_only: false, job_type: '', term: '' } },
-  { id: 'summer2027', label: '🚀 Summer 2027', apply: { term: 'summer_2027', days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '' } },
-  { id: 'coop', label: '🎓 Co-op Only', apply: { job_type: 'co-op', days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, term: '' } },
-  { id: 'remote', label: '🏠 Fully Remote (WFH)', apply: { location: 'Remote', days: null, source_type: '', visa_status: '', role_category: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '' } },
+  { id: 'summer2027', label: '🚀 Summer 2027', apply: { term: 'summer_2027', days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', skill: '' } },
+  { id: 'ws2027', label: '❄️ Winter / Spring 2027', apply: { term: 'winter_spring_2027', days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', skill: '' } },
+  { id: 'coop', label: '🎓 Co-op Only', apply: { job_type: 'co-op', days: null, source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, term: '', skill: '' } },
+  { id: 'remote', label: '🏠 Fully Remote (WFH)', apply: { location: 'Remote', days: null, source_type: '', visa_status: '', role_category: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
 ];
 
 const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
@@ -159,6 +178,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
                 (p.id === 'ai' && filters.role_category === 'ai_ml') ||
                 (p.id === 'salary' && filters.high_salary) ||
                 (p.id === 'summer2027' && filters.term === 'summer_2027') ||
+                (p.id === 'ws2027' && filters.term === 'winter_spring_2027') ||
                 (p.id === 'coop' && filters.job_type === 'co-op') ||
                 (p.id === 'remote' && filters.location === 'Remote');
 
@@ -303,6 +323,31 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset }) => {
               ))}
             </select>
           </div>
+        </div>
+
+        {/* Tech Stack / Verified JD Skills Quick Chips */}
+        <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-700/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider shrink-0 mr-1">
+            <Code2 className="w-3.5 h-3.5 text-indigo-500" />
+            Skills:
+          </span>
+          {HOT_SKILLS.map((sk) => {
+            const isSelected = (filters.skill || '').toLowerCase() === sk.toLowerCase();
+            return (
+              <button
+                key={sk}
+                type="button"
+                onClick={() => onFilterChange({ skill: isSelected ? '' : sk })}
+                className={`text-[11px] px-2.5 py-1 rounded-lg font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                    : 'bg-slate-50 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300'
+                }`}
+              >
+                {sk}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

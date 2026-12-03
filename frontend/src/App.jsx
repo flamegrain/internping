@@ -8,7 +8,7 @@ import EmailSubscription from './components/EmailSubscription';
 import RssFeedModal from './components/RssFeedModal';
 import MarketInsightsPanel from './components/MarketInsightsPanel';
 import useDarkMode from './hooks/useDarkMode';
-import { useJobTracker, getJobKey, exportJobsToCsv } from './hooks/useJobTracker';
+import { useJobTracker, getJobKey, exportJobsToCsv, APPLICATION_STAGES } from './hooks/useJobTracker';
 import {
   readStoredUserPrefs,
   writeStoredUserPrefs,
@@ -68,6 +68,7 @@ function getInitialUrlState() {
       visa_status: sp.get('visa') || '',
       role_category: sp.get('cat') || '',
       degree_level: hasUrlDegree ? sp.get('degree') || '' : storedPrefs.degree_level,
+      skill: sp.get('skill') || '',
       exclude_restricted: hasUrlExclude ? sp.get('no_citizen') === '1' : storedPrefs.exclude_restricted,
       job_type: sp.get('job_type') || '',
       min_score: null,
@@ -95,6 +96,7 @@ function App() {
   const [stats, setStats] = useState(null);
   const [theme, toggleTheme] = useDarkMode();
   const [trackerTab, setTrackerTab] = useState('all'); // 'all' | 'saved' | 'applied'
+  const [appliedStageFilter, setAppliedStageFilter] = useState('all');
   const [hideApplied, setHideApplied] = useState(false);
   const [backfilledCount, setBackfilledCount] = useState(0);
   const [rssModalOpen, setRssModalOpen] = useState(false);
@@ -103,6 +105,7 @@ function App() {
 
   const {
     appliedMap,
+    notesMap,
     savedList,
     appliedList,
     savedCount,
@@ -110,6 +113,8 @@ function App() {
     isSaved,
     isApplied,
     getAppliedStage,
+    getNote,
+    updateNote,
     toggleSave,
     toggleApplied,
     updateAppliedStage,
@@ -133,6 +138,7 @@ function App() {
     visa_status: '',
     role_category: '',
     degree_level: '',
+    skill: '',
     exclude_restricted: false,
     job_type: '',
     min_score: null,
@@ -183,6 +189,7 @@ function App() {
           if (currentFilters.exclude_restricted) params.exclude_restricted = true;
           if (currentFilters.role_category) params.role_category = currentFilters.role_category;
           if (currentFilters.degree_level) params.degree_level = currentFilters.degree_level;
+          if (currentFilters.skill) params.skill = currentFilters.skill;
           if (currentFilters.job_type) params.job_type = currentFilters.job_type;
           if (currentFilters.min_score) params.min_score = currentFilters.min_score;
           if (currentFilters.ai_only) params.ai_only = true;
@@ -270,6 +277,7 @@ function App() {
     if (filters.exclude_restricted) sp.set('no_citizen', '1');
     if (filters.role_category) sp.set('cat', filters.role_category);
     if (filters.degree_level) sp.set('degree', filters.degree_level);
+    if (filters.skill) sp.set('skill', filters.skill);
     if (filters.high_salary) sp.set('sal', '1');
     if (filters.source_type) sp.set('src_type', filters.source_type);
     if (filters.days) sp.set('days', String(filters.days));
@@ -316,6 +324,7 @@ function App() {
       visa_status: '',
       role_category: '',
       degree_level: '',
+      skill: '',
       exclude_restricted: false,
       job_type: '',
       min_score: null,
@@ -406,11 +415,21 @@ function App() {
     ? nonClosedInternships.filter((item) => !isApplied(item)).slice(0, ITEMS_PER_PAGE)
     : nonClosedInternships;
 
+  // Compute stage funnel counts & filtered applied list
+  const appliedStageCounts = APPLICATION_STAGES.reduce((acc, st) => {
+    acc[st] = appliedList.filter((item) => (item.stage || 'Applied') === st).length;
+    return acc;
+  }, {});
+  const filteredAppliedList =
+    appliedStageFilter === 'all'
+      ? appliedList
+      : appliedList.filter((item) => (item.stage || 'Applied') === appliedStageFilter);
+
   const displayedInternships =
     trackerTab === 'saved'
       ? savedList
       : trackerTab === 'applied'
-      ? appliedList
+      ? filteredAppliedList
       : filteredAllTab;
 
   return (
@@ -514,6 +533,10 @@ function App() {
           onSelectCompany={(companyName) => {
             setTrackerTab('all');
             handleSearch(companyName);
+          }}
+          onSelectSkill={(skillName) => {
+            setTrackerTab('all');
+            handleFilterChange({ skill: skillName });
           }}
         />
 
@@ -649,9 +672,9 @@ function App() {
             {trackerTab !== 'all' && displayedInternships.length > 0 && (
               <button
                 type="button"
-                onClick={() => exportJobsToCsv(displayedInternships, `internships-${trackerTab}.csv`)}
+                onClick={() => exportJobsToCsv(displayedInternships, `internships-${trackerTab}.csv`, notesMap)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer"
-                title="Export tracked roles to CSV"
+                title="Export tracked roles & personal notes to CSV"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export CSV</span>
@@ -694,6 +717,57 @@ function App() {
             )}
           </div>
         </div>
+
+        {/* Applied Pipeline Funnel & Stage Filter Bar */}
+        {trackerTab === 'applied' && appliedCount > 0 && (
+          <div className="mb-5 p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1">
+              Pipeline Funnel:
+            </span>
+            <button
+              type="button"
+              onClick={() => setAppliedStageFilter('all')}
+              className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                appliedStageFilter === 'all'
+                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                  : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+              }`}
+            >
+              All ({appliedCount})
+            </button>
+            {APPLICATION_STAGES.map((st) => {
+              const cnt = appliedStageCounts[st] || 0;
+              const isSelected = appliedStageFilter === st;
+              const stageStyles = {
+                Applied: isSelected
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+                OA: isSelected
+                  ? 'bg-amber-500 text-white border-amber-500'
+                  : 'bg-amber-50/70 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                Interview: isSelected
+                  ? 'bg-violet-600 text-white border-violet-600'
+                  : 'bg-violet-50/70 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800',
+                Offer: isSelected
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                Rejected: isSelected
+                  ? 'bg-rose-600 text-white border-rose-600'
+                  : 'bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+              };
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setAppliedStageFilter(isSelected ? 'all' : st)}
+                  className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${stageStyles[st]}`}
+                >
+                  {st} ({cnt})
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Results Section */}
         {error ? (
@@ -803,9 +877,11 @@ function App() {
                       isSaved={isSaved(internship)}
                       isApplied={isApplied(internship)}
                       appliedStage={getAppliedStage(internship)}
+                      note={getNote(internship)}
                       onToggleSave={toggleSave}
                       onToggleApplied={toggleApplied}
                       onStageChange={updateAppliedStage}
+                      onUpdateNote={updateNote}
                       onReportClosed={trackerTab === 'all' ? handleReportClosed : undefined}
                     />
                   ))}

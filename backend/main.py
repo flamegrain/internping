@@ -2,7 +2,7 @@ from fastapi import FastAPI, Depends, Query, APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 from sqlmodel import Session, select, func
-from sqlalchemy import case
+from sqlalchemy import case, or_
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
@@ -45,6 +45,29 @@ DEGREE_DISPLAY_LABELS: Dict[str, str] = {
     "bs_ms": "BS / MS",
     "ms_phd": "MS / PhD",
     "bs_ms_phd": "BS / MS / PhD",
+}
+
+METRO_LOCATION_ALIASES: Dict[str, List[str]] = {
+    "remote": ["Remote", "Work from Home", "WFH", "Anywhere"],
+    "san francisco": [
+        "San Francisco", "Bay Area", "Mountain View", "Palo Alto", "Menlo Park",
+        "Santa Clara", "San Jose", "Sunnyvale", "Cupertino", "Redwood City",
+        "San Mateo", "Oakland", "Berkeley", "Fremont", "Milpitas", "South San Francisco",
+        "Foster City", "SF;", "SF,",
+    ],
+    "bay_area": [
+        "San Francisco", "Bay Area", "Mountain View", "Palo Alto", "Menlo Park",
+        "Santa Clara", "San Jose", "Sunnyvale", "Cupertino", "Redwood City",
+        "San Mateo", "Oakland", "Berkeley", "Fremont", "Milpitas", "South San Francisco",
+        "Foster City", "SF;", "SF,",
+    ],
+    "new york": ["New York", "NYC", "Manhattan", "Brooklyn", "Jersey City", "Hoboken", ", NY"],
+    "nyc": ["New York", "NYC", "Manhattan", "Brooklyn", "Jersey City", "Hoboken", ", NY"],
+    "seattle": ["Seattle", "Bellevue", "Redmond", "Kirkland", "Bothell", ", WA"],
+    "boston": ["Boston", "Cambridge", "Waltham", "Somerville", ", MA"],
+    "austin": ["Austin", "Round Rock", "Dallas", "Plano", "Houston", ", TX"],
+    "chicago": ["Chicago", "Evanston", "Naperville", "Schaumburg", ", IL"],
+    "canada": ["Canada", "Toronto", "Waterloo", "Vancouver", "Montreal", "Ottawa", "Calgary", ", ON", ", BC", ", QC"],
 }
 
 
@@ -118,6 +141,7 @@ def _apply_internship_filters(
     job_type: Optional[str] = None,
     role_category: Optional[str] = None,
     degree_level: Optional[str] = None,
+    skill: Optional[str] = None,
     visa_status: Optional[str] = None,
     location: Optional[str] = None,
     min_score: Optional[int] = None,
@@ -190,24 +214,63 @@ def _apply_internship_filters(
         query = query.where(func.coalesce(Internship.posted_at, Internship.first_seen_at) >= cutoff)
 
     if term:
-        if term == "summer_2027":
+        t_norm = term.strip().lower()
+        if t_norm == "summer_2027":
             query = query.where(
-                Internship.role.contains("2027"),
-                ~Internship.role.contains("Winter"),
-                ~Internship.role.contains("Spring"),
+                (Internship.season_term == "summer_2027")
+                | (
+                    Internship.season_term.is_(None)
+                    & Internship.role.contains("2027")
+                    & ~Internship.role.contains("Winter")
+                    & ~Internship.role.contains("Spring")
+                )
             )
-        elif term == "winter_spring_2027":
+        elif t_norm == "winter_spring_2027":
             query = query.where(
-                (Internship.role.contains("Winter"))
-                | (Internship.role.contains("Spring"))
-                | (Internship.role.contains("Jan"))
+                (Internship.season_term == "winter_spring_2027")
+                | (
+                    Internship.season_term.is_(None)
+                    & (
+                        Internship.role.contains("Winter")
+                        | Internship.role.contains("Spring")
+                        | Internship.role.contains("Jan")
+                    )
+                )
             )
-        elif term == "summer_2026":
-            query = query.where(Internship.role.contains("2026"))
+        elif t_norm in ("fall_2026", "fall_2027", "summer_2026", "rolling"):
+            query = query.where(Internship.season_term == t_norm)
+        else:
+            query = query.where(Internship.season_term == t_norm)
+
+    if skill:
+        # Support one or comma-separated skills; match exact token boundaries in comma-separated skills columns
+        requested_skills = [s.strip() for s in skill.split(",") if s.strip()]
+        for sk in requested_skills:
+            if sk.lower() == "go":
+                query = query.where(
+                    (Internship.required_skills == "Go")
+                    | Internship.required_skills.startswith("Go,")
+                    | Internship.required_skills.contains(", Go,")
+                    | Internship.required_skills.endswith(", Go")
+                    | (Internship.preferred_skills == "Go")
+                    | Internship.preferred_skills.startswith("Go,")
+                    | Internship.preferred_skills.contains(", Go,")
+                    | Internship.preferred_skills.endswith(", Go")
+                )
+            else:
+                query = query.where(
+                    Internship.required_skills.contains(sk)
+                    | Internship.preferred_skills.contains(sk)
+                )
 
     if location:
-        if location.lower() == "remote":
-            query = query.where(Internship.location.contains("Remote"))
+        loc_key = location.strip().lower()
+        if loc_key in METRO_LOCATION_ALIASES:
+            aliases = METRO_LOCATION_ALIASES[loc_key]
+            clauses = [Internship.location.contains(alias) for alias in aliases]
+            if loc_key in ("san francisco", "bay_area"):
+                clauses.append(Internship.location == "SF")
+            query = query.where(or_(*clauses))
         else:
             query = query.where(Internship.location.contains(location))
 
@@ -247,6 +310,8 @@ def _apply_internship_filters(
             | (Internship.role.contains(search))
             | (Internship.industry.contains(search))
             | (Internship.location.contains(search))
+            | (Internship.required_skills.contains(search))
+            | (Internship.preferred_skills.contains(search))
         )
 
     return query
@@ -365,6 +430,8 @@ def get_market_insights(session: Session = Depends(get_session)):
 
     category_counts: Dict[str, int] = {}
     degree_counts: Dict[str, int] = {}
+    season_counts: Dict[str, int] = {}
+    skill_counts: Dict[str, int] = {}
     source_tier_counts: Dict[str, int] = {}
     company_counts: Dict[str, int] = {}
     hourly_by_category: Dict[str, List[float]] = {}
@@ -394,6 +461,15 @@ def get_market_insights(session: Session = Depends(get_session)):
 
         deg = job.degree_level or "unspecified"
         degree_counts[deg] = degree_counts.get(deg, 0) + 1
+
+        sterm = job.season_term or "rolling"
+        season_counts[sterm] = season_counts.get(sterm, 0) + 1
+
+        if job.required_skills:
+            for sk in job.required_skills.split(","):
+                sk_c = sk.strip()
+                if sk_c:
+                    skill_counts[sk_c] = skill_counts.get(sk_c, 0) + 1
 
         tier = job.source_type or "community_verified"
         source_tier_counts[tier] = source_tier_counts.get(tier, 0) + 1
@@ -467,6 +543,11 @@ def get_market_insights(session: Session = Depends(get_session)):
         },
         "role_categories": category_counts,
         "degree_distribution": degree_counts,
+        "season_distribution": season_counts,
+        "top_skills": [
+            {"skill": sk, "count": cnt}
+            for sk, cnt in sorted(skill_counts.items(), key=lambda kv: kv[1], reverse=True)[:12]
+        ],
         "source_tiers": source_tier_counts,
         "compensation_overall": _summarize_pay(all_hourly),
         "compensation_by_category": comp_by_cat,
@@ -714,6 +795,7 @@ def get_rss_feed(
     job_type: Optional[str] = None,
     role_category: Optional[str] = None,
     degree_level: Optional[str] = None,
+    skill: Optional[str] = None,
     visa_status: Optional[str] = None,
     location: Optional[str] = None,
     high_salary: Optional[bool] = None,
@@ -736,6 +818,7 @@ def get_rss_feed(
         job_type=job_type,
         role_category=role_category,
         degree_level=degree_level,
+        skill=skill,
         visa_status=visa_status,
         location=location,
         high_salary=high_salary,
@@ -756,6 +839,8 @@ def get_rss_feed(
         filter_parts.append(term.replace("_", " ").title())
     if degree_level:
         filter_parts.append(DEGREE_DISPLAY_LABELS.get(degree_level, degree_level))
+    if skill:
+        filter_parts.append(f"Skill: {skill}")
     if exclude_restricted or visa_status == "open_to_international":
         filter_parts.append("F-1 Friendly")
     if location:
@@ -846,6 +931,7 @@ def read_internships(
     job_type: Optional[str] = None,
     role_category: Optional[str] = None,
     degree_level: Optional[str] = None,
+    skill: Optional[str] = None,
     visa_status: Optional[str] = None,
     location: Optional[str] = None,
     min_score: Optional[int] = None,
@@ -866,6 +952,7 @@ def read_internships(
         job_type=job_type,
         role_category=role_category,
         degree_level=degree_level,
+        skill=skill,
         visa_status=visa_status,
         location=location,
         min_score=min_score,
