@@ -1002,6 +1002,56 @@ def classify_season_term(
     return "rolling"
 
 
+_US_REGION_RE = re.compile(
+    r"\b(?:united\s+states|usa|u\.s\.a\.?|u\.s\.|san\s+francisco|bay\s+area|mountain\s+view|palo\s+alto|menlo\s+park|santa\s+clara|san\s+jose|sunnyvale|cupertino|new\s+york|nyc|manhattan|brooklyn|seattle|bellevue|redmond|austin|dallas|houston|boston|cambridge(?!,\s*(?:uk|united\s+kingdom|england|on\b|ontario))|chicago|atlanta|denver|los\s+angeles|san\s+diego|washington,?\s*dc|sf)\b|,\s*(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b",
+    re.IGNORECASE,
+)
+_CA_PROVINCE_COUNTRY_RE = re.compile(
+    r",\s*(?:ON|BC|QC|AB|MB|NS|SK|NB|NL|PE)\s*,\s*CA\b",
+    re.IGNORECASE,
+)
+_CANADA_REGION_RE = re.compile(
+    r"\b(?:canada|toronto|waterloo|vancouver|montreal|montr[eé]al|ottawa|calgary|edmonton|winnipeg|quebec|markham|mississauga|burnaby|kitchener|halifax)\b|,\s*(?:ON|BC|QC|AB|MB|NS|SK|NB|NL|PE)\b",
+    re.IGNORECASE,
+)
+_INTL_NON_NA_RE = re.compile(
+    r"\b(?:united\s+kingdom|uk|london(?!,\s*on\b)|nottingham|reigate|cambridge,\s*uk|manchester|edinburgh|dublin|ireland|germany|berlin|munich|m[uü]nchen|frankfurt|hamburg|france|paris|india|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|noida|gurgaon|singapore|japan|tokyo|osaka|australia|sydney|melbourne|brazil|s[aã]o\s+paulo|poland|warsaw|krakow|spain|madrid|barcelona|netherlands|amsterdam|israel|tel\s+aviv|south\s+korea|korea|seoul|china|beijing|shanghai|shenzhen|hong\s+kong|taiwan|taipei|thailand|bangkok|mexico|guadalajara|romania|bucharest|switzerland|zurich|z[uü]rich|geneva|sweden|stockholm|italy|milan|czech|prague|austria|vienna|belgium|brussels|norway|oslo|denmark|copenhagen|finland|helsinki|portugal|lisbon|philippines|manila|vietnam|malaysia|m/f/d|w/m/d|h/f)\b",
+    re.IGNORECASE,
+)
+
+
+def classify_region(location: Optional[str], role: Optional[str] = None) -> str:
+    """
+    Classifies a posting's geographic region into:
+      - 'us_canada' (explicitly spans both US and Canada)
+      - 'us' (United States or US-centric Remote)
+      - 'canada' (Canada)
+      - 'international' (explicitly outside US & Canada, e.g. UK, EU, APAC)
+    """
+    loc = (location or "").strip()
+    title = (role or "").strip()
+    # Normalize ", ON, CA" (Canada ISO country code) so ", CA" isn't mistaken for California
+    loc_for_us = _CA_PROVINCE_COUNTRY_RE.sub(", Canada", loc)
+    has_us = bool(_US_REGION_RE.search(loc_for_us))
+    has_ca = bool(_CANADA_REGION_RE.search(loc))
+    has_intl = bool(_INTL_NON_NA_RE.search(loc)) or bool(_INTL_NON_NA_RE.search(title))
+
+    if has_us and has_ca:
+        return "us_canada"
+    if has_us:
+        return "us"
+    if has_ca:
+        return "canada"
+    if has_intl:
+        return "international"
+    # Check title fallback for (USA) / (Canada)
+    if re.search(r"\b(?:usa|u\.s\.|united\s+states)\b", title, re.IGNORECASE):
+        return "us"
+    if _CANADA_REGION_RE.search(title):
+        return "canada"
+    return "us"
+
+
 def compute_canonical_key(company: str, role: str, location: Optional[str]) -> str:
     """
     Generates a normalized canonical key (company::role::location) to identify and merge
@@ -1138,8 +1188,9 @@ def upsert_or_merge_internship(
     if degree_level and not degree_evidence:
         degree_level = None
 
-    # Recruiting cycle / season term
+    # Recruiting cycle / season term & geographic region
     season_term = payload.get("season_term") or classify_season_term(role, jd_text, source_id)
+    region = payload.get("region") or classify_region(location, role)
 
     # Requirement 5: Structured compensation & skills with verbatim extraction_evidence
     comp_info = extract_structured_compensation(jd_text, payload.get("structured_salary_range"))
@@ -1260,9 +1311,11 @@ def upsert_or_merge_internship(
             existing.degree_level = degree_level
             existing.degree_evidence = degree_evidence
 
-        # Enrich season_term
+        # Enrich season_term & region
         if season_term and season_term != "rolling" and (not existing.season_term or existing.season_term == "rolling" or new_priority >= old_priority):
             existing.season_term = season_term
+        if region and (not existing.region or new_priority >= old_priority):
+            existing.region = region
 
         # Enrich structured compensation & skills
         if clean_salary and (not existing.salary or new_priority >= old_priority):
@@ -1307,6 +1360,7 @@ def upsert_or_merge_internship(
         degree_level=degree_level,
         degree_evidence=degree_evidence,
         season_term=season_term,
+        region=region,
         summary=payload.get("summary"),
         salary=clean_salary,
         salary_min=salary_min,

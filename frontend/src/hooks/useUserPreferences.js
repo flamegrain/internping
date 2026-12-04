@@ -9,6 +9,9 @@ export const DEFAULT_USER_PREFS = {
   degree_level: '',
   exclude_restricted: false,
   exclude_defense: false,
+  region: '',
+  view_mode: 'grid',
+  page_size: 24,
 };
 
 export function readStoredUserPrefs() {
@@ -21,6 +24,9 @@ export function readStoredUserPrefs() {
       degree_level: typeof parsed.degree_level === 'string' ? parsed.degree_level : '',
       exclude_restricted: Boolean(parsed.exclude_restricted),
       exclude_defense: Boolean(parsed.exclude_defense),
+      region: typeof parsed.region === 'string' ? parsed.region : '',
+      view_mode: parsed.view_mode === 'table' ? 'table' : 'grid',
+      page_size: parsed.page_size === 48 ? 48 : 24,
     };
   } catch {
     return { ...DEFAULT_USER_PREFS };
@@ -30,12 +36,18 @@ export function readStoredUserPrefs() {
 export function writeStoredUserPrefs(prefs) {
   if (typeof window === 'undefined') return;
   try {
+    const prev = readStoredUserPrefs();
     window.localStorage.setItem(
       USER_PREFS_STORAGE_KEY,
       JSON.stringify({
-        degree_level: prefs.degree_level || '',
-        exclude_restricted: Boolean(prefs.exclude_restricted),
-        exclude_defense: Boolean(prefs.exclude_defense),
+        degree_level: prefs.degree_level !== undefined ? prefs.degree_level || '' : prev.degree_level,
+        exclude_restricted:
+          prefs.exclude_restricted !== undefined ? Boolean(prefs.exclude_restricted) : prev.exclude_restricted,
+        exclude_defense:
+          prefs.exclude_defense !== undefined ? Boolean(prefs.exclude_defense) : prev.exclude_defense,
+        region: prefs.region !== undefined ? prefs.region || '' : prev.region,
+        view_mode: prefs.view_mode !== undefined ? (prefs.view_mode === 'table' ? 'table' : 'grid') : prev.view_mode,
+        page_size: prefs.page_size !== undefined ? (prefs.page_size === 48 ? 48 : 24) : prev.page_size,
       })
     );
   } catch {

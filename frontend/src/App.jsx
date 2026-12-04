@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import axios from 'axios';
 import InternshipCard from './components/InternshipCard';
+import InternshipTable from './components/InternshipTable';
 import SearchBar from './components/SearchBar';
 import LiveStatsBanner from './components/LiveStatsBanner';
 import QuickFilterNav from './components/QuickFilterNav';
@@ -8,7 +9,13 @@ import EmailSubscription from './components/EmailSubscription';
 import RssFeedModal from './components/RssFeedModal';
 import MarketInsightsPanel from './components/MarketInsightsPanel';
 import useDarkMode from './hooks/useDarkMode';
-import { useJobTracker, getJobKey, exportJobsToCsv, APPLICATION_STAGES } from './hooks/useJobTracker';
+import {
+  useJobTracker,
+  getJobKey,
+  getDeadlineStatus,
+  exportJobsToCsv,
+  APPLICATION_STAGES,
+} from './hooks/useJobTracker';
 import {
   readStoredUserPrefs,
   writeStoredUserPrefs,
@@ -18,6 +25,7 @@ import {
 } from './hooks/useUserPreferences';
 import {
   LayoutGrid,
+  Table2,
   Sparkles,
   AlertCircle,
   Sun,
@@ -37,10 +45,12 @@ import {
   X,
   FileJson,
   ExternalLink,
+  Search,
+  Clock,
+  ArrowUp,
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
-const ITEMS_PER_PAGE = 24;
 const MAX_BACKFILL_PAGES = 3;
 
 const DEGREE_CHIP_LABELS = {
@@ -67,6 +77,27 @@ const TERM_CHIP_LABELS = {
   fall_2026: 'Fall 2026',
 };
 
+const REGION_CHIP_LABELS = {
+  north_america: 'US & Canada',
+  us: 'U.S. Only',
+  canada: 'Canada Only',
+  international: 'International',
+};
+
+function buildPageNumbers(currentPage, totalPages) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  const left = Math.max(2, currentPage - 1);
+  const right = Math.min(totalPages - 1, currentPage + 1);
+  if (left > 2) pages.push('ellipsis-left');
+  for (let p = left; p <= right; p += 1) pages.push(p);
+  if (right < totalPages - 1) pages.push('ellipsis-right');
+  pages.push(totalPages);
+  return pages;
+}
+
 function getInitialUrlState() {
   const storedPrefs = readStoredUserPrefs();
   if (typeof window === 'undefined') {
@@ -75,10 +106,13 @@ function getInitialUrlState() {
       page: 1,
       source: null,
       sort: 'latest',
+      viewMode: storedPrefs.view_mode,
+      pageSize: storedPrefs.page_size,
       filters: {
         degree_level: storedPrefs.degree_level,
         exclude_restricted: storedPrefs.exclude_restricted,
         exclude_defense: storedPrefs.exclude_defense,
+        region: storedPrefs.region,
       },
     };
   }
@@ -86,15 +120,19 @@ function getInitialUrlState() {
   const hasUrlDegree = sp.has('degree');
   const hasUrlExclude = sp.has('no_citizen');
   const hasUrlDefense = sp.has('no_defense');
+  const hasUrlRegion = sp.has('region');
 
   return {
     q: sp.get('q') || '',
     page: Math.max(1, parseInt(sp.get('page') || '1', 10) || 1),
     source: sp.get('source') || null,
     sort: sp.get('sort') || 'latest',
+    viewMode: sp.get('view') === 'table' ? 'table' : sp.get('view') === 'grid' ? 'grid' : storedPrefs.view_mode,
+    pageSize: sp.get('per_page') === '48' ? 48 : storedPrefs.page_size,
     filters: {
       company: sp.get('company') || '',
       location: sp.get('location') || '',
+      region: hasUrlRegion ? sp.get('region') || '' : storedPrefs.region,
       visa_status: sp.get('visa') || '',
       h1b_history: sp.get('h1b') || '',
       role_category: sp.get('cat') || '',
@@ -107,6 +145,7 @@ function getInitialUrlState() {
       ai_only: false,
       company_type: '',
       high_salary: sp.get('sal') === '1',
+      min_hourly: sp.get('min_hr') ? Number(sp.get('min_hr')) : null,
       source_type: sp.get('src_type') || '',
       days: sp.get('days') ? parseInt(sp.get('days'), 10) : null,
       since: sp.get('since') || '',
@@ -122,6 +161,8 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [page, setPage] = useState(initial.page);
+  const [pageSize, setPageSize] = useState(initial.pageSize);
+  const [viewMode, setViewMode] = useState(initial.viewMode); // 'grid' | 'table'
   const [searchQuery, setSearchQuery] = useState(initial.q);
   const [selectedSource, setSelectedSource] = useState(initial.source);
   const [sortBy, setSortBy] = useState(initial.sort);
@@ -130,15 +171,19 @@ function App() {
   const [theme, toggleTheme] = useDarkMode();
   const [trackerTab, setTrackerTab] = useState('all'); // 'all' | 'saved' | 'applied'
   const [appliedStageFilter, setAppliedStageFilter] = useState('all');
+  const [trackerSearch, setTrackerSearch] = useState('');
+  const [urgentDeadlinesOnly, setUrgentDeadlinesOnly] = useState(false);
   const [hideApplied, setHideApplied] = useState(false);
   const [backfilledCount, setBackfilledCount] = useState(0);
   const [rssModalOpen, setRssModalOpen] = useState(false);
-  const [toast, setToast] = useState(null); // { type: 'success' | 'info' | 'error', text: string }
+  const [showBackToTop, setShowBackToTop] = useState(false);
+  const [toast, setToast] = useState(null);
   const importInputRef = useRef(null);
 
   const {
     appliedMap,
     notesMap,
+    deadlinesMap,
     savedList,
     appliedList,
     savedCount,
@@ -147,7 +192,9 @@ function App() {
     isApplied,
     getAppliedStage,
     getNote,
+    getDeadline,
     updateNote,
+    updateDeadline,
     toggleSave,
     toggleApplied,
     updateAppliedStage,
@@ -175,6 +222,7 @@ function App() {
   const [filters, setFilters] = useState({
     company: '',
     location: '',
+    region: '',
     visa_status: '',
     h1b_history: '',
     role_category: '',
@@ -187,6 +235,7 @@ function App() {
     ai_only: false,
     company_type: '',
     high_salary: false,
+    min_hourly: null,
     source_type: '',
     days: null,
     since: '',
@@ -204,25 +253,35 @@ function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Persist user profile preferences to localStorage
+  // Back-to-top floating button visibility
+  useEffect(() => {
+    const onScroll = () => setShowBackToTop(window.scrollY > 550);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Persist user preferences to localStorage
   useEffect(() => {
     writeStoredUserPrefs({
       degree_level: filters.degree_level,
       exclude_restricted: filters.exclude_restricted,
       exclude_defense: filters.exclude_defense,
+      region: filters.region,
+      view_mode: viewMode,
+      page_size: pageSize,
     });
-  }, [filters.degree_level, filters.exclude_restricted, filters.exclude_defense]);
+  }, [filters.degree_level, filters.exclude_restricted, filters.exclude_defense, filters.region, viewMode, pageSize]);
 
-  // Fetch internships with optional Hide-Applied backfill so pages stay full
+  // Fetch internships with optional Hide-Applied backfill
   const fetchInternships = useCallback(
-    async (query, pageNum, sourceId, currentFilters, currentSort, shouldHideApplied) => {
+    async (query, pageNum, perPage, sourceId, currentFilters, currentSort, shouldHideApplied) => {
       setLoading(true);
       setError(null);
       try {
         const buildParams = (offsetVal) => {
           const params = {
             offset: offsetVal,
-            limit: ITEMS_PER_PAGE,
+            limit: perPage,
             sort_by: currentSort || 'latest',
           };
           if (query) params.search = query;
@@ -230,6 +289,7 @@ function App() {
           if (currentFilters.company) params.company = currentFilters.company;
           if (currentFilters.source_type) params.source_type = currentFilters.source_type;
           if (currentFilters.location) params.location = currentFilters.location;
+          if (currentFilters.region) params.region = currentFilters.region;
           if (currentFilters.visa_status) params.visa_status = currentFilters.visa_status;
           if (currentFilters.h1b_history) params.h1b_history = currentFilters.h1b_history;
           if (currentFilters.exclude_restricted) params.exclude_restricted = true;
@@ -241,14 +301,15 @@ function App() {
           if (currentFilters.min_score) params.min_score = currentFilters.min_score;
           if (currentFilters.ai_only) params.ai_only = true;
           if (currentFilters.company_type) params.company_type = currentFilters.company_type;
-          if (currentFilters.high_salary) params.high_salary = true;
+          if (currentFilters.min_hourly) params.min_hourly = currentFilters.min_hourly;
+          else if (currentFilters.high_salary) params.high_salary = true;
           if (currentFilters.days) params.days = currentFilters.days;
           if (currentFilters.since) params.since = currentFilters.since;
           if (currentFilters.term) params.term = currentFilters.term;
           return params;
         };
 
-        const baseOffset = (pageNum - 1) * ITEMS_PER_PAGE;
+        const baseOffset = (pageNum - 1) * perPage;
         const firstResp = await axios.get(`${API_URL}/internships`, { params: buildParams(baseOffset) });
         const totalCount = firstResp.data?.total || 0;
         let collected = firstResp.data?.items || [];
@@ -266,11 +327,11 @@ function App() {
             }).length;
 
           const seenKeys = new Set(collected.map((it) => getJobKey(it)));
-          let nextOffset = baseOffset + ITEMS_PER_PAGE;
+          let nextOffset = baseOffset + perPage;
           let extraPages = 0;
 
           while (
-            countVisible(collected) < ITEMS_PER_PAGE &&
+            countVisible(collected) < perPage &&
             nextOffset < totalCount &&
             extraPages < MAX_BACKFILL_PAGES
           ) {
@@ -285,7 +346,7 @@ function App() {
                 extraFetched += 1;
               }
             }
-            nextOffset += ITEMS_PER_PAGE;
+            nextOffset += perPage;
             extraPages += 1;
           }
         }
@@ -316,7 +377,7 @@ function App() {
     fetchStats();
   }, []);
 
-  // Fetch live active featured employers (guaranteed count > 0, never empty)
+  // Fetch live active featured employers (guaranteed count > 0)
   useEffect(() => {
     const fetchFeatured = async () => {
       try {
@@ -334,10 +395,13 @@ function App() {
     const sp = new URLSearchParams();
     if (searchQuery) sp.set('q', searchQuery);
     if (page > 1) sp.set('page', String(page));
+    if (pageSize !== 24) sp.set('per_page', String(pageSize));
+    if (viewMode === 'table') sp.set('view', 'table');
     if (selectedSource) sp.set('source', selectedSource);
     if (sortBy && sortBy !== 'latest') sp.set('sort', sortBy);
     if (filters.company) sp.set('company', filters.company);
     if (filters.location) sp.set('location', filters.location);
+    if (filters.region) sp.set('region', filters.region);
     if (filters.visa_status) sp.set('visa', filters.visa_status);
     if (filters.h1b_history) sp.set('h1b', filters.h1b_history);
     if (filters.exclude_restricted) sp.set('no_citizen', '1');
@@ -345,7 +409,8 @@ function App() {
     if (filters.role_category) sp.set('cat', filters.role_category);
     if (filters.degree_level) sp.set('degree', filters.degree_level);
     if (filters.skill) sp.set('skill', filters.skill);
-    if (filters.high_salary) sp.set('sal', '1');
+    if (filters.min_hourly) sp.set('min_hr', String(filters.min_hourly));
+    else if (filters.high_salary) sp.set('sal', '1');
     if (filters.source_type) sp.set('src_type', filters.source_type);
     if (filters.days) sp.set('days', String(filters.days));
     if (filters.since) sp.set('since', filters.since);
@@ -355,8 +420,8 @@ function App() {
     const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
     window.history.replaceState(null, '', nextUrl);
 
-    fetchInternships(searchQuery, page, selectedSource, filters, sortBy, hideApplied);
-  }, [page, searchQuery, selectedSource, filters, sortBy, hideApplied, fetchInternships]);
+    fetchInternships(searchQuery, page, pageSize, selectedSource, filters, sortBy, hideApplied);
+  }, [page, pageSize, viewMode, searchQuery, selectedSource, filters, sortBy, hideApplied, fetchInternships]);
 
   const handleSearch = (query) => {
     setSearchQuery(query);
@@ -382,6 +447,7 @@ function App() {
     setFilters({
       company: '',
       location: '',
+      region: '',
       visa_status: '',
       h1b_history: '',
       role_category: '',
@@ -394,6 +460,7 @@ function App() {
       ai_only: false,
       company_type: '',
       high_salary: false,
+      min_hourly: null,
       source_type: '',
       days: null,
       since: '',
@@ -405,8 +472,10 @@ function App() {
     setPage(1);
   };
 
+  const totalPages = Math.ceil(total / pageSize) || 1;
+
   const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= Math.ceil(total / ITEMS_PER_PAGE)) {
+    if (newPage >= 1 && newPage <= totalPages) {
       setPage(newPage);
       window.scrollTo({ top: 380, behavior: 'smooth' });
     }
@@ -436,8 +505,11 @@ function App() {
       degree_level: filters.degree_level,
       exclude_restricted: filters.exclude_restricted,
       exclude_defense: filters.exclude_defense,
+      region: filters.region,
+      view_mode: viewMode,
+      page_size: pageSize,
     });
-    showToast(`Exported backup (${savedCount} saved, ${appliedCount} applied + preferences).`, 'success');
+    showToast(`Exported backup (${savedCount} saved, ${appliedCount} applied, notes & deadlines).`, 'success');
   };
 
   const handleImportJsonFile = (event) => {
@@ -463,6 +535,10 @@ function App() {
               typeof summary.preferences.exclude_defense === 'boolean'
                 ? summary.preferences.exclude_defense
                 : prev.exclude_defense,
+            region:
+              typeof summary.preferences.region === 'string'
+                ? summary.preferences.region
+                : prev.region,
           }));
         }
         showToast(
@@ -491,7 +567,7 @@ function App() {
     );
   };
 
-  // Build Active Filter Chips for 1-click individual removal
+  // Build Active Filter Chips (including individual removable multi-skill chips)
   const activeFilterChips = [];
   if (searchQuery) {
     activeFilterChips.push({
@@ -505,6 +581,13 @@ function App() {
       id: 'company',
       label: `Company: ${filters.company}`,
       onRemove: () => handleFilterChange({ company: '' }),
+    });
+  }
+  if (filters.region) {
+    activeFilterChips.push({
+      id: 'region',
+      label: `Region: ${REGION_CHIP_LABELS[filters.region] || filters.region}`,
+      onRemove: () => handleFilterChange({ region: '' }),
     });
   }
   if (filters.degree_level) {
@@ -529,10 +612,19 @@ function App() {
     });
   }
   if (filters.skill) {
-    activeFilterChips.push({
-      id: 'skill',
-      label: `Skill: ${filters.skill}`,
-      onRemove: () => handleFilterChange({ skill: '' }),
+    const skillParts = filters.skill
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    skillParts.forEach((sk) => {
+      activeFilterChips.push({
+        id: `skill-${sk}`,
+        label: `Skill: ${sk}`,
+        onRemove: () => {
+          const remaining = skillParts.filter((item) => item.toLowerCase() !== sk.toLowerCase());
+          handleFilterChange({ skill: remaining.join(',') });
+        },
+      });
     });
   }
   if (filters.h1b_history) {
@@ -563,7 +655,13 @@ function App() {
       onRemove: () => handleFilterChange({ visa_status: '' }),
     });
   }
-  if (filters.high_salary) {
+  if (filters.min_hourly) {
+    activeFilterChips.push({
+      id: 'min_hr',
+      label: `Pay: $${filters.min_hourly}+/hr`,
+      onRemove: () => handleFilterChange({ min_hourly: null }),
+    });
+  } else if (filters.high_salary) {
     activeFilterChips.push({
       id: 'sal',
       label: 'Verified Pay Only',
@@ -612,9 +710,7 @@ function App() {
     });
   }
 
-  const totalPages = Math.ceil(total / ITEMS_PER_PAGE) || 1;
-
-  // Compute visible list & hidden counts (reported closed + muted companies + optional Hide Applied)
+  // Visible All tab items
   const activeFilteredInternships = internships.filter(
     (item) => !isReportedClosed(getJobKey(item)) && !isCompanyMuted(item.company)
   );
@@ -622,25 +718,53 @@ function App() {
     ? activeFilteredInternships.filter((item) => isApplied(item)).length
     : 0;
   const filteredAllTab = hideApplied
-    ? activeFilteredInternships.filter((item) => !isApplied(item)).slice(0, ITEMS_PER_PAGE)
-    : activeFilteredInternships.slice(0, ITEMS_PER_PAGE);
+    ? activeFilteredInternships.filter((item) => !isApplied(item)).slice(0, pageSize)
+    : activeFilteredInternships.slice(0, pageSize);
+
+  // Tracker search & deadline filtering helper
+  const filterTrackerItems = (list) => {
+    const q = trackerSearch.trim().toLowerCase();
+    return list.filter((item) => {
+      if (urgentDeadlinesOnly) {
+        const ds = getDeadlineStatus(getDeadline(item));
+        if (!ds || (ds.urgency !== 'overdue' && ds.urgency !== 'soon')) return false;
+      }
+      if (!q) return true;
+      const note = (getNote(item) || '').toLowerCase();
+      return (
+        (item.company || '').toLowerCase().includes(q) ||
+        (item.role || '').toLowerCase().includes(q) ||
+        (item.location || '').toLowerCase().includes(q) ||
+        note.includes(q)
+      );
+    });
+  };
+
+  // Urgent deadline counts across current tracker tab
+  const activeTrackerPool = trackerTab === 'saved' ? savedList : appliedList;
+  const urgentDeadlineCount = activeTrackerPool.filter((item) => {
+    const ds = getDeadlineStatus(getDeadline(item));
+    return ds && (ds.urgency === 'overdue' || ds.urgency === 'soon');
+  }).length;
 
   // Compute stage funnel counts & filtered applied list
   const appliedStageCounts = APPLICATION_STAGES.reduce((acc, st) => {
     acc[st] = appliedList.filter((item) => (item.stage || 'Applied') === st).length;
     return acc;
   }, {});
-  const filteredAppliedList =
+  const stageFilteredApplied =
     appliedStageFilter === 'all'
       ? appliedList
       : appliedList.filter((item) => (item.stage || 'Applied') === appliedStageFilter);
 
   const displayedInternships =
     trackerTab === 'saved'
-      ? savedList
+      ? filterTrackerItems(savedList)
       : trackerTab === 'applied'
-      ? filteredAppliedList
+      ? filterTrackerItems(stageFilteredApplied)
       : filteredAllTab;
+
+  const pageNumbers = buildPageNumbers(page, totalPages);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 flex flex-col font-sans">
@@ -720,7 +844,7 @@ function App() {
           </div>
         )}
 
-        {/* Hero Title & Value Proposition (Compact) */}
+        {/* Hero Title & Value Proposition */}
         <div className="text-center mb-5 pt-1">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200/90 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold mb-2 shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
@@ -734,7 +858,7 @@ function App() {
           </p>
         </div>
 
-        {/* 1. Live Stats Banner with Animated Numbers */}
+        {/* 1. Live Stats Banner */}
         <LiveStatsBanner stats={stats} loading={!stats} />
 
         {/* 1b. Collapsible Season Market Insights Panel */}
@@ -754,7 +878,6 @@ function App() {
               Top Active Hiring Employers • Click to view all openings
             </div>
             <div className="employer-marquee-viewport relative overflow-hidden">
-              {/* Soft edge fade masks */}
               <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-14 z-10 bg-gradient-to-r from-slate-50 dark:from-slate-900 to-transparent" />
               <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-14 z-10 bg-gradient-to-l from-slate-50 dark:from-slate-900 to-transparent" />
 
@@ -826,7 +949,7 @@ function App() {
           value={searchQuery}
         />
 
-        {/* 4. Quick Filter Navigation Bar (Degree Level + H-1B + Defense/Citizen Switches + Skills) */}
+        {/* 4. Quick Filter Navigation Bar */}
         <QuickFilterNav
           filters={filters}
           onFilterChange={handleFilterChange}
@@ -834,7 +957,7 @@ function App() {
           previousVisitAt={previousVisitAt}
         />
 
-        {/* Active Filter Chips & Muted Companies Strip (1-Click Individual Removal) */}
+        {/* Active Filter Chips & Muted Companies Strip */}
         {trackerTab === 'all' && (activeFilterChips.length > 0 || mutedCompanies.length > 0) && (
           <div className="mb-4 px-1 flex flex-wrap items-center gap-1.5">
             {activeFilterChips.map((chip) => (
@@ -887,12 +1010,15 @@ function App() {
           </div>
         )}
 
-        {/* Local Job Tracker Bar (Saved / Applied / Batch Open / Cross-Device JSON Backup / Hide Applied / Sort) */}
+        {/* Local Job Tracker & View Controls Bar */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
-              onClick={() => setTrackerTab('all')}
+              onClick={() => {
+                setTrackerTab('all');
+                setUrgentDeadlinesOnly(false);
+              }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                 trackerTab === 'all'
                   ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
@@ -903,7 +1029,10 @@ function App() {
             </button>
             <button
               type="button"
-              onClick={() => setTrackerTab('saved')}
+              onClick={() => {
+                setTrackerTab('saved');
+                setUrgentDeadlinesOnly(false);
+              }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                 trackerTab === 'saved'
                   ? 'bg-amber-500 text-white border-amber-500'
@@ -915,7 +1044,10 @@ function App() {
             </button>
             <button
               type="button"
-              onClick={() => setTrackerTab('applied')}
+              onClick={() => {
+                setTrackerTab('applied');
+                setUrgentDeadlinesOnly(false);
+              }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                 trackerTab === 'applied'
                   ? 'bg-emerald-600 text-white border-emerald-600'
@@ -936,7 +1068,7 @@ function App() {
                 title="Open up to 5 unapplied saved postings in new tabs for a focused apply sprint"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open Next {Math.min(5, unappliedSavedList.length)} Unapplied</span>
+                <span>Open Next {Math.min(5, unappliedSavedList.length)}</span>
               </button>
             )}
 
@@ -952,10 +1084,10 @@ function App() {
                 type="button"
                 onClick={handleExportJsonBackup}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                title="Download JSON backup of Saved, Applied stages, notes & preferences"
+                title="Download JSON backup of Saved, Applied stages, notes, deadlines & preferences"
               >
                 <FileJson className="w-3.5 h-3.5" />
-                <span>Backup JSON</span>
+                <span>Backup</span>
               </button>
             )}
             <button
@@ -971,12 +1103,12 @@ function App() {
             {trackerTab !== 'all' && displayedInternships.length > 0 && (
               <button
                 type="button"
-                onClick={() => exportJobsToCsv(displayedInternships, `internships-${trackerTab}.csv`, notesMap)}
+                onClick={() => exportJobsToCsv(displayedInternships, `internships-${trackerTab}.csv`, notesMap, deadlinesMap)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer"
-                title="Export tracked roles & personal notes to CSV"
+                title="Export tracked roles, notes & deadlines to CSV"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Export CSV</span>
+                <span>CSV</span>
               </button>
             )}
 
@@ -984,16 +1116,48 @@ function App() {
               <button
                 type="button"
                 onClick={() => setHideApplied((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                   hideApplied
                     ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
                     : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-700'
                 }`}
               >
                 <EyeOff className="w-3.5 h-3.5" />
-                <span>{hideApplied ? 'Unapplied Only' : 'Hide Applied'}</span>
+                <span>{hideApplied ? 'Unapplied' : 'Hide Applied'}</span>
               </button>
             )}
+
+            {/* Grid | Table High-Density View Toggle */}
+            <div
+              className="inline-flex items-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-0.5"
+              role="group"
+              aria-label="View mode"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                title="Card Grid View"
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'grid'
+                    ? 'bg-slate-900 text-white dark:bg-blue-600'
+                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                title="Compact Table View (Scan 15-20 roles per screen)"
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-slate-900 text-white dark:bg-blue-600'
+                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                }`}
+              >
+                <Table2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
             {trackerTab === 'all' && (
               <div className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1 text-xs">
@@ -1017,54 +1181,95 @@ function App() {
           </div>
         </div>
 
-        {/* Applied Pipeline Funnel & Stage Filter Bar */}
-        {trackerTab === 'applied' && appliedCount > 0 && (
-          <div className="mb-5 p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1">
-              Pipeline Funnel:
-            </span>
-            <button
-              type="button"
-              onClick={() => setAppliedStageFilter('all')}
-              className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                appliedStageFilter === 'all'
-                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
-                  : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
-              }`}
-            >
-              All ({appliedCount})
-            </button>
-            {APPLICATION_STAGES.map((st) => {
-              const cnt = appliedStageCounts[st] || 0;
-              const isSelected = appliedStageFilter === st;
-              const stageStyles = {
-                Applied: isSelected
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-                OA: isSelected
-                  ? 'bg-amber-500 text-white border-amber-500'
-                  : 'bg-amber-50/70 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
-                Interview: isSelected
-                  ? 'bg-violet-600 text-white border-violet-600'
-                  : 'bg-violet-50/70 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800',
-                Offer: isSelected
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-                Rejected: isSelected
-                  ? 'bg-rose-600 text-white border-rose-600'
-                  : 'bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
-              };
-              return (
+        {/* Saved / Applied Tracker Search, Urgent Deadline Alert & Applied Funnel Bar */}
+        {trackerTab !== 'all' && activeTrackerPool.length > 0 && (
+          <div className="mb-5 p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={trackerSearch}
+                  onChange={(e) => setTrackerSearch(e.target.value)}
+                  placeholder={`Search your ${trackerTab} roles by company, title, city, or personal note...`}
+                  className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                />
+                {trackerSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setTrackerSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {urgentDeadlineCount > 0 && (
                 <button
-                  key={st}
                   type="button"
-                  onClick={() => setAppliedStageFilter(isSelected ? 'all' : st)}
-                  className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${stageStyles[st]}`}
+                  onClick={() => setUrgentDeadlinesOnly((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    urgentDeadlinesOnly
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
+                  }`}
                 >
-                  {st} ({cnt})
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>{urgentDeadlineCount} OA / Interview Due Soon</span>
                 </button>
-              );
-            })}
+              )}
+            </div>
+
+            {trackerTab === 'applied' && (
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/80">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1">
+                  Pipeline Funnel:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAppliedStageFilter('all')}
+                  className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    appliedStageFilter === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
+                      : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                  }`}
+                >
+                  All ({appliedCount})
+                </button>
+                {APPLICATION_STAGES.map((st) => {
+                  const cnt = appliedStageCounts[st] || 0;
+                  const isSelected = appliedStageFilter === st;
+                  const stageStyles = {
+                    Applied: isSelected
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+                    OA: isSelected
+                      ? 'bg-amber-500 text-white border-amber-500'
+                      : 'bg-amber-50/70 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                    Interview: isSelected
+                      ? 'bg-violet-600 text-white border-violet-600'
+                      : 'bg-violet-50/70 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800',
+                    Offer: isSelected
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                    Rejected: isSelected
+                      ? 'bg-rose-600 text-white border-rose-600'
+                      : 'bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+                  };
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setAppliedStageFilter(isSelected ? 'all' : st)}
+                      className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${stageStyles[st]}`}
+                    >
+                      {st} ({cnt})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -1077,7 +1282,7 @@ function App() {
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">Unable to Load Postings</h3>
             <p className="text-slate-500 dark:text-slate-400 mt-1 max-w-md text-sm">{error}</p>
             <button
-              onClick={() => fetchInternships(searchQuery, page, selectedSource, filters, sortBy, hideApplied)}
+              onClick={() => fetchInternships(searchQuery, page, pageSize, selectedSource, filters, sortBy, hideApplied)}
               className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer shadow-sm"
             >
               Retry
@@ -1099,9 +1304,11 @@ function App() {
                 <Briefcase className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                   {trackerTab === 'saved'
-                    ? 'No Saved Roles Yet'
+                    ? trackerSearch
+                      ? 'No Saved Roles Match Your Search'
+                      : 'No Saved Roles Yet'
                     : trackerTab === 'applied'
-                    ? 'No Applied Roles in This Stage'
+                    ? 'No Matching Applied Roles'
                     : hideApplied && hiddenAppliedOnView > 0
                     ? `All ${hiddenAppliedOnView} Roles on This Page Are Applied`
                     : 'No Matching Roles Found'}
@@ -1109,12 +1316,24 @@ function App() {
                 <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 mb-4">
                   {trackerTab === 'all'
                     ? hideApplied && hiddenAppliedOnView > 0
-                      ? 'Great grind! Turn off Hide Applied or move to the next page to see more roles.'
+                      ? 'Great grind! Turn off Hide Applied or jump to the next page to see more roles.'
                       : 'Try removing a filter chip above, adjusting your degree level, or clearing filters.'
+                    : trackerSearch || urgentDeadlinesOnly
+                    ? 'Clear the tracker search or deadline filter to view all tracked roles.'
                     : 'Use the bookmark or Mark Applied buttons on any card to track your applications locally — or click Restore to import a JSON backup.'}
                 </p>
                 <div className="flex items-center justify-center gap-2 flex-wrap">
-                  {trackerTab === 'all' && hideApplied && hiddenAppliedOnView > 0 ? (
+                  {trackerTab !== 'all' && (trackerSearch || urgentDeadlinesOnly) ? (
+                    <button
+                      onClick={() => {
+                        setTrackerSearch('');
+                        setUrgentDeadlinesOnly(false);
+                      }}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer shadow-xs"
+                    >
+                      Clear Tracker Filter
+                    </button>
+                  ) : trackerTab === 'all' && hideApplied && hiddenAppliedOnView > 0 ? (
                     <button
                       onClick={() => setHideApplied(false)}
                       className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer shadow-xs"
@@ -1145,11 +1364,11 @@ function App() {
                       <span>
                         Showing{' '}
                         <span className="font-bold text-slate-900 dark:text-white">
-                          {(page - 1) * ITEMS_PER_PAGE + 1}
+                          {(page - 1) * pageSize + 1}
                         </span>{' '}
                         -{' '}
                         <span className="font-bold text-slate-900 dark:text-white">
-                          {Math.min((page - 1) * ITEMS_PER_PAGE + displayedInternships.length, total)}
+                          {Math.min((page - 1) * pageSize + displayedInternships.length, total)}
                         </span>{' '}
                         of <span className="font-extrabold text-blue-600 dark:text-blue-400">{total}</span> verified openings
                       </span>
@@ -1159,60 +1378,112 @@ function App() {
                         </span>
                       )}
                     </div>
-                    {totalPages > 1 && (
-                      <div className="hidden sm:block font-medium">
-                        Page {page} of {totalPages}
-                      </div>
-                    )}
+                    <div className="flex items-center gap-2.5 text-xs">
+                      <span className="text-slate-400 dark:text-slate-500">Per page:</span>
+                      {[24, 48].map((sz) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => {
+                            setPageSize(sz);
+                            setPage(1);
+                          }}
+                          className={`px-2 py-0.5 rounded-lg font-bold cursor-pointer transition-colors ${
+                            pageSize === sz
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          {sz}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
 
-                {/* Job Cards Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {displayedInternships.map((internship) => (
-                    <InternshipCard
-                      key={getJobKey(internship)}
-                      internship={internship}
-                      isSaved={isSaved(internship)}
-                      isApplied={isApplied(internship)}
-                      isNew={trackerTab === 'all' && isNewSinceLastVisit(internship)}
-                      appliedStage={getAppliedStage(internship)}
-                      note={getNote(internship)}
-                      onToggleSave={toggleSave}
-                      onToggleApplied={toggleApplied}
-                      onStageChange={updateAppliedStage}
-                      onUpdateNote={updateNote}
-                      onSelectCompany={handleSelectCompany}
-                      onMuteCompany={trackerTab === 'all' ? handleMuteCompany : undefined}
-                      onReportClosed={trackerTab === 'all' ? handleReportClosed : undefined}
-                    />
-                  ))}
-                </div>
+                {/* Job Results: Card Grid OR High-Density Compact Table */}
+                {viewMode === 'table' ? (
+                  <InternshipTable
+                    internships={displayedInternships}
+                    isSaved={isSaved}
+                    isApplied={isApplied}
+                    isNew={trackerTab === 'all' ? isNewSinceLastVisit : null}
+                    getAppliedStage={getAppliedStage}
+                    getNote={getNote}
+                    getDeadline={getDeadline}
+                    onToggleSave={toggleSave}
+                    onToggleApplied={toggleApplied}
+                    onStageChange={updateAppliedStage}
+                    onSelectCompany={handleSelectCompany}
+                    onMuteCompany={trackerTab === 'all' ? handleMuteCompany : undefined}
+                    onReportClosed={trackerTab === 'all' ? handleReportClosed : undefined}
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    {displayedInternships.map((internship) => (
+                      <InternshipCard
+                        key={getJobKey(internship)}
+                        internship={internship}
+                        isSaved={isSaved(internship)}
+                        isApplied={isApplied(internship)}
+                        isNew={trackerTab === 'all' && isNewSinceLastVisit(internship)}
+                        appliedStage={getAppliedStage(internship)}
+                        note={getNote(internship)}
+                        deadline={getDeadline(internship)}
+                        onToggleSave={toggleSave}
+                        onToggleApplied={toggleApplied}
+                        onStageChange={updateAppliedStage}
+                        onUpdateNote={updateNote}
+                        onUpdateDeadline={updateDeadline}
+                        onSelectCompany={handleSelectCompany}
+                        onMuteCompany={trackerTab === 'all' ? handleMuteCompany : undefined}
+                        onReportClosed={trackerTab === 'all' ? handleReportClosed : undefined}
+                      />
+                    ))}
+                  </div>
+                )}
 
-                {/* Pagination Controls */}
-                {trackerTab === 'all' && (
-                  <div className="mt-12 flex flex-col items-center gap-2">
-                    <div className="flex items-center justify-center gap-3">
+                {/* Numbered Pagination Controls */}
+                {trackerTab === 'all' && totalPages > 1 && (
+                  <div className="mt-10 flex flex-col items-center gap-2">
+                    <div className="flex items-center justify-center gap-1.5 flex-wrap">
                       <button
                         onClick={() => handlePageChange(page - 1)}
                         disabled={page === 1}
-                        className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
+                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
                         title="Previous Page"
                       >
-                        <ChevronLeft className="w-5 h-5" />
+                        <ChevronLeft className="w-4 h-4" />
                       </button>
 
-                      <span className="px-4 py-2 text-sm font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xs">
-                        Page {page} of {totalPages}
-                      </span>
+                      {pageNumbers.map((item) =>
+                        typeof item === 'string' ? (
+                          <span key={item} className="px-2 text-xs font-bold text-slate-400">
+                            …
+                          </span>
+                        ) : (
+                          <button
+                            key={item}
+                            type="button"
+                            onClick={() => handlePageChange(item)}
+                            className={`min-w-[36px] h-9 px-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer shadow-xs ${
+                              item === page
+                                ? 'bg-blue-600 text-white border-blue-600'
+                                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400'
+                            }`}
+                          >
+                            {item}
+                          </button>
+                        )
+                      )}
 
                       <button
                         onClick={() => handlePageChange(page + 1)}
                         disabled={page >= totalPages}
-                        className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
+                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
                         title="Next Page"
                       >
-                        <ChevronRight className="w-5 h-5" />
+                        <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
                     {hideApplied && hiddenAppliedOnView > 0 && (
@@ -1230,6 +1501,19 @@ function App() {
         {/* 5. Email Subscription & RSS / Discord Real-Time Digest Section */}
         <EmailSubscription apiUrl={API_URL} onOpenRss={() => setRssModalOpen(true)} />
       </main>
+
+      {/* Floating Back-to-Top Button */}
+      {showBackToTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Back to top"
+          title="Back to top"
+          className="fixed bottom-6 right-6 z-40 p-3 rounded-2xl bg-slate-900/90 dark:bg-blue-600 text-white shadow-lg hover:scale-105 transition-transform cursor-pointer border border-white/10"
+        >
+          <ArrowUp className="w-5 h-5" />
+        </button>
+      )}
 
       {/* RSS 2.0 Feed Modal */}
       <RssFeedModal

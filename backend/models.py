@@ -29,6 +29,10 @@ class Internship(SQLModel, table=True):
     # Values: "summer_2027", "winter_spring_2027", "fall_2027", "fall_2026", "summer_2026", "rolling"
     season_term: Optional[str] = Field(default=None, index=True)
 
+    # Geographic region classification
+    # Values: "us", "canada", "us_canada", "international"
+    region: Optional[str] = Field(default="us", index=True)
+
     summary: Optional[str] = None
 
     # Requirement 5: Structured compensation, required/preferred skills & verbatim evidence

@@ -3,12 +3,47 @@ import { useState, useEffect, useCallback } from 'react';
 const SAVED_STORAGE_KEY = 'ia_saved_jobs_v1';
 const APPLIED_STORAGE_KEY = 'ia_applied_jobs_v1';
 const NOTES_STORAGE_KEY = 'ia_job_notes_v1';
+const DEADLINES_STORAGE_KEY = 'ia_job_deadlines_v1';
 
 export const APPLICATION_STAGES = ['Applied', 'OA', 'Interview', 'Offer', 'Rejected'];
 
 export function getJobKey(internship) {
   if (!internship) return '';
   return internship.canonical_key || internship.url || String(internship.id);
+}
+
+export function getDeadlineStatus(dateStr) {
+  if (!dateStr) return null;
+  const parts = String(dateStr).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  const target = new Date(parts[0], parts[1] - 1, parts[2]);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
+  const formatted = target.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+  if (diffDays < 0) {
+    return { label: `Overdue ${Math.abs(diffDays)}d (${formatted})`, urgency: 'overdue', diffDays };
+  }
+  if (diffDays === 0) {
+    return { label: `Due Today (${formatted})`, urgency: 'overdue', diffDays };
+  }
+  if (diffDays <= 3) {
+    return { label: `Due in ${diffDays}d (${formatted})`, urgency: 'soon', diffDays };
+  }
+  return { label: `Due ${formatted}`, urgency: 'upcoming', diffDays };
+}
+
+export function formatShareSnippet(internship) {
+  if (!internship) return '';
+  const loc = String(internship.location || 'United States')
+    .split(';')[0]
+    .trim();
+  const parts = [`[${internship.company}] ${internship.role} (${loc})`];
+  if (internship.salary) parts.push(internship.salary);
+  if (internship.degree_level) parts.push(`Degree: ${internship.degree_level.toUpperCase()}`);
+  parts.push(`Apply: ${internship.url}`);
+  return parts.join(' • ');
 }
 
 function readStorage(key, fallback) {
@@ -20,7 +55,12 @@ function readStorage(key, fallback) {
   }
 }
 
-export function exportJobsToCsv(jobs, filename = 'internships-tracker.csv', notesMap = {}) {
+export function exportJobsToCsv(
+  jobs,
+  filename = 'internships-tracker.csv',
+  notesMap = {},
+  deadlinesMap = {}
+) {
   if (!jobs || jobs.length === 0) return;
   const escapeCsv = (val) => {
     const str = String(val ?? '').replace(/\r?\n/g, ' ');
@@ -35,12 +75,14 @@ export function exportJobsToCsv(jobs, filename = 'internships-tracker.csv', note
     'Salary',
     'Visa Status',
     'Stage',
+    'Next Deadline',
     'Personal Note',
     'Apply URL',
   ];
   const rows = jobs.map((job) => {
     const key = getJobKey(job);
     const note = (notesMap && notesMap[key]) || '';
+    const deadline = (deadlinesMap && deadlinesMap[key]) || '';
     return [
       escapeCsv(job.company),
       escapeCsv(job.role),
@@ -50,6 +92,7 @@ export function exportJobsToCsv(jobs, filename = 'internships-tracker.csv', note
       escapeCsv(job.salary),
       escapeCsv(job.visa_status),
       escapeCsv(job.stage || 'Saved'),
+      escapeCsv(deadline),
       escapeCsv(note),
       escapeCsv(job.url),
     ].join(',');
@@ -84,6 +127,7 @@ export function useJobTracker() {
   const [savedMap, setSavedMap] = useState(() => readStorage(SAVED_STORAGE_KEY, {}));
   const [appliedMap, setAppliedMap] = useState(() => readStorage(APPLIED_STORAGE_KEY, {}));
   const [notesMap, setNotesMap] = useState(() => readStorage(NOTES_STORAGE_KEY, {}));
+  const [deadlinesMap, setDeadlinesMap] = useState(() => readStorage(DEADLINES_STORAGE_KEY, {}));
 
   useEffect(() => {
     try {
@@ -109,6 +153,14 @@ export function useJobTracker() {
     }
   }, [notesMap]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(DEADLINES_STORAGE_KEY, JSON.stringify(deadlinesMap));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [deadlinesMap]);
+
   const isSaved = useCallback((internship) => {
     const key = getJobKey(internship);
     return Boolean(key && savedMap[key]);
@@ -129,6 +181,11 @@ export function useJobTracker() {
     return (key && notesMap[key]) || '';
   }, [notesMap]);
 
+  const getDeadline = useCallback((internship) => {
+    const key = getJobKey(internship);
+    return (key && deadlinesMap[key]) || '';
+  }, [deadlinesMap]);
+
   const updateNote = useCallback((internship, text) => {
     const key = getJobKey(internship);
     if (!key) return;
@@ -139,6 +196,21 @@ export function useJobTracker() {
         delete next[key];
       } else {
         next[key] = cleaned.slice(0, 300);
+      }
+      return next;
+    });
+  }, []);
+
+  const updateDeadline = useCallback((internship, dateStr) => {
+    const key = getJobKey(internship);
+    if (!key) return;
+    const cleaned = String(dateStr ?? '').trim();
+    setDeadlinesMap((prev) => {
+      const next = { ...prev };
+      if (!cleaned) {
+        delete next[key];
+      } else {
+        next[key] = cleaned;
       }
       return next;
     });
@@ -189,16 +261,17 @@ export function useJobTracker() {
       const dateStr = new Date().toISOString().slice(0, 10);
       const payload = {
         app: 'internship-aggregator',
-        version: 2,
+        version: 3,
         exportedAt: new Date().toISOString(),
         saved: savedMap,
         applied: appliedMap,
         notes: notesMap,
+        deadlines: deadlinesMap,
         ...(preferences ? { preferences } : {}),
       };
       downloadJsonFile(payload, `internship-tracker-backup-${dateStr}.json`);
     },
-    [savedMap, appliedMap, notesMap]
+    [savedMap, appliedMap, notesMap, deadlinesMap]
   );
 
   const importBackupJson = useCallback((rawData) => {
@@ -208,9 +281,10 @@ export function useJobTracker() {
     const incomingSaved = rawData.saved && typeof rawData.saved === 'object' ? rawData.saved : null;
     const incomingApplied = rawData.applied && typeof rawData.applied === 'object' ? rawData.applied : null;
     const incomingNotes = rawData.notes && typeof rawData.notes === 'object' ? rawData.notes : null;
+    const incomingDeadlines = rawData.deadlines && typeof rawData.deadlines === 'object' ? rawData.deadlines : null;
 
-    if (!incomingSaved && !incomingApplied && !incomingNotes) {
-      throw new Error('Backup JSON must contain "saved", "applied", or "notes" records.');
+    if (!incomingSaved && !incomingApplied && !incomingNotes && !incomingDeadlines) {
+      throw new Error('Backup JSON must contain "saved", "applied", "notes", or "deadlines" records.');
     }
 
     let savedAdded = 0;
@@ -257,6 +331,18 @@ export function useJobTracker() {
       });
     }
 
+    if (incomingDeadlines) {
+      setDeadlinesMap((prev) => {
+        const next = { ...prev };
+        for (const [k, v] of Object.entries(incomingDeadlines)) {
+          if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.trim())) {
+            next[k] = v.trim();
+          }
+        }
+        return next;
+      });
+    }
+
     return {
       savedAdded,
       appliedAdded,
@@ -271,6 +357,7 @@ export function useJobTracker() {
     savedMap,
     appliedMap,
     notesMap,
+    deadlinesMap,
     savedList: Object.values(savedMap),
     appliedList: Object.values(appliedMap),
     savedCount: Object.keys(savedMap).length,
@@ -279,7 +366,9 @@ export function useJobTracker() {
     isApplied,
     getAppliedStage,
     getNote,
+    getDeadline,
     updateNote,
+    updateDeadline,
     toggleSave,
     toggleApplied,
     updateAppliedStage,

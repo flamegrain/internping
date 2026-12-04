@@ -21,8 +21,10 @@ import {
   Landmark,
   StickyNote,
   EyeOff,
+  Share2,
+  Clock,
 } from 'lucide-react';
-import { APPLICATION_STAGES } from '../hooks/useJobTracker';
+import { APPLICATION_STAGES, getDeadlineStatus, formatShareSnippet } from '../hooks/useJobTracker';
 
 const SOURCE_TIER_BADGES = {
   official_api: {
@@ -175,10 +177,12 @@ const InternshipCard = ({
   isNew = false,
   appliedStage = 'Applied',
   note = '',
+  deadline = '',
   onToggleSave,
   onToggleApplied,
   onStageChange,
   onUpdateNote,
+  onUpdateDeadline,
   onSelectCompany,
   onMuteCompany,
   onReportClosed,
@@ -189,6 +193,26 @@ const InternshipCard = ({
   const [reportingClosed, setReportingClosed] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState(note);
+  const [deadlineDraft, setDeadlineDraft] = useState(deadline);
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const deadlineStatus = getDeadlineStatus(deadline);
+
+  const handleCopyShare = async () => {
+    const text = formatShareSnippet(internship);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedShare(true);
+    setTimeout(() => setCopiedShare(false), 1800);
+  };
 
   const formatDate = (dateString) => {
     if (!dateString) return null;
@@ -567,7 +591,7 @@ const InternshipCard = ({
           </div>
         )}
 
-        {/* Local Personal Note Preview / Inline Editor */}
+        {/* Local Personal Note & OA/Interview Deadline Editor / Preview */}
         {editingNote && onUpdateNote ? (
           <div className="mb-3 p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-2">
             <textarea
@@ -577,11 +601,35 @@ const InternshipCard = ({
               placeholder="Add personal note (e.g. Referred by Alex, OA due Friday, system design round)..."
               className="w-full text-xs bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400/40 resize-none"
             />
+            {onUpdateDeadline && (
+              <div className="flex items-center gap-2 text-[11px]">
+                <label className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1 shrink-0">
+                  <Clock className="w-3 h-3" />
+                  <span>OA / Interview Due:</span>
+                </label>
+                <input
+                  type="date"
+                  value={deadlineDraft}
+                  onChange={(e) => setDeadlineDraft(e.target.value)}
+                  className="flex-1 text-xs bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-700 dark:text-slate-200 focus:outline-none"
+                />
+                {deadlineDraft && (
+                  <button
+                    type="button"
+                    onClick={() => setDeadlineDraft('')}
+                    className="text-[10px] text-slate-400 hover:text-rose-500 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            )}
             <div className="flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setNoteDraft(note);
+                  setDeadlineDraft(deadline);
                   setEditingNote(false);
                 }}
                 className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 cursor-pointer"
@@ -592,27 +640,47 @@ const InternshipCard = ({
                 type="button"
                 onClick={() => {
                   onUpdateNote(internship, noteDraft);
+                  if (onUpdateDeadline) onUpdateDeadline(internship, deadlineDraft);
                   setEditingNote(false);
                 }}
                 className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold cursor-pointer"
               >
-                Save Note
+                Save
               </button>
             </div>
           </div>
         ) : (
-          note && (
+          (note || deadlineStatus) && (
             <button
               type="button"
               onClick={() => {
                 setNoteDraft(note);
+                setDeadlineDraft(deadline);
                 setEditingNote(true);
               }}
-              className="mb-3 w-full text-left px-2.5 py-1.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-1.5 hover:border-amber-400 transition-colors cursor-pointer"
-              title="Click to edit personal note"
+              className="mb-3 w-full text-left px-2.5 py-1.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200 flex flex-col gap-1 hover:border-amber-400 transition-colors cursor-pointer"
+              title="Click to edit personal note or OA/interview deadline"
             >
-              <StickyNote className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-              <span className="line-clamp-2">{note}</span>
+              {deadlineStatus && (
+                <span
+                  className={`inline-flex items-center gap-1 self-start px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                    deadlineStatus.urgency === 'overdue'
+                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300'
+                      : deadlineStatus.urgency === 'soon'
+                      ? 'bg-amber-200/80 text-amber-900 dark:bg-amber-900/70 dark:text-amber-200'
+                      : 'bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
+                  }`}
+                >
+                  <Clock className="w-2.5 h-2.5" />
+                  <span>{deadlineStatus.label}</span>
+                </span>
+              )}
+              {note && (
+                <div className="flex items-start gap-1.5">
+                  <StickyNote className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                  <span className="line-clamp-2">{note}</span>
+                </div>
+              )}
             </button>
           )
         )}
@@ -676,11 +744,12 @@ const InternshipCard = ({
                 type="button"
                 onClick={() => {
                   setNoteDraft(note);
+                  setDeadlineDraft(deadline);
                   setEditingNote((prev) => !prev);
                 }}
-                title={note ? 'Edit personal note' : 'Add personal note (referral, OA deadline, etc.)'}
+                title={note || deadline ? 'Edit note / OA deadline' : 'Add personal note or OA/interview deadline'}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-                  note
+                  note || deadline
                     ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800'
                     : 'bg-slate-50 text-slate-400 border-slate-200/80 hover:text-amber-600 hover:border-amber-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600'
                 }`}
@@ -688,6 +757,18 @@ const InternshipCard = ({
                 <StickyNote className="w-3 h-3" />
               </button>
             )}
+            <button
+              type="button"
+              onClick={handleCopyShare}
+              title={copiedShare ? 'Copied formatted role link!' : 'Copy formatted role snippet to share in Discord / WeChat / Slack'}
+              className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                copiedShare
+                  ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800'
+                  : 'bg-slate-50 text-slate-400 border-slate-200/80 hover:text-blue-600 hover:border-blue-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600'
+              }`}
+            >
+              {copiedShare ? <Check className="w-3 h-3" /> : <Share2 className="w-3 h-3" />}
+            </button>
             {onMuteCompany && !confirmingClosed && (
               <button
                 type="button"

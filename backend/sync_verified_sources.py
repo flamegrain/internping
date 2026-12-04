@@ -57,6 +57,7 @@ def ensure_schema(cur):
         ("degree_level", "TEXT"),
         ("degree_evidence", "TEXT"),
         ("season_term", "TEXT"),
+        ("region", "TEXT DEFAULT 'us'"),
         ("salary_min", "REAL"),
         ("salary_max", "REAL"),
         ("salary_period", "TEXT"),
@@ -86,6 +87,7 @@ def ensure_schema(cur):
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_role_category ON internship (role_category)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_degree_level ON internship (degree_level)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_season_term ON internship (season_term)")
+    cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_region ON internship (region)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_visa_status ON internship (visa_status)")
     cur.execute("CREATE INDEX IF NOT EXISTS ix_internship_posted_at ON internship (posted_at)")
 
@@ -166,6 +168,8 @@ def audit_and_migrate_existing_rows(cur):
                 r["source"] if "source" in r.keys() else None,
             )
 
+        region = dq.classify_region(location, role)
+
         # Clear unbacked international_score; preserve visa_status only if backed by evidence
         visa_status = r["visa_status"] if "visa_status" in r.keys() and r["visa_status"] else "not_specified"
         visa_evidence = r["visa_evidence"] if "visa_evidence" in r.keys() else None
@@ -193,7 +197,7 @@ def audit_and_migrate_existing_rows(cur):
             UPDATE internship
             SET role = ?, location = ?, url = ?, canonical_key = ?, status = ?, status_authority = ?,
                 job_type = ?, role_category = ?, category_evidence = ?, ai_label = ?,
-                degree_level = ?, degree_evidence = ?, season_term = ?,
+                degree_level = ?, degree_evidence = ?, season_term = ?, region = ?,
                 visa_status = ?, visa_evidence = ?, visa_source_url = ?, visa_verified_at = ?,
                 international_score = NULL, posted_at = ?
             WHERE id = ?
@@ -201,7 +205,7 @@ def audit_and_migrate_existing_rows(cur):
             (
                 role, location, clean_url, c_key, status, status_authority,
                 job_type, role_category, category_evidence, ai_label,
-                degree_level, degree_evidence, season_term,
+                degree_level, degree_evidence, season_term, region,
                 visa_status, visa_evidence, visa_source_url, visa_verified_at,
                 posted_at, row_id,
             ),
@@ -253,6 +257,7 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         degree_level = None
 
     season_term = item.get("season_term") or dq.classify_season_term(role, item.get("summary"), source_id)
+    region = item.get("region") or dq.classify_region(location, role)
 
     clean_sal = dq.sanitize_salary(item.get("salary"))
     salary_min = item.get("salary_min")
@@ -378,7 +383,7 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
             UPDATE internship
             SET source = ?, source_type = ?, sources_list = ?, url = ?, canonical_key = ?,
                 job_type = ?, role_category = ?, category_evidence = ?, ai_label = ?,
-                degree_level = ?, degree_evidence = ?, season_term = ?,
+                degree_level = ?, degree_evidence = ?, season_term = ?, region = ?,
                 salary = ?, salary_min = ?, salary_max = ?, salary_period = ?, currency = ?,
                 requirements = ?, required_skills = ?, preferred_skills = ?, extraction_evidence = ?,
                 visa_status = ?, visa_evidence = ?, visa_source_url = ?, visa_verified_at = ?,
@@ -390,7 +395,7 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
             (
                 new_src, new_src_type, json.dumps(ex_sources), new_url, c_key,
                 job_type, final_cat, final_cat_ev, 1 if final_cat == "ai_ml" else 0,
-                final_deg, final_deg_ev, final_term,
+                final_deg, final_deg_ev, final_term, region,
                 final_sal, final_smin, final_smax, final_sper, final_curr,
                 final_req, final_req, final_pref, final_ev,
                 final_vstatus, final_vev, final_vurl, final_vver,
@@ -405,17 +410,17 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
         """
         INSERT INTO internship (
             company, role, location, industry, job_type, role_category, category_evidence, ai_label,
-            degree_level, degree_evidence, season_term,
+            degree_level, degree_evidence, season_term, region,
             salary, salary_min, salary_max, salary_period, currency,
             requirements, required_skills, preferred_skills, extraction_evidence,
             visa_status, visa_evidence, visa_source_url, visa_verified_at, international_score,
             logo_url, url, source, source_type, sources_list, canonical_key,
             posted_at, posted_date, first_seen_at, last_verified_at, status, status_authority
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             company, role, location, industry, job_type, role_category, category_evidence, ai_label,
-            degree_level, degree_evidence, season_term,
+            degree_level, degree_evidence, season_term, region,
             clean_sal, salary_min, salary_max, salary_period, currency,
             req_skills, req_skills, pref_skills, extraction_evidence,
             visa_status, visa_evidence, visa_source_url, visa_verified_iso,

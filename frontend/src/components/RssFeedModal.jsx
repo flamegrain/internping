@@ -22,11 +22,13 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
     if (filters?.skill) sp.set('skill', filters.skill);
     if (filters?.term) sp.set('term', filters.term);
     if (filters?.location) sp.set('location', filters.location);
+    if (filters?.region) sp.set('region', filters.region);
     if (filters?.visa_status) sp.set('visa_status', filters.visa_status);
     if (filters?.exclude_restricted) sp.set('exclude_restricted', 'true');
     if (filters?.exclude_defense) sp.set('exclude_defense', 'true');
     if (filters?.h1b_history) sp.set('h1b_history', filters.h1b_history);
-    if (filters?.high_salary) sp.set('high_salary', 'true');
+    if (filters?.min_hourly) sp.set('min_hourly', String(filters.min_hourly));
+    else if (filters?.high_salary) sp.set('high_salary', 'true');
     if (filters?.source_type) sp.set('source_type', filters.source_type);
     if (filters?.job_type) sp.set('job_type', filters.job_type);
 
@@ -44,10 +46,12 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
       filters?.skill ||
       filters?.term ||
       filters?.location ||
+      filters?.region ||
       filters?.visa_status ||
       filters?.exclude_restricted ||
       filters?.exclude_defense ||
       filters?.h1b_history ||
+      filters?.min_hourly ||
       filters?.high_salary ||
       filters?.source_type ||
       filters?.job_type

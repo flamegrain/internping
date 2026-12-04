@@ -58,8 +58,17 @@ const VISA_OPTIONS = [
 ];
 
 const SALARY_OPTIONS = [
-  { label: 'Any Compensation Status', value: '' },
-  { label: '💰 Verified Disclosed Pay Only', value: true },
+  { label: 'Any Compensation', value: '' },
+  { label: '💰 Verified Disclosed Pay Only', value: 'disclosed' },
+  { label: '💵 $35+ / hr Disclosed', value: '35' },
+  { label: '🔥 $50+ / hr Disclosed', value: '50' },
+  { label: '💎 $65+ / hr Disclosed', value: '65' },
+];
+
+const REGION_OPTIONS = [
+  { label: 'All Regions', value: '' },
+  { label: '🇺🇸🇨🇦 US & Canada', value: 'north_america' },
+  { label: '🇺🇸 U.S. Only', value: 'us' },
 ];
 
 const ROLE_CATEGORIES = [
@@ -96,6 +105,26 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
   const isInternationalLocked = Boolean(filters.exclude_restricted);
   const isDefenseExcluded = Boolean(filters.exclude_defense);
   const isDegreeLocked = Boolean(filters.degree_level);
+  const isRegionLocked = Boolean(filters.region);
+
+  const selectedSkills = (filters.skill || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const toggleSkill = (sk) => {
+    const exists = selectedSkills.some((s) => s.toLowerCase() === sk.toLowerCase());
+    const next = exists
+      ? selectedSkills.filter((s) => s.toLowerCase() !== sk.toLowerCase())
+      : [...selectedSkills, sk];
+    onFilterChange({ skill: next.join(',') });
+  };
+
+  const salarySelectValue = filters.min_hourly
+    ? String(filters.min_hourly)
+    : filters.high_salary
+    ? 'disclosed'
+    : '';
 
   return (
     <div className="w-full max-w-5xl mx-auto mb-5">
@@ -112,10 +141,10 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
                 {activeCount} active
               </span>
             )}
-            {(isDegreeLocked || isInternationalLocked || isDefenseExcluded) && (
+            {(isDegreeLocked || isInternationalLocked || isDefenseExcluded || isRegionLocked) && (
               <span
                 className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/80 px-2 py-0.5 rounded-full"
-                title="Saved in this browser so returning visits keep your degree & international preferences automatically"
+                title="Saved in this browser so returning visits keep your degree, region & international preferences automatically"
               >
                 Prefs Saved
               </span>
@@ -123,6 +152,26 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Persistent Region Segmented Pill (All | US & CA | U.S. Only) */}
+            <div className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-0.5 text-[11px] font-bold">
+              {REGION_OPTIONS.map((opt) => {
+                const active = (filters.region || '') === opt.value;
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => onFilterChange({ region: opt.value })}
+                    className={`px-2 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                      active
+                        ? 'bg-blue-600 text-white shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
             {/* Persistent International Student Switch */}
             <button
               type="button"
@@ -320,19 +369,28 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
             </select>
           </div>
 
-          {/* Disclosed Compensation */}
+          {/* Disclosed Compensation & Hourly Pay Floor */}
           <div>
             <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5 flex items-center gap-1">
               <DollarSign className="w-3.5 h-3.5 text-amber-500" />
               Compensation
             </label>
             <select
-              value={filters.high_salary ? 'true' : ''}
-              onChange={(e) => onFilterChange({ high_salary: e.target.value === 'true' })}
+              value={salarySelectValue}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (!v) {
+                  onFilterChange({ high_salary: false, min_hourly: null });
+                } else if (v === 'disclosed') {
+                  onFilterChange({ high_salary: true, min_hourly: null });
+                } else {
+                  onFilterChange({ high_salary: false, min_hourly: Number(v) });
+                }
+              }}
               className="w-full text-xs sm:text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
             >
               {SALARY_OPTIONS.map((s) => (
-                <option key={s.label} value={s.value ? 'true' : ''}>
+                <option key={s.label} value={s.value}>
                   {s.label}
                 </option>
               ))}
@@ -359,19 +417,22 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
           </div>
         </div>
 
-        {/* Tech Stack / Verified JD Skills Quick Chips */}
+        {/* Tech Stack / Verified JD Skills Multi-Select (AND Intersection) Chips */}
         <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-700/80 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider shrink-0 mr-1">
+          <span
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider shrink-0 mr-1"
+            title="Select one or multiple skills to find postings requiring all selected skills"
+          >
             <Code2 className="w-3.5 h-3.5 text-indigo-500" />
-            Skills:
+            {selectedSkills.length > 1 ? `Skills (${selectedSkills.length} AND):` : 'Skills:'}
           </span>
           {HOT_SKILLS.map((sk) => {
-            const isSelected = (filters.skill || '').toLowerCase() === sk.toLowerCase();
+            const isSelected = selectedSkills.some((s) => s.toLowerCase() === sk.toLowerCase());
             return (
               <button
                 key={sk}
                 type="button"
-                onClick={() => onFilterChange({ skill: isSelected ? '' : sk })}
+                onClick={() => toggleSkill(sk)}
                 className={`text-[11px] px-2.5 py-1 rounded-lg font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
                   isSelected
                     ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'

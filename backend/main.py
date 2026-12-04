@@ -148,6 +148,8 @@ def _apply_internship_filters(
     exclude_defense: Optional[bool] = None,
     since: Optional[str] = None,
     location: Optional[str] = None,
+    region: Optional[str] = None,
+    min_hourly: Optional[float] = None,
     min_score: Optional[int] = None,
     ai_only: Optional[bool] = None,
     company_type: Optional[str] = None,
@@ -316,6 +318,17 @@ def _apply_internship_filters(
         else:
             query = query.where(Internship.location.contains(location))
 
+    if region:
+        reg_key = region.strip().lower()
+        if reg_key == "north_america":
+            query = query.where(Internship.region.in_(["us", "canada", "us_canada"]))
+        elif reg_key == "us":
+            query = query.where(Internship.region.in_(["us", "us_canada"]))
+        elif reg_key == "canada":
+            query = query.where(Internship.region.in_(["canada", "us_canada"]))
+        elif reg_key == "international":
+            query = query.where(Internship.region == "international")
+
     if company_type:
         if company_type == "big_tech":
             big_tech = ["Apple", "Google", "Meta", "Microsoft", "Amazon", "ByteDance", "Netflix", "Stripe", "Databricks", "Cloudflare"]
@@ -335,8 +348,17 @@ def _apply_internship_filters(
             ]
             query = query.where((Internship.company.in_(defense)) | (Internship.industry == "Aerospace"))
 
-    # Requirement 5: Structured compensation filter
-    if high_salary:
+    # Requirement 5: Structured compensation filter (exact hourly floor or verified disclosed pay)
+    if min_hourly is not None and min_hourly > 0:
+        query = query.where(
+            Internship.salary_min.is_not(None),
+            (
+                ((Internship.salary_period == "hour") & (Internship.salary_max >= min_hourly))
+                | ((Internship.salary_period == "month") & (Internship.salary_max >= min_hourly * 160.0))
+                | ((Internship.salary_period == "year") & (Internship.salary_max >= min_hourly * 2080.0))
+            ),
+        )
+    elif high_salary:
         query = query.where(
             Internship.salary_min.is_not(None),
             (
@@ -844,13 +866,15 @@ def get_rss_feed(
     exclude_defense: Optional[bool] = None,
     since: Optional[str] = None,
     location: Optional[str] = None,
+    region: Optional[str] = None,
+    min_hourly: Optional[float] = None,
     high_salary: Optional[bool] = None,
     session: Session = Depends(get_session),
 ):
     """
     Standard RSS 2.0 XML feed for real-time monitoring in Discord bots, Slack,
     or RSS readers (supports full filtering by role_category, term, degree_level,
-    visa_status, exclude_restricted, h1b_history, exclude_defense, company, skill, location, etc.).
+    visa_status, exclude_restricted, h1b_history, exclude_defense, company, skill, location, region, min_hourly, etc.).
     """
     query = _apply_internship_filters(
         select(Internship),
@@ -871,6 +895,8 @@ def get_rss_feed(
         exclude_defense=exclude_defense,
         since=since,
         location=location,
+        region=region,
+        min_hourly=min_hourly,
         high_salary=high_salary,
         session=session,
     )
@@ -1026,6 +1052,8 @@ def read_internships(
     exclude_defense: Optional[bool] = None,
     since: Optional[str] = None,
     location: Optional[str] = None,
+    region: Optional[str] = None,
+    min_hourly: Optional[float] = None,
     min_score: Optional[int] = None,
     ai_only: Optional[bool] = None,
     company_type: Optional[str] = None,
@@ -1051,6 +1079,8 @@ def read_internships(
         exclude_defense=exclude_defense,
         since=since,
         location=location,
+        region=region,
+        min_hourly=min_hourly,
         min_score=min_score,
         ai_only=ai_only,
         company_type=company_type,
