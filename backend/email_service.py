@@ -95,7 +95,7 @@ def generate_digest_html(internships: list, recipient_email: str = "") -> str:
         <!-- Footer -->
         <div style="background-color: #f1f5f9; padding: 24px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b;">
           <p style="margin: 0 0 8px 0;">You received this because you subscribed to the <strong>Internship Aggregator</strong> Daily Radar.</p>
-          <p style="margin: 0;">🌐 Browse all 1,500+ active roles: <a href="https://internship-aggregator-nu.vercel.app" style="color: #2563eb; text-decoration: underline; font-weight: 600;">internship-aggregator-nu.vercel.app</a></p>
+          <p style="margin: 0;">🌐 Browse all active roles: <a href="https://internping.com" style="color: #c2410c; text-decoration: underline; font-weight: 600;">internping.com</a></p>
         </div>
       </div>
     </body>

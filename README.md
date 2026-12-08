@@ -1,13 +1,13 @@
-# 🎓 Internship Aggregator
+# 📡 InternPing (实习雷达)
 
 [![React](https://img.shields.io/badge/Frontend-React%2019-61DAFB?logo=react&logoColor=white)](https://react.dev/)
-[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![Cloudflare Workers](https://img.shields.io/badge/Edge%20API-Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+[![Cloudflare D1](https://img.shields.io/badge/Database-Cloudflare%20D1%20(SQLite)-F38020?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/d1/)
 [![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20CSS%204-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![Data Quality Audit](https://img.shields.io/badge/Stratified%20Audit%20(n%3D120)-100%25%20PASS-10B981)](./backend/data_quality_audit.json)
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?logo=vercel&logoColor=white)](https://internship-aggregator-nu.vercel.app/)
+[![Live Site](https://img.shields.io/badge/Live-internping.com-C2410C)](https://internping.com/)
 
-[English] | [简体中文](./README.zh-CN.md) | 🌐 **Live Demo**: [internship-aggregator-nu.vercel.app](https://internship-aggregator-nu.vercel.app/) | 📡 **RSS Feed**: [`/api/rss`](https://internship-aggregator-nu.vercel.app/api/rss)
+[English] | [简体中文](./README.zh-CN.md) | 🌐 **Live Site**: [internping.com](https://internping.com/) | 📡 **RSS Feed**: [`/api/rss`](https://internping.com/api/rss)
 
 An **auditable, evidence-backed full-stack internship aggregation platform** built for North American college students (BS, MS, PhD, domestic & F-1 international) hunting Tech, AI/ML, Quant, Data, Hardware, and Research roles. Tracks **1,509 verified active internships** across **504 companies** through Official Career APIs, Public ATS feeds (Workday CXS, SmartRecruiters, Ashby, Greenhouse & Lever), Official Portals, and ATS-enriched community repositories—with **zero simulated listings, zero placeholder compensation, and 100% verbatim JD evidence traceability**.
 
@@ -132,10 +132,14 @@ npm run dev
 ```text
 internship-aggregator/
 ├── .github/workflows/
-│   ├── daily-sync.yml                # Automated daily sync, ATS enrichment, dead-link check & audit
+│   ├── daily-sync.yml                # Automated daily sync, ATS enrichment, dead-link check, audit & D1 push
 │   └── weekly-digest.yml             # Monday Top 20 newsletter dispatch
+├── cloudflare.config.ts              # Cloudflare Workers + Workers Static Assets + D1 config
+├── cloudflare-worker/
+│   ├── schema.sql                    # Cloudflare D1 schema (internping-db)
+│   └── src/index.js                  # Production Edge API + SPA Static Assets router
 ├── api/
-│   └── index.py                      # Vercel Serverless FastAPI entrypoint
+│   └── index.py                      # Local / legacy FastAPI entrypoint
 ├── assets/
 │   ├── homepage_preview_v3.png       # Latest high-DPI dashboard preview
 │   └── insights_preview.png          # Recruiting Season Market Insights panel preview
@@ -147,6 +151,7 @@ internship-aggregator/
 │   ├── check_dead_links.py           # Lightweight ATS/HTTP dead-link & closed-banner verifier
 │   ├── h1b_sponsor_data.py           # Curated USCIS H-1B Employer Data Hub (FY2020–FY2025) reference layer
 │   ├── sync_verified_sources.py      # Multi-tier sync orchestrator & idempotent SQLite migration
+│   ├── sync_to_d1.py                 # Automated SQLite -> Cloudflare D1 publisher
 │   ├── audit_data_quality.py         # 120-sample stratified audit runner
 │   ├── data_quality_audit.json       # Latest verified audit output
 │   └── crawlers/                     # Dedicated collectors (ats.py, microsoft.py, morgan_stanley.py, etc.)

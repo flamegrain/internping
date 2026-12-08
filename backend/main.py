@@ -906,7 +906,7 @@ def get_rss_feed(
     ).limit(limit)
     internships = session.exec(query).all()
 
-    base_site_url = "https://internship-aggregator-nu.vercel.app"
+    base_site_url = "https://internping.com"
     self_url = str(request.url)
 
     filter_parts = []
@@ -925,7 +925,7 @@ def get_rss_feed(
     if high_salary:
         filter_parts.append("Verified Pay")
 
-    feed_title = "Internship Aggregator — Verified Internships"
+    feed_title = "InternPing — Verified Internships"
     if filter_parts:
         feed_title += f" ({' • '.join(filter_parts)})"
 

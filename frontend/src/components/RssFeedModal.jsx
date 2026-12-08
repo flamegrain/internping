@@ -88,7 +88,7 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
                 Real-Time RSS 2.0 Feed
               </h4>
               <p className="text-xs text-stone-500 dark:text-stone-400">
-                Pipe live Internship Radar drops into Discord, Slack, or any RSS reader
+                Pipe live InternPing drops into Discord, Slack, or any RSS reader
               </p>
             </div>
           </div>

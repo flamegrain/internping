@@ -1,13 +1,13 @@
-# 🎓 实习信息聚合器 (Internship Aggregator)
+# 📡 InternPing · 实习雷达
 
 [![React](https://img.shields.io/badge/Frontend-React%2019-61DAFB?logo=react&logoColor=white)](https://react.dev/)
-[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![Cloudflare Workers](https://img.shields.io/badge/Edge%20API-Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
+[![Cloudflare D1](https://img.shields.io/badge/Database-Cloudflare%20D1%20(SQLite)-F38020?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/d1/)
 [![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20CSS%204-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
 [![Data Quality Audit](https://img.shields.io/badge/分层抽样核验%20(n%3D120)-100%25%20达标-10B981)](./backend/data_quality_audit.json)
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?logo=vercel&logoColor=white)](https://internship-aggregator-nu.vercel.app/)
+[![Live Site](https://img.shields.io/badge/线上访问-internping.com-C2410C)](https://internping.com/)
 
-[English](./README.md) | [简体中文] | 🌐 **在线演示**: [internship-aggregator-nu.vercel.app](https://internship-aggregator-nu.vercel.app/) | 📡 **RSS 订阅源**: [`/api/rss`](https://internship-aggregator-nu.vercel.app/api/rss)
+[English](./README.md) | [简体中文] | 🌐 **正式站点**: [internping.com](https://internping.com/) | 📡 **RSS 订阅源**: [`/api/rss`](https://internping.com/api/rss)
 
 一个面向北美高校学生（本科 / 硕士 / 博士、本土生与 F-1 留学生）打造的**可审计、证据驱动型全栈实习信息聚合平台**。深度整合企业官方招聘 API、公开 ATS 接口（Workday CXS、SmartRecruiters、Ashby、Greenhouse & Lever）、官方招聘门户与 ATS 二次补全后的社区核验源，实时追踪 **504 家企业**的 **1,509 条真实有效实习岗位**——**零模拟数据、零占位薪酬、零虚构技能要求，所有薪资、技能、学历与签证判断均保存雇主 JD 原文证据链**。
 
@@ -132,10 +132,14 @@ npm run dev
 ```text
 internship-aggregator/
 ├── .github/workflows/
-│   ├── daily-sync.yml                # 每日自动同步、ATS 补全、失效链接巡检与质量审计
+│   ├── daily-sync.yml                # 每日自动同步、ATS 补全、失效链接巡检、质量审计与 D1 推送
 │   └── weekly-digest.yml             # 每周一精选实习邮件周报
+├── cloudflare.config.ts              # Cloudflare Workers + Workers Static Assets + D1 配置
+├── cloudflare-worker/
+│   ├── schema.sql                    # Cloudflare D1 表结构与索引 (internping-db)
+│   └── src/index.js                  # 生产级边缘 API + 前端 SPA 静态托管入口
 ├── api/
-│   └── index.py                      # Vercel Serverless FastAPI 入口
+│   └── index.py                      # 本地 / 兼容 FastAPI 入口
 ├── assets/
 │   ├── homepage_preview_v3.png       # 最新高清首页预览截图
 │   └── insights_preview.png          # 招聘季市场洞察面板截图
@@ -147,6 +151,7 @@ internship-aggregator/
 │   ├── check_dead_links.py           # 轻量 ATS/HTTP 失效链接与下线文案检测器
 │   ├── h1b_sponsor_data.py           # USCIS H-1B Employer Data Hub (FY2020–FY2025) 企业历史参考库
 │   ├── sync_verified_sources.py      # 多源同步调度与幂等 SQLite 迁移脚本
+│   ├── sync_to_d1.py                 # SQLite → Cloudflare D1 自动增量同步脚本
 │   ├── audit_data_quality.py         # 120 条分层抽样核验脚本
 │   ├── data_quality_audit.json       # 最新分层抽样核验报告
 │   └── crawlers/                     # 各渠道专属采集器 (ats.py, microsoft.py, morgan_stanley.py 等)

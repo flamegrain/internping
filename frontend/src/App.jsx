@@ -780,7 +780,7 @@ function App() {
             </div>
             <div className="flex items-baseline gap-2">
               <h1 className="text-base sm:text-lg font-bold tracking-tight text-stone-900 dark:text-[#F5F3EE]">
-                Internship Radar
+                InternPing
               </h1>
               <span className="hidden sm:inline text-xs font-medium text-stone-400 dark:text-stone-500">
                 实习雷达
@@ -1535,12 +1535,12 @@ function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-orange-700 dark:bg-orange-500" />
-            <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Internship Radar</span>
+            <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">InternPing</span>
             <span className="text-stone-400">实习雷达</span>
             <span>· Verified openings, verbatim evidence, zero fluff.</span>
           </div>
           <div>
-            <span>Synced daily across Tech, AI &amp; Quant · FastAPI &amp; React</span>
+            <span>Synced daily across Tech, AI &amp; Quant · Cloudflare Workers &amp; D1</span>
           </div>
         </div>
       </footer>
