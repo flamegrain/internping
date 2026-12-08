@@ -2,6 +2,11 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   @apply bg-slate-50 text-slate-900 transition-colors duration-300;
 }

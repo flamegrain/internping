@@ -36,7 +36,7 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto my-12">
+    <div className="w-full max-w-7xl mx-auto my-12">
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white p-6 sm:p-10 shadow-xl border border-blue-800/50">
         {/* Glow decoration */}
         <div className="absolute top-0 right-0 -mt-10 -mr-10 w-72 h-72 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>

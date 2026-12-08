@@ -127,7 +127,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
     : '';
 
   return (
-    <div className="w-full max-w-5xl mx-auto mb-5">
+    <div className="w-full max-w-7xl mx-auto mb-5">
       <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm p-3.5 sm:p-4 transition-colors">
         {/* Top Header, Persistent International Mode Toggle & Reset */}
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-slate-100 dark:border-slate-700/80">

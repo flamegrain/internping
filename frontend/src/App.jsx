@@ -770,7 +770,7 @@ function App() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 flex flex-col font-sans">
       {/* Header */}
       <header className="sticky top-0 z-30 backdrop-blur-md bg-white/85 dark:bg-slate-900/85 border-b border-slate-200/80 dark:border-slate-800">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="bg-blue-600 p-2 rounded-xl shadow-xs">
               <LayoutGrid className="w-5 h-5 text-white" />
@@ -819,8 +819,8 @@ function App() {
         </div>
       </header>
 
-      {/* Main Container: Strictly aligned to unified max-w-5xl */}
-      <main className="flex-1 max-w-5xl mx-auto px-4 sm:px-6 py-5 w-full">
+      {/* Main Container: Strictly aligned to unified max-w-7xl */}
+      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 py-5 w-full">
         {/* Global Feedback Toast Banner */}
         {toast && (
           <div
@@ -1526,7 +1526,7 @@ function App() {
 
       {/* Footer */}
       <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <LayoutGrid className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             <span className="font-bold text-slate-900 dark:text-white">Internship Aggregator</span>

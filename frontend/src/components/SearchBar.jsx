@@ -87,7 +87,7 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto mb-6">
+    <div className="w-full max-w-7xl mx-auto mb-6">
       {/* Search Input Box */}
       <form onSubmit={handleSubmit} className="relative mb-3">
         <div className="relative group flex items-center">

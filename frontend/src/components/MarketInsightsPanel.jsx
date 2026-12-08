@@ -60,7 +60,7 @@ const MarketInsightsPanel = ({ apiUrl, onSelectCompany, onSelectSkill }) => {
   const loading = expanded && !insights && !fetchError;
 
   return (
-    <div className="w-full max-w-5xl mx-auto mb-5">
+    <div className="w-full max-w-7xl mx-auto mb-5">
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs overflow-hidden transition-colors">
         <button
           type="button"

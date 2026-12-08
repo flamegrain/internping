@@ -94,7 +94,7 @@ const LiveStatsBanner = ({ stats, loading = false }) => {
   const animatedCompanies = useAnimatedLoopingCounter(rawCompanies, 3600, 2000, 85);
 
   return (
-    <div className="w-full max-w-5xl mx-auto mb-5">
+    <div className="w-full max-w-7xl mx-auto mb-5">
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-violet-600/10 dark:from-blue-950/40 dark:via-indigo-950/30 dark:to-violet-950/40 border border-blue-200/90 dark:border-blue-800/60 p-4 sm:p-5 backdrop-blur-md shadow-sm">
         {/* Subtle decorative glowing background */}
         <div className="absolute -top-14 -right-14 w-56 h-56 bg-blue-500/15 dark:bg-blue-400/10 rounded-full blur-3xl pointer-events-none"></div>
