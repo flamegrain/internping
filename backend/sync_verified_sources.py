@@ -77,6 +77,12 @@ def ensure_schema(cur):
         ("last_verified_at", "TIMESTAMP"),
         ("status", "TEXT DEFAULT 'active'"),
         ("status_authority", "TEXT DEFAULT 'community_verified'"),
+        ("role_zh", "TEXT"),
+        ("location_zh", "TEXT"),
+        ("visa_evidence_zh", "TEXT"),
+        ("degree_evidence_zh", "TEXT"),
+        ("category_evidence_zh", "TEXT"),
+        ("extraction_evidence_zh", "TEXT"),
     ]
     for col_name, col_def in new_cols:
         if col_name not in cols:

@@ -76,6 +76,14 @@ class Internship(SQLModel, table=True):
     status: str = Field(default="active", index=True)
     status_authority: Optional[str] = Field(default="community_verified")
 
+    # Bilingual Chinese (zh-CN) translations of job posting fields
+    role_zh: Optional[str] = None
+    location_zh: Optional[str] = None
+    visa_evidence_zh: Optional[str] = None
+    degree_evidence_zh: Optional[str] = None
+    category_evidence_zh: Optional[str] = None
+    extraction_evidence_zh: Optional[str] = None
+
 
 class Subscription(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)

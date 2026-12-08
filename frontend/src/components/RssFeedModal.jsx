@@ -1,7 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { Rss, Copy, Check, ExternalLink, X, MessageSquare, Hash, Radio } from 'lucide-react';
+import { UI_TEXT } from '../i18n';
 
-const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
+const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery, lang = 'en' }) => {
+  const t = UI_TEXT[lang] || UI_TEXT.en;
   const [useCurrentFilters, setUseCurrentFilters] = useState(true);
   const [copied, setCopied] = useState(false);
 
@@ -12,29 +14,30 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
         : `${typeof window !== 'undefined' ? window.location.origin : ''}${apiUrl || '/api'}`.replace(/\/$/, '');
 
     const baseRss = `${baseOrigin}/rss`;
-    if (!useCurrentFilters) return baseRss;
-
     const sp = new URLSearchParams();
-    if (searchQuery) sp.set('search', searchQuery);
-    if (filters?.company) sp.set('company', filters.company);
-    if (filters?.role_category) sp.set('role_category', filters.role_category);
-    if (filters?.degree_level) sp.set('degree_level', filters.degree_level);
-    if (filters?.skill) sp.set('skill', filters.skill);
-    if (filters?.term) sp.set('term', filters.term);
-    if (filters?.location) sp.set('location', filters.location);
-    if (filters?.region) sp.set('region', filters.region);
-    if (filters?.visa_status) sp.set('visa_status', filters.visa_status);
-    if (filters?.exclude_restricted) sp.set('exclude_restricted', 'true');
-    if (filters?.exclude_defense) sp.set('exclude_defense', 'true');
-    if (filters?.h1b_history) sp.set('h1b_history', filters.h1b_history);
-    if (filters?.min_hourly) sp.set('min_hourly', String(filters.min_hourly));
-    else if (filters?.high_salary) sp.set('high_salary', 'true');
-    if (filters?.source_type) sp.set('source_type', filters.source_type);
-    if (filters?.job_type) sp.set('job_type', filters.job_type);
+    if (lang === 'zh') sp.set('lang', 'zh');
+    if (useCurrentFilters) {
+      if (searchQuery) sp.set('search', searchQuery);
+      if (filters?.company) sp.set('company', filters.company);
+      if (filters?.role_category) sp.set('role_category', filters.role_category);
+      if (filters?.degree_level) sp.set('degree_level', filters.degree_level);
+      if (filters?.skill) sp.set('skill', filters.skill);
+      if (filters?.term) sp.set('term', filters.term);
+      if (filters?.location) sp.set('location', filters.location);
+      if (filters?.region) sp.set('region', filters.region);
+      if (filters?.visa_status) sp.set('visa_status', filters.visa_status);
+      if (filters?.exclude_restricted) sp.set('exclude_restricted', 'true');
+      if (filters?.exclude_defense) sp.set('exclude_defense', 'true');
+      if (filters?.h1b_history) sp.set('h1b_history', filters.h1b_history);
+      if (filters?.min_hourly) sp.set('min_hourly', String(filters.min_hourly));
+      else if (filters?.high_salary) sp.set('high_salary', 'true');
+      if (filters?.source_type) sp.set('source_type', filters.source_type);
+      if (filters?.job_type) sp.set('job_type', filters.job_type);
+    }
 
     const qs = sp.toString();
     return qs ? `${baseRss}?${qs}` : baseRss;
-  }, [apiUrl, filters, searchQuery, useCurrentFilters]);
+  }, [apiUrl, filters, searchQuery, useCurrentFilters, lang]);
 
   if (!isOpen) return null;
 
@@ -85,10 +88,10 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
             </div>
             <div>
               <h4 className="text-sm sm:text-base font-bold text-stone-900 dark:text-[#F5F3EE]">
-                Real-Time RSS 2.0 Feed
+                {t.rssModalTitle}
               </h4>
               <p className="text-xs text-stone-500 dark:text-stone-400">
-                Pipe live InternPing drops into Discord, Slack, or any RSS reader
+                {t.rssModalSubtitle}
               </p>
             </div>
           </div>
@@ -114,7 +117,7 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
                     : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B]'
                 }`}
               >
-                Use My Active Filters
+                {t.useActiveFilters}
               </button>
               <button
                 type="button"
@@ -125,14 +128,14 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
                     : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B]'
                 }`}
               >
-                All Verified Postings
+                {t.allVerifiedPostings}
               </button>
             </div>
           )}
 
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">
-              RSS 2.0 XML Feed URL
+              {t.rssUrlLabel}
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
               <input
@@ -148,7 +151,7 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                <span>{copied ? 'Copied' : 'Copy URL'}</span>
+                <span>{copied ? t.copiedShort : t.copyUrl}</span>
               </button>
               <a
                 href={feedUrl}
@@ -156,7 +159,7 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-1 px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] hover:border-stone-400 text-stone-700 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B] text-xs font-semibold transition-colors shrink-0"
               >
-                <span>Open XML</span>
+                <span>{t.openXml}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
@@ -166,32 +169,58 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
             <div className="p-3.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B]">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] mb-1">
                 <MessageSquare className="w-3.5 h-3.5 text-stone-400" />
-                <span>Discord Bot</span>
+                <span>{t.discordBotTitle}</span>
               </div>
               <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
-                Add <strong>MonitoRSS</strong> or <strong>FeedCord</strong> to your server and paste this URL into your{' '}
-                <code className="px-1 bg-[#F5F3EE] dark:bg-[#282623] rounded">#internships</code> channel.
+                {lang === 'zh' ? (
+                  <>
+                    在服务器中添加 <strong>MonitoRSS</strong> 或 <strong>FeedCord</strong>，将上方地址粘贴至{' '}
+                    <code className="px-1 bg-[#F5F3EE] dark:bg-[#282623] rounded">#internships</code> 频道即可自动推送。
+                  </>
+                ) : (
+                  <>
+                    Add <strong>MonitoRSS</strong> or <strong>FeedCord</strong> to your server and paste this URL into your{' '}
+                    <code className="px-1 bg-[#F5F3EE] dark:bg-[#282623] rounded">#internships</code> channel.
+                  </>
+                )}
               </p>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B]">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] mb-1">
                 <Hash className="w-3.5 h-3.5 text-stone-400" />
-                <span>Slack Channel</span>
+                <span>{t.slackChannelTitle}</span>
               </div>
               <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
-                Install Slack&apos;s built-in <strong>RSS</strong> app and run{' '}
-                <code className="px-1 bg-[#F5F3EE] dark:bg-[#282623] rounded">/feed subscribe &lt;url&gt;</code>.
+                {lang === 'zh' ? (
+                  <>
+                    安装 Slack 官方 <strong>RSS</strong> 应用，在频道输入{' '}
+                    <code className="px-1 bg-[#F5F3EE] dark:bg-[#282623] rounded">/feed subscribe &lt;url&gt;</code> 即可订阅。
+                  </>
+                ) : (
+                  <>
+                    Install Slack&apos;s built-in <strong>RSS</strong> app and run{' '}
+                    <code className="px-1 bg-[#F5F3EE] dark:bg-[#282623] rounded">/feed subscribe &lt;url&gt;</code>.
+                  </>
+                )}
               </p>
             </div>
 
             <div className="p-3.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B]">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] mb-1">
                 <Radio className="w-3.5 h-3.5 text-stone-400" />
-                <span>RSS Readers</span>
+                <span>{t.rssReadersTitle}</span>
               </div>
               <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
-                Works out of the box with <strong>Feedly</strong>, <strong>NetNewsWire</strong>, <strong>Inoreader</strong>, or Apple Shortcuts.
+                {lang === 'zh' ? (
+                  <>
+                    开箱即用，兼容 <strong>Feedly</strong>、<strong>NetNewsWire</strong>、<strong>Inoreader</strong> 及苹果快捷指令。
+                  </>
+                ) : (
+                  <>
+                    Works out of the box with <strong>Feedly</strong>, <strong>NetNewsWire</strong>, <strong>Inoreader</strong>, or Apple Shortcuts.
+                  </>
+                )}
               </p>
             </div>
           </div>

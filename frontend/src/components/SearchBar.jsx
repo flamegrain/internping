@@ -1,19 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, X } from 'lucide-react';
+import { UI_TEXT } from '../i18n';
 
 const TRENDING_ACTIONS = [
-  { id: 'ai_ml', label: 'AI / ML', kind: 'filter', field: 'role_category', value: 'ai_ml' },
-  { id: 'swe', label: 'Software Engineer', kind: 'filter', field: 'role_category', value: 'software_engineering' },
-  { id: 'quant', label: 'Quant', kind: 'search', value: 'Quant' },
-  { id: 'data', label: 'Data Science', kind: 'filter', field: 'role_category', value: 'data_analytics' },
-  { id: 'react', label: 'React / Frontend', kind: 'filter', field: 'skill', value: 'React' },
-  { id: 'security', label: 'Security', kind: 'search', value: 'Security' },
-  { id: 'remote', label: 'Remote', kind: 'filter', field: 'location', value: 'Remote' },
-  { id: 'nyc', label: 'NYC Metro', kind: 'filter', field: 'location', value: 'New York' },
-  { id: 'bay', label: 'SF Bay Area', kind: 'filter', field: 'location', value: 'San Francisco' },
+  { id: 'ai_ml', label: { en: 'AI / ML', zh: 'AI / 机器学习' }, kind: 'filter', field: 'role_category', value: 'ai_ml' },
+  { id: 'swe', label: { en: 'Software Engineer', zh: '软件工程' }, kind: 'filter', field: 'role_category', value: 'software_engineering' },
+  { id: 'quant', label: { en: 'Quant', zh: '量化' }, kind: 'search', value: 'Quant' },
+  { id: 'data', label: { en: 'Data Science', zh: '数据科学' }, kind: 'filter', field: 'role_category', value: 'data_analytics' },
+  { id: 'react', label: { en: 'React / Frontend', zh: 'React / 前端' }, kind: 'filter', field: 'skill', value: 'React' },
+  { id: 'security', label: { en: 'Security', zh: '信息安全' }, kind: 'search', value: 'Security' },
+  { id: 'remote', label: { en: 'Remote', zh: '远程办公' }, kind: 'filter', field: 'location', value: 'Remote' },
+  { id: 'nyc', label: { en: 'NYC Metro', zh: '纽约都会区' }, kind: 'filter', field: 'location', value: 'New York' },
+  { id: 'bay', label: { en: 'SF Bay Area', zh: '旧金山湾区' }, kind: 'filter', field: 'location', value: 'San Francisco' },
 ];
 
-const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
+const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '', lang = 'en' }) => {
+  const t = UI_TEXT[lang] || UI_TEXT.en;
   const [query, setQuery] = useState(value);
   const [prevValue, setPrevValue] = useState(value);
   const inputRef = useRef(null);
@@ -93,7 +95,7 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
             ref={inputRef}
             type="text"
             className="w-full pl-11 pr-36 py-3.5 rounded-2xl bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] focus:ring-2 focus:ring-orange-700/15 dark:focus:ring-orange-500/20 focus:border-stone-400 dark:focus:border-stone-500 transition-all outline-none text-stone-900 dark:text-[#F5F3EE] text-sm sm:text-base placeholder:text-stone-400 dark:placeholder:text-stone-500"
-            placeholder="Search role, company, stack, or city... (e.g. NVIDIA, PyTorch, NYC)"
+            placeholder={t.searchPlaceholder}
             value={query}
             onChange={(e) => handleInputChange(e.target.value)}
           />
@@ -101,7 +103,7 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
             {!query && (
               <kbd
                 className="hidden sm:inline-flex items-center justify-center px-2 py-0.5 text-[11px] font-mono font-medium text-stone-400 dark:text-stone-500 bg-[#F5F3EE] dark:bg-[#282623] border border-[#E7E5E0] dark:border-[#322F2B] rounded-md pointer-events-none"
-                title="Press / to search"
+                title={t.pressSlashToSearch}
               >
                 /
               </kbd>
@@ -111,7 +113,7 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
                 type="button"
                 onClick={handleClear}
                 className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                title="Clear search"
+                title={t.clearSearch}
               >
                 <X className="w-4 h-4" />
               </button>
@@ -120,7 +122,7 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
               type="submit"
               className="px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
             >
-              Search
+              {t.searchBtn}
             </button>
           </div>
         </div>
@@ -129,7 +131,7 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
       {/* Restrained Trending Shortcuts */}
       <div className="flex flex-wrap items-center gap-1.5 px-0.5">
         <span className="text-[11px] font-semibold text-stone-400 dark:text-stone-500 uppercase tracking-wider shrink-0 mr-1">
-          Trending
+          {t.trending}
         </span>
         {TRENDING_ACTIONS.map((item) => {
           const isActive = isTrendingActive(item);
@@ -144,7 +146,7 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
                   : 'bg-white dark:bg-[#1F1E1C] border-[#E7E5E0] dark:border-[#322F2B] text-stone-600 dark:text-stone-300 hover:border-stone-400 dark:hover:border-stone-500 hover:text-stone-900 dark:hover:text-white'
               }`}
             >
-              {item.label}
+              {item.label[lang] || item.label.en}
             </button>
           );
         })}

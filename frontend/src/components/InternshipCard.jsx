@@ -17,58 +17,62 @@ import {
   Clock,
 } from 'lucide-react';
 import { APPLICATION_STAGES, getDeadlineStatus, formatShareSnippet } from '../hooks/useJobTracker';
+import {
+  UI_TEXT,
+  CARD_CATEGORY_LABELS,
+  DEGREE_SHORT_LABELS,
+  JOB_TYPE_LABELS,
+  SEASON_TERM_LABELS,
+  SOURCE_TIER_TEXT,
+  VISA_TEXT,
+  STAGE_LABELS,
+  formatCompanyName,
+  getCompanyFullTitle,
+  getJobRole,
+  getJobLocation,
+  formatSalaryLocalized,
+  getLocalizedExtractionEvidence,
+  getLocalizedEvidenceText,
+  formatDateLocalized,
+  getH1bMetaLocalized,
+} from '../i18n';
 
-const SOURCE_TIER_LABELS = {
-  official_api: { label: 'Official API', Icon: ShieldCheck },
-  public_ats: { label: 'Public ATS', Icon: ShieldCheck },
-  official_portal: { label: 'Official Portal', Icon: ShieldCheck },
-  community_verified: { label: 'Verified', Icon: CheckCircle2 },
+const SOURCE_TIER_ICONS = {
+  official_api: ShieldCheck,
+  public_ats: ShieldCheck,
+  official_portal: ShieldCheck,
+  community_verified: CheckCircle2,
 };
 
-const ROLE_CATEGORY_LABELS = {
-  ai_ml: 'AI / ML',
-  software_engineering: 'SWE',
-  data_analytics: 'Data',
-  research: 'Research',
-  other: 'Quant / PM',
+const VISA_STYLE = {
+  sponsorship_explicitly_supported: {
+    dotClass: 'bg-emerald-600 dark:bg-emerald-400',
+    textClass: 'text-emerald-800 dark:text-emerald-400 font-medium',
+  },
+  explicitly_restricted: {
+    dotClass: 'bg-red-600 dark:bg-red-400',
+    textClass: 'text-red-700 dark:text-red-400 font-medium',
+  },
+  needs_review: {
+    dotClass: 'bg-orange-600 dark:bg-orange-400',
+    textClass: 'text-orange-800 dark:text-orange-400 font-medium',
+  },
+  not_specified: {
+    dotClass: '',
+    textClass: 'text-stone-400 dark:text-stone-500',
+  },
 };
 
-const DEGREE_LEVEL_LABELS = {
-  underclassmen: 'Underclassmen',
-  bachelors: 'BS',
-  bs_ms: 'BS/MS',
-  masters: 'MS',
-  ms_phd: 'MS/PhD',
-  phd: 'PhD',
-  bs_ms_phd: 'BS/MS/PhD',
-};
-
-const JOB_TYPE_LABELS = {
-  internship: 'Internship',
-  'co-op': 'Co-op',
-  fellowship: 'Fellowship',
-  new_grad_full_time: 'New Grad',
-  other_student_program: 'Student Program',
-};
-
-const SEASON_TERM_LABELS = {
-  summer_2027: 'Summer 2027',
-  winter_spring_2027: 'W/S 2027',
-  fall_2027: 'Fall 2027',
-  fall_2026: 'Fall 2026',
-  summer_2026: 'Summer 2026',
-};
-
-function formatLocationDisplay(rawLoc) {
-  const cleaned = String(rawLoc || 'United States')
+function formatLocationDisplay(rawLoc, fallback = 'United States') {
+  const cleaned = String(rawLoc || fallback)
     .replace(/^\d+\s*locations?\s*[,;:-]?\s*/i, '')
     .trim();
   const parts = cleaned
-    .split(/\s*;\s*/)
+    .split(/\s*[;；]\s*/)
     .map((p) => p.trim())
     .filter(Boolean);
   if (parts.length <= 1) {
-    return { primary: cleaned || 'United States', extraCount: 0, fullTitle: cleaned || 'United States' };
+    return { primary: cleaned || fallback, extraCount: 0, fullTitle: cleaned || fallback };
   }
   return {
     primary: parts[0],
@@ -77,42 +81,12 @@ function formatLocationDisplay(rawLoc) {
   };
 }
 
-const VISA_META = {
-  sponsorship_explicitly_supported: {
-    label: 'Sponsor OK',
-    fullLabel: 'Sponsorship Explicitly Supported',
-    dotClass: 'bg-emerald-600 dark:bg-emerald-400',
-    textClass: 'text-emerald-800 dark:text-emerald-400 font-medium',
-    defaultNote: 'Current posting explicitly supports visa sponsorship or F-1/CPT/OPT work authorization.',
-  },
-  explicitly_restricted: {
-    label: 'U.S. Citizen / No Sponsor',
-    fullLabel: 'Explicitly Restricted',
-    dotClass: 'bg-red-600 dark:bg-red-400',
-    textClass: 'text-red-700 dark:text-red-400 font-medium',
-    defaultNote: 'Posting explicitly requires U.S. citizenship/clearance or states no visa sponsorship.',
-  },
-  needs_review: {
-    label: 'Visa Review',
-    fullLabel: 'Needs Review',
-    dotClass: 'bg-orange-600 dark:bg-orange-400',
-    textClass: 'text-orange-800 dark:text-orange-400 font-medium',
-    defaultNote: 'Posting contains conditional or conflicting work authorization statements.',
-  },
-  not_specified: {
-    label: 'Visa Unstated',
-    fullLabel: 'Not Specified in JD',
-    dotClass: '',
-    textClass: 'text-stone-400 dark:text-stone-500',
-    defaultNote: 'No explicit visa sponsorship or citizenship restriction stated in this posting.',
-  },
-};
-
 const NEUTRAL_PILL =
   'px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#F5F3EE] dark:bg-[#282623] text-stone-600 dark:text-stone-300 border border-[#E7E5E0] dark:border-[#322F2B] whitespace-nowrap';
 
 const InternshipCard = ({
   internship,
+  lang = 'en',
   isSaved = false,
   isApplied = false,
   isNew = false,
@@ -128,7 +102,10 @@ const InternshipCard = ({
   onMuteCompany,
   onReportClosed,
 }) => {
+  const t = UI_TEXT[lang] || UI_TEXT.en;
+  const stageLabels = STAGE_LABELS[lang] || STAGE_LABELS.en;
   const [showEvidence, setShowEvidence] = useState(false);
+  const [showOriginalEn, setShowOriginalEn] = useState(false);
   const [justClickedApply, setJustClickedApply] = useState(false);
   const [confirmingClosed, setConfirmingClosed] = useState(false);
   const [reportingClosed, setReportingClosed] = useState(false);
@@ -137,10 +114,10 @@ const InternshipCard = ({
   const [deadlineDraft, setDeadlineDraft] = useState(deadline);
   const [copiedShare, setCopiedShare] = useState(false);
 
-  const deadlineStatus = getDeadlineStatus(deadline);
+  const deadlineStatus = getDeadlineStatus(deadline, lang);
 
   const handleCopyShare = async () => {
-    const text = formatShareSnippet(internship);
+    const text = formatShareSnippet(internship, lang);
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -155,32 +132,30 @@ const InternshipCard = ({
     setTimeout(() => setCopiedShare(false), 1800);
   };
 
-  const formatDate = (dateString) => {
-    if (!dateString) return null;
-    try {
-      return new Date(dateString).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-      });
-    } catch {
-      return null;
-    }
-  };
-
   const tierKey = internship.source_type || 'community_verified';
-  const tierMeta = SOURCE_TIER_LABELS[tierKey] || SOURCE_TIER_LABELS.community_verified;
-  const TierIcon = tierMeta.Icon;
+  const TierIcon = SOURCE_TIER_ICONS[tierKey] || CheckCircle2;
+  const tierLabel = (SOURCE_TIER_TEXT[lang] || SOURCE_TIER_TEXT.en)[tierKey] || (SOURCE_TIER_TEXT[lang] || SOURCE_TIER_TEXT.en).community_verified;
 
   const visaStatusKey = internship.visa_status || 'not_specified';
-  const visaMeta = VISA_META[visaStatusKey] || VISA_META.not_specified;
+  const visaStyle = VISA_STYLE[visaStatusKey] || VISA_STYLE.not_specified;
+  const visaCopy = (VISA_TEXT[lang] || VISA_TEXT.en)[visaStatusKey] || (VISA_TEXT[lang] || VISA_TEXT.en).not_specified;
+  const visaMeta = { ...visaStyle, ...visaCopy };
 
   const roleCatKey = internship.role_category || (internship.ai_label ? 'ai_ml' : 'unclassified');
-  const roleCatLabel = ROLE_CATEGORY_LABELS[roleCatKey] || null;
-  const degreeLabel = internship.degree_level ? DEGREE_LEVEL_LABELS[internship.degree_level] || null : null;
-  const h1bHistory = internship.company_h1b_history || null;
-  const jobTypeLabel = JOB_TYPE_LABELS[internship.job_type] || 'Internship';
-  const seasonLabel = internship.season_term ? SEASON_TERM_LABELS[internship.season_term] || null : null;
-  const locationInfo = formatLocationDisplay(internship.location);
+  const roleCatLabel = (CARD_CATEGORY_LABELS[lang] || CARD_CATEGORY_LABELS.en)[roleCatKey] || null;
+  const degreeLabel = internship.degree_level ? (DEGREE_SHORT_LABELS[lang] || DEGREE_SHORT_LABELS.en)[internship.degree_level] || null : null;
+  const h1bHistory = getH1bMetaLocalized(internship.company_h1b_history || null, lang);
+  const jobTypeLabel = (JOB_TYPE_LABELS[lang] || JOB_TYPE_LABELS.en)[internship.job_type] || (JOB_TYPE_LABELS[lang] || JOB_TYPE_LABELS.en).internship;
+  const seasonLabel = internship.season_term ? (SEASON_TERM_LABELS[lang] || SEASON_TERM_LABELS.en)[internship.season_term] || null : null;
+
+  const displayCompany = formatCompanyName(internship.company, lang, false);
+  const fullCompanyTitle = getCompanyFullTitle(internship.company, lang);
+  const displayRole = getJobRole(internship, lang);
+  const displaySalary = formatSalaryLocalized(internship.salary, lang);
+  const locationInfo = formatLocationDisplay(
+    getJobLocation(internship, lang),
+    lang === 'zh' ? '美国' : 'United States'
+  );
 
   let sourcesCount = 1;
   if (internship.sources_list) {
@@ -194,18 +169,15 @@ const InternshipCard = ({
     }
   }
 
-  let evidenceObj = null;
-  if (internship.extraction_evidence) {
-    try {
-      evidenceObj = JSON.parse(internship.extraction_evidence);
-    } catch {
-      evidenceObj = null;
-    }
-  }
+  const evidenceObj = getLocalizedExtractionEvidence(internship, lang);
+  const enEvidenceObj = getLocalizedExtractionEvidence(internship, 'en');
+  const displayVisaEvidence = getLocalizedEvidenceText(internship, 'visa_evidence', lang);
+  const displayDegreeEvidence = getLocalizedEvidenceText(internship, 'degree_evidence', lang);
+  const displayCategoryEvidence = getLocalizedEvidenceText(internship, 'category_evidence', lang);
 
-  const postedAtDate = formatDate(internship.posted_at);
-  const firstSeenDate = formatDate(internship.first_seen_at || internship.posted_date) || 'Recently';
-  const verifiedDate = formatDate(internship.last_verified_at || internship.posted_date) || 'Recently';
+  const postedAtDate = formatDateLocalized(internship.posted_at, lang);
+  const firstSeenDate = formatDateLocalized(internship.first_seen_at || internship.posted_date, lang) || t.recently;
+  const verifiedDate = formatDateLocalized(internship.last_verified_at || internship.posted_date, lang) || t.recently;
 
   const requiredSkills = internship.required_skills || internship.requirements;
   const preferredSkills = internship.preferred_skills;
@@ -269,14 +241,14 @@ const InternshipCard = ({
                   <button
                     type="button"
                     onClick={() => onSelectCompany(internship.company)}
-                    className="text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] hover:text-orange-700 dark:hover:text-orange-400 hover:underline transition-colors cursor-pointer truncate max-w-[160px] text-left"
-                    title={`View all active openings at ${internship.company}`}
+                    className="text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] hover:text-orange-700 dark:hover:text-orange-400 hover:underline transition-colors cursor-pointer truncate max-w-[175px] text-left"
+                    title={t.viewAllOpeningsAt(fullCompanyTitle)}
                   >
-                    {internship.company}
+                    {displayCompany}
                   </button>
                 ) : (
-                  <span className="text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] truncate max-w-[160px]">
-                    {internship.company}
+                  <span className="text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] truncate max-w-[175px]">
+                    {displayCompany}
                   </span>
                 )}
                 {h1bHistory && visaStatusKey !== 'explicitly_restricted' && (
@@ -301,16 +273,16 @@ const InternshipCard = ({
           </div>
 
           {/* Salary stands out via crisp tabular typography instead of neon green fill */}
-          {internship.salary && (
+          {displaySalary && (
             <span
               className="px-2 py-1 rounded-lg bg-[#F5F3EE] dark:bg-[#282623] border border-[#E7E5E0] dark:border-[#322F2B] text-xs font-semibold tabular-nums text-stone-900 dark:text-[#F5F3EE] whitespace-nowrap shrink-0 cursor-help"
               title={
                 evidenceObj?.salary_quote
-                  ? `Verbatim JD Salary Quote: "${evidenceObj.salary_quote}"`
-                  : `Structured Compensation: ${internship.salary}`
+                  ? `${t.payQuoteLabel}: "${evidenceObj.salary_quote}"`
+                  : displaySalary
               }
             >
-              {internship.salary}
+              {displaySalary}
             </span>
           )}
         </div>
@@ -320,7 +292,7 @@ const InternshipCard = ({
           {isNew && (
             <span
               className="w-2 h-2 rounded-full bg-orange-700 dark:bg-orange-500 mt-1.5 shrink-0"
-              title="New posting discovered since your last visit (or within last 48h)"
+              title={t.newSinceLastVisit}
             />
           )}
           <a
@@ -328,20 +300,21 @@ const InternshipCard = ({
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-orange-700 dark:hover:text-orange-400 transition-colors break-words"
+            title={lang === 'zh' && internship.role_zh ? `${internship.role_zh} (${internship.role})` : internship.role}
           >
-            {internship.role}
+            {displayRole}
           </a>
         </h3>
 
         {/* Restrained Neutral Metadata Pills */}
         <div className="flex flex-wrap items-center gap-1.5 mb-3">
           {roleCatLabel && (
-            <span className={NEUTRAL_PILL} title={internship.category_evidence || roleCatLabel}>
+            <span className={NEUTRAL_PILL} title={displayCategoryEvidence || roleCatLabel}>
               {roleCatLabel}
             </span>
           )}
           {degreeLabel && (
-            <span className={`${NEUTRAL_PILL} cursor-help`} title={internship.degree_evidence || `Target Degree: ${degreeLabel}`}>
+            <span className={`${NEUTRAL_PILL} cursor-help`} title={displayDegreeEvidence || degreeLabel}>
               {degreeLabel}
             </span>
           )}
@@ -351,12 +324,14 @@ const InternshipCard = ({
           )}
           <span
             className={`${NEUTRAL_PILL} inline-flex items-center gap-1`}
-            title={`Primary Source: ${internship.source || 'verified'}${
-              sourcesCount > 1 ? ` · Cross-verified across ${sourcesCount} sources` : ''
-            }`}
+            title={
+              lang === 'zh'
+                ? `主数据源: ${internship.source || 'verified'}${sourcesCount > 1 ? ` · 共 ${sourcesCount} 个渠道交叉核验` : ''}`
+                : `Primary Source: ${internship.source || 'verified'}${sourcesCount > 1 ? ` · Cross-verified across ${sourcesCount} sources` : ''}`
+            }
           >
             <TierIcon className="w-3 h-3 text-stone-400 shrink-0" />
-            <span>{tierMeta.label}</span>
+            <span>{tierLabel}</span>
             {sourcesCount > 1 && <span className="text-stone-400">+{sourcesCount - 1}</span>}
           </span>
         </div>
@@ -369,11 +344,11 @@ const InternshipCard = ({
                 className="truncate cursor-help"
                 title={
                   evidenceObj?.required_skills_quote
-                    ? `Required Skills Evidence: "${evidenceObj.required_skills_quote}"`
-                    : `Required Skills: ${requiredSkills}`
+                    ? `${t.reqSkillsLabel}: "${evidenceObj.required_skills_quote}"`
+                    : `${t.stackLabel}: ${requiredSkills}`
                 }
               >
-                <span className="font-medium text-stone-700 dark:text-stone-300">Stack: </span>
+                <span className="font-medium text-stone-700 dark:text-stone-300">{t.stackLabel}: </span>
                 {requiredSkills}
               </div>
             )}
@@ -382,11 +357,11 @@ const InternshipCard = ({
                 className="truncate cursor-help text-[11px]"
                 title={
                   evidenceObj?.preferred_skills_quote
-                    ? `Preferred Skills Evidence: "${evidenceObj.preferred_skills_quote}"`
-                    : `Preferred Skills: ${preferredSkills}`
+                    ? `${t.prefSkillsLabel}: "${evidenceObj.preferred_skills_quote}"`
+                    : `${t.plusLabel}: ${preferredSkills}`
                 }
               >
-                <span className="font-medium text-stone-600 dark:text-stone-400">Plus: </span>
+                <span className="font-medium text-stone-600 dark:text-stone-400">{t.plusLabel}: </span>
                 {preferredSkills}
               </div>
             )}
@@ -401,16 +376,16 @@ const InternshipCard = ({
               <span>{visaMeta.label}</span>
             </span>
             <div className="absolute bottom-full left-0 mb-2 w-64 p-2.5 bg-stone-900 dark:bg-[#161514] text-[#FAF9F6] text-xs rounded-xl opacity-0 group-hover/tooltip:opacity-100 transition-opacity pointer-events-none z-30 text-left shadow-lg border border-stone-700 leading-relaxed">
-              <div className="font-semibold mb-0.5">Work Auth (JD): {visaMeta.fullLabel}</div>
+              <div className="font-semibold mb-0.5">{t.workAuthJdLabel}: {visaMeta.fullLabel}</div>
               <div className="text-stone-300 text-[11px]">
-                {internship.visa_evidence ? `"${internship.visa_evidence}"` : visaMeta.defaultNote}
+                {displayVisaEvidence ? `"${displayVisaEvidence}"` : visaMeta.defaultNote}
               </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 text-stone-400 dark:text-stone-500 tabular-nums">
-            <span title={postedAtDate ? 'Employer posted date' : 'First seen by radar'}>
-              {postedAtDate ? `Posted ${postedAtDate}` : `Seen ${firstSeenDate}`}
+            <span title={postedAtDate ? t.employerPostedDate : t.firstSeenByRadar}>
+              {postedAtDate ? `${t.postedPrefix} ${postedAtDate}` : `${t.seenPrefix} ${firstSeenDate}`}
             </span>
             {hasEvidenceDetails && (
               <button
@@ -419,7 +394,7 @@ const InternshipCard = ({
                 className="inline-flex items-center gap-0.5 font-medium text-stone-600 dark:text-stone-300 hover:text-orange-700 dark:hover:text-orange-400 cursor-pointer"
               >
                 <FileText className="w-3 h-3" />
-                <span>{showEvidence ? 'Hide' : 'Evidence'}</span>
+                <span>{showEvidence ? t.hide : t.evidenceBtn}</span>
                 {showEvidence ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
               </button>
             )}
@@ -429,21 +404,21 @@ const InternshipCard = ({
         {/* Expandable Verbatim Evidence Drawer */}
         {showEvidence && hasEvidenceDetails && (
           <div className="mb-3 p-3 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] text-[11px] text-stone-600 dark:text-stone-300 space-y-1.5 leading-relaxed">
-            {internship.degree_evidence && (
+            {displayDegreeEvidence && (
               <div>
-                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Degree: </span>
-                <span>{internship.degree_evidence}</span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">{t.degreeEvidenceLabel}: </span>
+                <span>{showOriginalEn ? internship.degree_evidence : displayDegreeEvidence}</span>
               </div>
             )}
-            {internship.visa_evidence && (
+            {displayVisaEvidence && (
               <div>
-                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Work Auth (JD): </span>
-                <span>“{internship.visa_evidence}”</span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">{t.workAuthJdLabel}: </span>
+                <span>“{showOriginalEn ? internship.visa_evidence : displayVisaEvidence}”</span>
               </div>
             )}
             {h1bHistory && (
               <div>
-                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Company H-1B Ref: </span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">{t.companyH1bRefLabel}: </span>
                 <span>
                   {h1bHistory.label} — {h1bHistory.disclaimer} ({h1bHistory.source})
                 </span>
@@ -451,23 +426,34 @@ const InternshipCard = ({
             )}
             {evidenceObj?.salary_quote && (
               <div>
-                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Pay Quote: </span>
-                <span>“{evidenceObj.salary_quote}”</span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">{t.payQuoteLabel}: </span>
+                <span>“{showOriginalEn ? enEvidenceObj?.salary_quote : evidenceObj.salary_quote}”</span>
               </div>
             )}
             {evidenceObj?.required_skills_quote && (
               <div>
-                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Req Skills: </span>
-                <span>“{evidenceObj.required_skills_quote}”</span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">{t.reqSkillsLabel}: </span>
+                <span>“{showOriginalEn ? enEvidenceObj?.required_skills_quote : evidenceObj.required_skills_quote}”</span>
               </div>
             )}
             {evidenceObj?.preferred_skills_quote && (
               <div>
-                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Pref Skills: </span>
-                <span>“{evidenceObj.preferred_skills_quote}”</span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">{t.prefSkillsLabel}: </span>
+                <span>“{showOriginalEn ? enEvidenceObj?.preferred_skills_quote : evidenceObj.preferred_skills_quote}”</span>
               </div>
             )}
-            <div className="text-[10px] text-stone-400 pt-0.5">Last verified active: {verifiedDate}</div>
+            <div className="flex items-center justify-between gap-2 text-[10px] text-stone-400 pt-0.5">
+              <span>{t.lastVerifiedActive}: {verifiedDate}</span>
+              {lang === 'zh' && (
+                <button
+                  type="button"
+                  onClick={() => setShowOriginalEn((prev) => !prev)}
+                  className="text-stone-500 hover:text-stone-900 dark:hover:text-stone-200 underline cursor-pointer"
+                >
+                  {showOriginalEn ? t.hideOriginalToggle : t.originalQuoteToggle}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -478,14 +464,14 @@ const InternshipCard = ({
               rows={2}
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="Personal note (e.g. Referred by Alex, OA due Friday)..."
+              placeholder={t.notePlaceholder}
               className="w-full text-xs bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] rounded-lg px-2.5 py-1.5 text-stone-800 dark:text-stone-200 focus:outline-none focus:border-stone-400 resize-none"
             />
             {onUpdateDeadline && (
               <div className="flex items-center gap-2 text-[11px]">
                 <label className="font-medium text-stone-600 dark:text-stone-300 flex items-center gap-1 shrink-0">
                   <Clock className="w-3 h-3" />
-                  <span>OA / Interview Due</span>
+                  <span>{t.oaInterviewDue}</span>
                 </label>
                 <input
                   type="date"
@@ -499,7 +485,7 @@ const InternshipCard = ({
                     onClick={() => setDeadlineDraft('')}
                     className="text-[11px] text-stone-400 hover:text-red-600 cursor-pointer"
                   >
-                    Clear
+                    {t.clear}
                   </button>
                 )}
               </div>
@@ -514,7 +500,7 @@ const InternshipCard = ({
                 }}
                 className="text-[11px] font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 cursor-pointer"
               >
-                Cancel
+                {t.cancel}
               </button>
               <button
                 type="button"
@@ -525,7 +511,7 @@ const InternshipCard = ({
                 }}
                 className="px-2.5 py-1 rounded-lg bg-stone-900 dark:bg-[#F5F3EE] text-[#FAF9F6] dark:text-[#161514] text-[11px] font-semibold cursor-pointer"
               >
-                Save
+                {t.save}
               </button>
             </div>
           </div>
@@ -539,7 +525,7 @@ const InternshipCard = ({
                 setEditingNote(true);
               }}
               className="mb-3 w-full text-left px-2.5 py-2 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] text-[11px] text-stone-700 dark:text-stone-300 flex flex-col gap-1 hover:border-stone-400 transition-colors cursor-pointer"
-              title="Click to edit personal note or OA/interview deadline"
+              title={t.editNoteTitle}
             >
               {deadlineStatus && (
                 <span
@@ -572,7 +558,7 @@ const InternshipCard = ({
               <button
                 type="button"
                 onClick={() => onToggleSave(internship)}
-                title={isSaved ? 'Remove from Saved' : 'Save role'}
+                title={isSaved ? t.removeFromSaved : t.saveRole}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                   isSaved
                     ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE]'
@@ -589,7 +575,7 @@ const InternshipCard = ({
                   setJustClickedApply(false);
                   onToggleApplied(internship);
                 }}
-                title={isApplied ? 'Marked as Applied' : 'Mark as Applied'}
+                title={isApplied ? t.markedAsApplied : t.markAsApplied}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                   isApplied
                     ? 'bg-[#F5F3EE] dark:bg-[#282623] text-emerald-800 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800/80 font-semibold'
@@ -599,19 +585,19 @@ const InternshipCard = ({
                 }`}
               >
                 <Check className="w-3 h-3" />
-                <span>{isApplied ? 'Applied' : justClickedApply ? 'Log Applied?' : 'Applied'}</span>
+                <span>{isApplied ? t.appliedLabel : justClickedApply ? t.logAppliedPrompt : t.appliedLabel}</span>
               </button>
             )}
             {isApplied && onStageChange && (
               <select
                 value={appliedStage}
                 onChange={(e) => onStageChange(internship, e.target.value)}
-                aria-label="Application Stage"
+                aria-label={t.applicationStageAria}
                 className="text-[11px] font-medium bg-[#FAF9F6] dark:bg-[#161514] text-stone-700 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B] rounded-lg px-1.5 py-0.5 cursor-pointer focus:outline-none"
               >
                 {APPLICATION_STAGES.map((st) => (
                   <option key={st} value={st}>
-                    {st}
+                    {stageLabels[st] || st}
                   </option>
                 ))}
               </select>
@@ -624,7 +610,7 @@ const InternshipCard = ({
                   setDeadlineDraft(deadline);
                   setEditingNote((prev) => !prev);
                 }}
-                title={note || deadline ? 'Edit note / OA deadline' : 'Add personal note or OA/interview deadline'}
+                title={note || deadline ? t.editNoteBtnTitle : t.addNoteTitle}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                   note || deadline
                     ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514]'
@@ -637,7 +623,7 @@ const InternshipCard = ({
             <button
               type="button"
               onClick={handleCopyShare}
-              title={copiedShare ? 'Copied!' : 'Copy formatted role snippet'}
+              title={copiedShare ? t.copied : t.copySnippetTitle}
               className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                 copiedShare
                   ? 'bg-[#F5F3EE] text-emerald-700 border-emerald-300 dark:bg-[#282623] dark:text-emerald-400'
@@ -650,7 +636,7 @@ const InternshipCard = ({
               <button
                 type="button"
                 onClick={() => onMuteCompany(internship.company)}
-                title={`Mute ${internship.company}`}
+                title={t.muteCompanyTitle(fullCompanyTitle)}
                 className="p-1.5 rounded-lg border bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
               >
                 <EyeOff className="w-3 h-3" />
@@ -660,7 +646,7 @@ const InternshipCard = ({
               <button
                 type="button"
                 onClick={() => setConfirmingClosed(true)}
-                title="Report closed or dead link"
+                title={t.reportClosedTitle}
                 className="p-1.5 rounded-lg border bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
               >
                 <Flag className="w-3 h-3" />
@@ -668,14 +654,14 @@ const InternshipCard = ({
             )}
             {onReportClosed && confirmingClosed && (
               <div className="inline-flex items-center gap-1 bg-[#FAF9F6] dark:bg-[#161514] border border-red-200 dark:border-red-900/60 rounded-lg px-1.5 py-0.5 text-[10px]">
-                <span className="font-semibold text-red-700 dark:text-red-400">Closed?</span>
+                <span className="font-semibold text-red-700 dark:text-red-400">{t.closedQuestion}</span>
                 <button
                   type="button"
                   disabled={reportingClosed}
                   onClick={handleConfirmReportClosed}
                   className="font-bold text-red-700 dark:text-red-300 hover:underline cursor-pointer disabled:opacity-50"
                 >
-                  {reportingClosed ? '...' : 'Yes'}
+                  {reportingClosed ? '...' : t.yes}
                 </button>
                 <span className="text-stone-300">|</span>
                 <button
@@ -683,7 +669,7 @@ const InternshipCard = ({
                   onClick={() => setConfirmingClosed(false)}
                   className="text-stone-500 hover:underline cursor-pointer"
                 >
-                  No
+                  {t.no}
                 </button>
               </div>
             )}
@@ -698,7 +684,7 @@ const InternshipCard = ({
             }}
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white text-xs font-semibold transition-colors shrink-0"
           >
-            <span>Apply</span>
+            <span>{t.applyBtn}</span>
             <ExternalLink className="w-3 h-3" />
           </a>
         </div>

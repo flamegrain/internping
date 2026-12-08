@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { Mail, Send, CheckCircle2, AlertCircle, Eye, X, Bell, Rss } from 'lucide-react';
+import { UI_TEXT } from '../i18n';
 
-const EmailSubscription = ({ apiUrl, onOpenRss }) => {
+const EmailSubscription = ({ apiUrl, onOpenRss, lang = 'en' }) => {
+  const t = UI_TEXT[lang] || UI_TEXT.en;
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
@@ -13,7 +15,7 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
     e.preventDefault();
     if (!email || !email.includes('@')) {
       setStatus('error');
-      setMessage('Please enter a valid email address (e.g. alex@berkeley.edu)');
+      setMessage(t.invalidEmailMsg);
       return;
     }
 
@@ -24,12 +26,16 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
     try {
       const response = await axios.post(`${apiUrl}/subscribe`, { email });
       setStatus('success');
-      setMessage(response.data.message || `Subscribed! Top 20 freshest internships sent to ${email}`);
+      setMessage(
+        lang === 'zh'
+          ? t.subscribeSuccessFallback(email)
+          : response.data.message || t.subscribeSuccessFallback(email)
+      );
       setEmail('');
     } catch (err) {
       console.error(err);
       setStatus('error');
-      setMessage(err.response?.data?.detail || 'Subscription failed. Please check your connection and try again.');
+      setMessage(err.response?.data?.detail || t.subscribeErrorFallback);
     } finally {
       setLoading(false);
     }
@@ -45,10 +51,10 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
             </div>
             <div>
               <div className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-0.5">
-                Weekly Monday Radar · Zero Spam
+                {t.weeklyRadarEyebrow}
               </div>
               <h3 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tracking-tight">
-                Weekly Top 20 Verified Internships Digest
+                {t.weeklyDigestTitle}
               </h3>
             </div>
           </div>
@@ -61,7 +67,7 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
                 className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#FAF9F6] dark:bg-[#161514] hover:border-stone-400 dark:hover:border-stone-500 text-stone-700 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B] px-3 py-2 rounded-xl transition-colors cursor-pointer"
               >
                 <Rss className="w-3.5 h-3.5 text-orange-700 dark:text-orange-400" />
-                <span>RSS / Discord Feed</span>
+                <span>{t.rssDiscordFeed}</span>
               </button>
             )}
             <button
@@ -70,13 +76,15 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
               className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#FAF9F6] dark:bg-[#161514] hover:border-stone-400 dark:hover:border-stone-500 text-stone-700 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B] px-3 py-2 rounded-xl transition-colors cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5 text-stone-400" />
-              <span>Preview Digest</span>
+              <span>{t.previewDigest}</span>
             </button>
           </div>
         </div>
 
         <p className="text-sm text-stone-600 dark:text-stone-400 max-w-2xl mb-5 leading-relaxed">
-          Receive a clean Monday summary of the <strong className="text-stone-900 dark:text-[#F5F3EE] font-semibold">20 freshest verified Tech, AI, and Quant openings</strong> — or connect the live RSS feed directly to Discord or Slack.
+          {t.digestDescPrefix}
+          <strong className="text-stone-900 dark:text-[#F5F3EE] font-semibold">{t.digestDescBold}</strong>
+          {t.digestDescSuffix}
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2.5">
@@ -86,7 +94,7 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email (e.g. student@stanford.edu)"
+              placeholder={t.emailPlaceholder}
               className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] text-stone-900 dark:text-[#F5F3EE] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-700/15 focus:border-stone-400 text-sm"
             />
           </div>
@@ -98,12 +106,12 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
             {loading ? (
               <>
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>Sending...</span>
+                <span>{t.sending}</span>
               </>
             ) : (
               <>
                 <Send className="w-4 h-4" />
-                <span>Subscribe</span>
+                <span>{t.subscribe}</span>
               </>
             )}
           </button>
@@ -135,7 +143,7 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
               <div className="flex items-center gap-2">
                 <Mail className="w-4.5 h-4.5 text-orange-700 dark:text-orange-400" />
                 <h4 className="text-sm sm:text-base font-bold text-stone-900 dark:text-[#F5F3EE]">
-                  Top 20 Postings Email Digest Preview
+                  {t.previewModalTitle}
                 </h4>
               </div>
               <button
@@ -149,8 +157,8 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
 
             <div className="flex-1 overflow-auto p-4 bg-[#FAF9F6] dark:bg-[#161514]">
               <iframe
-                src={`${apiUrl}/subscribe/preview`}
-                title="Email Preview"
+                src={`${apiUrl}/subscribe/preview?lang=${lang}`}
+                title={t.previewModalTitle}
                 className="w-full h-[600px] rounded-xl border border-[#E7E5E0] dark:border-[#322F2B] bg-white"
               />
             </div>
@@ -161,7 +169,7 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
                 onClick={() => setShowPreview(false)}
                 className="px-4 py-2 bg-[#F5F3EE] hover:bg-stone-200 dark:bg-[#282623] dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
-                Close Preview
+                {t.closePreview}
               </button>
             </div>
           </div>

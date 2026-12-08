@@ -33,6 +33,9 @@ jobs:
           python backend/audit_data_quality.py
           python -c "import json, sys; data = json.load(open('backend/data_quality_audit.json')); assert data.get('passed_all_targets') is True, 'Data quality audit failed!'"
 
+      - name: Translate new postings into Chinese (zh-CN) with incremental cache
+        run: python backend/translate_zh.py --workers 4
+
       - name: Sync verified snapshot to Cloudflare D1 (internping-db)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -44,7 +47,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add backend/database.db backend/data_quality_audit.json
+          git add backend/database.db backend/data_quality_audit.json backend/translation_cache_zh.json
           if git diff --staged --quiet; then
             echo "No database changes to commit."
           else

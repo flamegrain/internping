@@ -24,6 +24,20 @@ import {
   useLastVisitTracker,
 } from './hooks/useUserPreferences';
 import {
+  useLanguage,
+  UI_TEXT,
+  DEGREE_CHIP_LABELS,
+  CATEGORY_LABELS,
+  TERM_CHIP_LABELS,
+  REGION_LABELS,
+  STAGE_LABELS,
+  VISA_TEXT,
+  JOB_TYPE_LABELS,
+  LOCATION_FILTER_DISPLAY,
+  formatCompanyName,
+  getCompanyFullTitle,
+} from './i18n';
+import {
   LayoutGrid,
   Table2,
   AlertCircle,
@@ -50,37 +64,6 @@ import {
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
 const MAX_BACKFILL_PAGES = 3;
-
-const DEGREE_CHIP_LABELS = {
-  bachelors: 'BS / Undergrad',
-  masters: "MS / Master's",
-  phd: 'PhD',
-  underclassmen: 'Underclassmen',
-  phd_only: 'PhD Only',
-  masters_only: "Master's Only",
-};
-
-const CATEGORY_CHIP_LABELS = {
-  software_engineering: 'Software Eng',
-  ai_ml: 'AI / ML',
-  data_analytics: 'Data Science',
-  research: 'Research',
-  other: 'Quant / PM / HW',
-};
-
-const TERM_CHIP_LABELS = {
-  summer_2027: 'Summer 2027',
-  winter_spring_2027: 'Winter / Spring 2027',
-  summer_2026: 'Summer 2026',
-  fall_2026: 'Fall 2026',
-};
-
-const REGION_CHIP_LABELS = {
-  north_america: 'US & Canada',
-  us: 'U.S. Only',
-  canada: 'Canada Only',
-  international: 'International',
-};
 
 function buildPageNumbers(currentPage, totalPages) {
   if (totalPages <= 7) {
@@ -167,6 +150,16 @@ function App() {
   const [featuredCompanies, setFeaturedCompanies] = useState([]);
   const [stats, setStats] = useState(null);
   const [theme, toggleTheme] = useDarkMode();
+  const [lang, setLang] = useLanguage();
+  const t = UI_TEXT[lang] || UI_TEXT.en;
+  const stageLabels = STAGE_LABELS[lang] || STAGE_LABELS.en;
+  const degreeChipLabels = DEGREE_CHIP_LABELS[lang] || DEGREE_CHIP_LABELS.en;
+  const categoryChipLabels = CATEGORY_LABELS[lang] || CATEGORY_LABELS.en;
+  const termChipLabels = TERM_CHIP_LABELS[lang] || TERM_CHIP_LABELS.en;
+  const regionChipLabels = REGION_LABELS[lang] || REGION_LABELS.en;
+  const jobTypeLabels = JOB_TYPE_LABELS[lang] || JOB_TYPE_LABELS.en;
+  const visaCopyMap = VISA_TEXT[lang] || VISA_TEXT.en;
+  const locDisplayMap = LOCATION_FILTER_DISPLAY[lang] || LOCATION_FILTER_DISPLAY.en;
   const [trackerTab, setTrackerTab] = useState('all'); // 'all' | 'saved' | 'applied'
   const [appliedStageFilter, setAppliedStageFilter] = useState('all');
   const [trackerSearch, setTrackerSearch] = useState('');
@@ -354,7 +347,7 @@ function App() {
         setBackfilledCount(extraFetched);
       } catch (err) {
         console.error(err);
-        setError('Unable to fetch internship data. Please check your connection and try again.');
+        setError('FETCH_ERROR');
       } finally {
         setLoading(false);
       }
@@ -388,9 +381,10 @@ function App() {
     fetchFeatured();
   }, []);
 
-  // Sync filters and search to URL query parameters + fetch data
+  // Sync filters, language and search to URL query parameters + fetch data
   useEffect(() => {
     const sp = new URLSearchParams();
+    if (lang === 'zh') sp.set('lang', 'zh');
     if (searchQuery) sp.set('q', searchQuery);
     if (page > 1) sp.set('page', String(page));
     if (pageSize !== 24) sp.set('per_page', String(pageSize));
@@ -419,7 +413,7 @@ function App() {
     window.history.replaceState(null, '', nextUrl);
 
     fetchInternships(searchQuery, page, pageSize, selectedSource, filters, sortBy, hideApplied);
-  }, [page, pageSize, viewMode, searchQuery, selectedSource, filters, sortBy, hideApplied, fetchInternships]);
+  }, [lang, page, pageSize, viewMode, searchQuery, selectedSource, filters, sortBy, hideApplied, fetchInternships]);
 
   const handleSearch = (query) => {
     setSearchQuery(query);
@@ -481,7 +475,7 @@ function App() {
 
   const handleMuteCompany = (companyName) => {
     muteCompany(companyName);
-    showToast(`Muted "${companyName}". Click its chip above the list anytime to restore.`, 'info');
+    showToast(t.toastMuted(getCompanyFullTitle(companyName, lang)), 'info');
   };
 
   const handleReportClosed = async (internship) => {
@@ -492,9 +486,12 @@ function App() {
         reason: 'no_longer_available',
         verify_live: true,
       });
-      showToast(resp.data?.message || 'Reported closed and hidden from your view.', 'success');
+      showToast(
+        lang === 'zh' ? t.toastReportedFallback : resp.data?.message || t.toastReportedFallback,
+        'success'
+      );
     } catch {
-      showToast('Hidden from your view locally. Thank you for reporting this expired posting!', 'info');
+      showToast(t.toastReportedLocal, 'info');
     }
   };
 
@@ -507,7 +504,7 @@ function App() {
       view_mode: viewMode,
       page_size: pageSize,
     });
-    showToast(`Exported backup (${savedCount} saved, ${appliedCount} applied, notes & deadlines).`, 'success');
+    showToast(t.toastBackupExported(savedCount, appliedCount), 'success');
   };
 
   const handleImportJsonFile = (event) => {
@@ -540,11 +537,11 @@ function App() {
           }));
         }
         showToast(
-          `Restored backup: ${summary.importedSavedCount} saved & ${summary.importedAppliedCount} applied roles synced.`,
+          t.toastBackupRestored(summary.importedSavedCount, summary.importedAppliedCount),
           'success'
         );
       } catch (err) {
-        showToast(err.message || 'Could not parse backup JSON file.', 'error');
+        showToast(lang === 'zh' ? t.toastBackupParseError : err.message || t.toastBackupParseError, 'error');
       } finally {
         if (importInputRef.current) importInputRef.current.value = '';
       }
@@ -559,10 +556,7 @@ function App() {
     batch.forEach((job) => {
       if (job.url) window.open(job.url, '_blank', 'noopener,noreferrer');
     });
-    showToast(
-      `Opened ${batch.length} saved application ${batch.length === 1 ? 'tab' : 'tabs'} — mark each as Applied once submitted!`,
-      'success'
-    );
+    showToast(t.toastBatchOpened(batch.length), 'success');
   };
 
   // Build Active Filter Chips (including individual removable multi-skill chips)
@@ -570,42 +564,42 @@ function App() {
   if (searchQuery) {
     activeFilterChips.push({
       id: 'q',
-      label: `Search: "${searchQuery}"`,
+      label: `${t.chipSearch}: "${searchQuery}"`,
       onRemove: () => handleSearch(''),
     });
   }
   if (filters.company) {
     activeFilterChips.push({
       id: 'company',
-      label: `Company: ${filters.company}`,
+      label: `${t.chipCompany}: ${formatCompanyName(filters.company, lang, false)}`,
       onRemove: () => handleFilterChange({ company: '' }),
     });
   }
   if (filters.region) {
     activeFilterChips.push({
       id: 'region',
-      label: `Region: ${REGION_CHIP_LABELS[filters.region] || filters.region}`,
+      label: `${t.chipRegion}: ${regionChipLabels[filters.region] || filters.region}`,
       onRemove: () => handleFilterChange({ region: '' }),
     });
   }
   if (filters.degree_level) {
     activeFilterChips.push({
       id: 'degree',
-      label: `Degree: ${DEGREE_CHIP_LABELS[filters.degree_level] || filters.degree_level}`,
+      label: `${t.chipDegree}: ${degreeChipLabels[filters.degree_level] || filters.degree_level}`,
       onRemove: () => handleFilterChange({ degree_level: '' }),
     });
   }
   if (filters.location) {
     activeFilterChips.push({
       id: 'location',
-      label: `Location: ${filters.location === 'San Francisco' ? 'SF Bay Area' : filters.location}`,
+      label: `${t.chipLocation}: ${locDisplayMap[filters.location] || filters.location}`,
       onRemove: () => handleFilterChange({ location: '' }),
     });
   }
   if (filters.role_category) {
     activeFilterChips.push({
       id: 'cat',
-      label: `Category: ${CATEGORY_CHIP_LABELS[filters.role_category] || filters.role_category}`,
+      label: `${t.chipCategory}: ${categoryChipLabels[filters.role_category] || filters.role_category}`,
       onRemove: () => handleFilterChange({ role_category: '' }),
     });
   }
@@ -617,7 +611,7 @@ function App() {
     skillParts.forEach((sk) => {
       activeFilterChips.push({
         id: `skill-${sk}`,
-        label: `Skill: ${sk}`,
+        label: `${t.chipSkill}: ${sk}`,
         onRemove: () => {
           const remaining = skillParts.filter((item) => item.toLowerCase() !== sk.toLowerCase());
           handleFilterChange({ skill: remaining.join(',') });
@@ -628,82 +622,86 @@ function App() {
   if (filters.h1b_history) {
     activeFilterChips.push({
       id: 'h1b',
-      label: 'H-1B Active Sponsors',
+      label: t.chipH1bActive,
       onRemove: () => handleFilterChange({ h1b_history: '' }),
     });
   }
   if (filters.exclude_restricted) {
     activeFilterChips.push({
       id: 'no_citizen',
-      label: 'Hide U.S. Citizen / Clearance',
+      label: t.chipHideCitizen,
       onRemove: () => handleFilterChange({ exclude_restricted: false }),
     });
   }
   if (filters.exclude_defense) {
     activeFilterChips.push({
       id: 'no_defense',
-      label: 'Hide Defense / ITAR',
+      label: t.chipHideDefense,
       onRemove: () => handleFilterChange({ exclude_defense: false }),
     });
   }
   if (filters.visa_status) {
+    const visaLabel =
+      filters.visa_status === 'open_to_international'
+        ? t.f1Friendly
+        : visaCopyMap[filters.visa_status]?.label || filters.visa_status.replaceAll('_', ' ');
     activeFilterChips.push({
       id: 'visa',
-      label: `Visa: ${filters.visa_status.replaceAll('_', ' ')}`,
+      label: `${t.chipVisa}: ${visaLabel}`,
       onRemove: () => handleFilterChange({ visa_status: '' }),
     });
   }
   if (filters.min_hourly) {
     activeFilterChips.push({
       id: 'min_hr',
-      label: `Pay: $${filters.min_hourly}+/hr`,
+      label: `${t.chipPay}: $${filters.min_hourly}+${t.hrUnit}`,
       onRemove: () => handleFilterChange({ min_hourly: null }),
     });
   } else if (filters.high_salary) {
     activeFilterChips.push({
       id: 'sal',
-      label: 'Verified Pay Only',
+      label: t.chipVerifiedPay,
       onRemove: () => handleFilterChange({ high_salary: false }),
     });
   }
   if (filters.source_type) {
     activeFilterChips.push({
       id: 'src_type',
-      label: 'Official API & ATS',
+      label: t.chipOfficialAts,
       onRemove: () => handleFilterChange({ source_type: '' }),
     });
   }
   if (filters.term) {
     activeFilterChips.push({
       id: 'term',
-      label: `Season: ${TERM_CHIP_LABELS[filters.term] || filters.term}`,
+      label: `${t.chipSeason}: ${termChipLabels[filters.term] || filters.term}`,
       onRemove: () => handleFilterChange({ term: '' }),
     });
   }
   if (filters.job_type) {
     activeFilterChips.push({
       id: 'job_type',
-      label: `Type: ${filters.job_type}`,
+      label: `${t.chipType}: ${jobTypeLabels[filters.job_type] || filters.job_type}`,
       onRemove: () => handleFilterChange({ job_type: '' }),
     });
   }
   if (filters.since) {
     activeFilterChips.push({
       id: 'since',
-      label: 'Since Last Visit',
+      label: t.sinceLastVisit,
       onRemove: () => handleFilterChange({ since: '' }),
     });
   } else if (filters.days) {
     activeFilterChips.push({
       id: 'days',
-      label: `Last ${filters.days} Days`,
+      label: t.chipLastDays(filters.days),
       onRemove: () => handleFilterChange({ days: null }),
     });
   }
   if (selectedSource) {
     activeFilterChips.push({
       id: 'source',
-      label: `Source: ${selectedSource}`,
+      label: `${t.chipSource}: ${selectedSource}`,
       onRemove: () => setSelectedSource(null),
     });
   }
@@ -724,15 +722,18 @@ function App() {
     const q = trackerSearch.trim().toLowerCase();
     return list.filter((item) => {
       if (urgentDeadlinesOnly) {
-        const ds = getDeadlineStatus(getDeadline(item));
+        const ds = getDeadlineStatus(getDeadline(item), lang);
         if (!ds || (ds.urgency !== 'overdue' && ds.urgency !== 'soon')) return false;
       }
       if (!q) return true;
       const note = (getNote(item) || '').toLowerCase();
       return (
         (item.company || '').toLowerCase().includes(q) ||
+        formatCompanyName(item.company, 'zh', false).toLowerCase().includes(q) ||
         (item.role || '').toLowerCase().includes(q) ||
+        (item.role_zh || '').toLowerCase().includes(q) ||
         (item.location || '').toLowerCase().includes(q) ||
+        (item.location_zh || '').toLowerCase().includes(q) ||
         note.includes(q)
       );
     });
@@ -791,14 +792,45 @@ function App() {
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             <span className="text-xs font-medium text-stone-500 dark:text-stone-400 hidden md:inline-flex items-center gap-1.5 bg-[#F5F3EE] dark:bg-[#1F1E1C] px-2.5 py-1 rounded-lg border border-[#E7E5E0] dark:border-[#322F2B]">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-              2027 Season
+              {t.seasonBadge}
             </span>
+
+            {/* EN / 中文 Segmented Language Toggle */}
+            <div
+              className="inline-flex items-center rounded-lg bg-[#F5F3EE] dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] p-0.5 text-[11px] font-semibold"
+              role="group"
+              aria-label="Language"
+              title={t.switchLangTitle}
+            >
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                  lang === 'en'
+                    ? 'bg-stone-900 text-[#FAF9F6] dark:bg-[#F5F3EE] dark:text-[#161514]'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('zh')}
+                className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                  lang === 'zh'
+                    ? 'bg-stone-900 text-[#FAF9F6] dark:bg-[#F5F3EE] dark:text-[#161514]'
+                    : 'text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
+                }`}
+              >
+                中文
+              </button>
+            </div>
 
             <button
               type="button"
               onClick={() => setRssModalOpen(true)}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-stone-600 dark:text-stone-300 bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
-              title="Real-Time RSS 2.0 Feed for Discord, Slack, or RSS Readers"
+              title={t.rssButtonTitle}
             >
               <Rss className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">RSS</span>
@@ -809,7 +841,7 @@ function App() {
               target="_blank"
               rel="noopener noreferrer"
               className="p-2 rounded-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white hover:bg-[#F5F3EE] dark:hover:bg-[#1F1E1C] transition-colors cursor-pointer"
-              title="GitHub Repository"
+              title={t.githubTitle}
             >
               <Github className="w-4.5 h-4.5" />
             </a>
@@ -817,7 +849,8 @@ function App() {
             <button
               onClick={toggleTheme}
               className="p-2 rounded-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white hover:bg-[#F5F3EE] dark:hover:bg-[#1F1E1C] transition-colors cursor-pointer"
-              aria-label="Toggle Dark Mode"
+              aria-label={t.toggleDarkMode}
+              title={t.toggleDarkMode}
             >
               {theme === 'dark' ? <Sun className="w-4.5 h-4.5" /> : <Moon className="w-4.5 h-4.5" />}
             </button>
@@ -854,22 +887,23 @@ function App() {
         <div className="mb-6 pt-1 max-w-3xl">
           <div className="inline-flex items-center gap-2 text-xs font-medium text-stone-500 dark:text-stone-400 mb-2">
             <span className="w-1.5 h-1.5 rounded-full bg-orange-700 dark:bg-orange-500" />
-            <span>Direct ATS Feeds · Verbatim JD Evidence · Zero Fabricated Scores</span>
+            <span>{t.heroEyebrow}</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-bold text-stone-900 dark:text-[#F5F3EE] tracking-tight leading-tight mb-2 [text-wrap:balance]">
-            Verified North America Tech Internships
+            {t.heroTitle}
           </h2>
           <p className="text-sm sm:text-[15px] text-stone-600 dark:text-stone-400 leading-relaxed max-w-2xl">
-            Auditable real-time radar across Tech, AI, and Quant. Transparent compensation, degree requirements, and USCIS H-1B context — without ads or login walls.
+            {t.heroSubtitle}
           </p>
         </div>
 
         {/* 1. Live Stats Banner */}
-        <LiveStatsBanner stats={stats} loading={!stats} />
+        <LiveStatsBanner stats={stats} loading={!stats} lang={lang} />
 
         {/* 1b. Collapsible Season Market Insights Panel */}
         <MarketInsightsPanel
           apiUrl={API_URL}
+          lang={lang}
           onSelectCompany={(companyName) => handleSelectCompany(companyName)}
           onSelectSkill={(skillName) => {
             setTrackerTab('all');
@@ -881,7 +915,7 @@ function App() {
         {featuredCompanies.length > 0 && (
           <div className="mb-5">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2 px-0.5">
-              Top Active Hiring Employers · Click to filter openings
+              {t.topEmployersHeading}
             </div>
             <div className="employer-marquee-viewport relative overflow-hidden">
               <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-14 z-10 bg-gradient-to-r from-[#FAF9F6] dark:from-[#161514] to-transparent" />
@@ -896,6 +930,10 @@ function App() {
                   >
                     {featuredCompanies.map((emp) => {
                       const isSelected = filters.company.toLowerCase() === emp.company.toLowerCase();
+                      const shortEmpName =
+                        lang === 'zh'
+                          ? formatCompanyName(emp.company, 'zh', true)
+                          : emp.company.split(' ')[0];
                       return (
                         <button
                           key={`${dupIdx}-${emp.company}`}
@@ -905,7 +943,7 @@ function App() {
                           className={`flex flex-col items-center gap-1.5 group transition-all duration-200 cursor-pointer shrink-0 relative ${
                             isSelected ? 'opacity-100' : 'opacity-85 hover:opacity-100'
                           }`}
-                          title={`${emp.company} — ${emp.count} active openings`}
+                          title={`${getCompanyFullTitle(emp.company, lang)} — ${emp.count} ${t.activeOpeningsSuffix}`}
                         >
                           <div
                             className={`w-13 h-13 sm:w-14 sm:h-14 rounded-xl bg-white border flex items-center justify-center p-2.5 transition-all relative ${
@@ -941,7 +979,7 @@ function App() {
                               isSelected ? 'text-orange-700 dark:text-orange-400 font-semibold' : 'text-stone-600 dark:text-stone-400'
                             }`}
                           >
-                            {emp.company.split(' ')[0]}
+                            {shortEmpName}
                           </span>
                         </button>
                       );
@@ -959,6 +997,7 @@ function App() {
           onFilterChange={handleFilterChange}
           filters={filters}
           value={searchQuery}
+          lang={lang}
         />
 
         {/* 4. Quick Filter Navigation Bar */}
@@ -967,6 +1006,7 @@ function App() {
           onFilterChange={handleFilterChange}
           onReset={handleResetFilters}
           previousVisitAt={previousVisitAt}
+          lang={lang}
         />
 
         {/* Active Filter Chips & Muted Companies Strip */}
@@ -995,7 +1035,7 @@ function App() {
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#F5F3EE] dark:bg-[#1F1E1C] text-stone-500 dark:text-stone-400 border border-[#E7E5E0] dark:border-[#322F2B]"
               >
                 <EyeOff className="w-3 h-3 text-stone-400" />
-                <span>Muted: {comp}</span>
+                <span>{t.mutedPrefix}: {formatCompanyName(comp, lang, false)}</span>
                 <button
                   type="button"
                   onClick={() => unmuteCompany(comp)}
@@ -1016,7 +1056,7 @@ function App() {
                 }}
                 className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline px-1.5 cursor-pointer"
               >
-                Clear all
+                {t.clearAll}
               </button>
             )}
           </div>
@@ -1037,7 +1077,7 @@ function App() {
                   : 'bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500'
               }`}
             >
-              All Verified
+              {t.allVerifiedTab}
             </button>
             <button
               type="button"
@@ -1052,7 +1092,7 @@ function App() {
               }`}
             >
               <Bookmark className="w-3.5 h-3.5" />
-              <span className="tabular-nums">Saved ({savedCount})</span>
+              <span className="tabular-nums">{t.savedTab} ({savedCount})</span>
             </button>
             <button
               type="button"
@@ -1067,7 +1107,7 @@ function App() {
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span className="tabular-nums">Applied ({appliedCount})</span>
+              <span className="tabular-nums">{t.appliedTab} ({appliedCount})</span>
             </button>
           </div>
 
@@ -1077,10 +1117,10 @@ function App() {
                 type="button"
                 onClick={handleBatchOpenSaved}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white transition-colors cursor-pointer"
-                title="Open up to 5 unapplied saved postings in new tabs for a focused apply sprint"
+                title={t.openNextTitle}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open Next {Math.min(5, unappliedSavedList.length)}</span>
+                <span>{t.openNextPrefix} {Math.min(5, unappliedSavedList.length)}</span>
               </button>
             )}
 
@@ -1096,28 +1136,28 @@ function App() {
                 type="button"
                 onClick={handleExportJsonBackup}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium border bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
-                title="Download JSON backup of Saved, Applied stages, notes, deadlines & preferences"
+                title={t.backupTitle}
               >
                 <FileJson className="w-3.5 h-3.5" />
-                <span>Backup</span>
+                <span>{t.backupBtn}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => importInputRef.current?.click()}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium border bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
-              title="Restore Saved & Applied tracker progress from a JSON backup file"
+              title={t.restoreTitle}
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>Restore</span>
+              <span>{t.restoreBtn}</span>
             </button>
 
             {trackerTab !== 'all' && displayedInternships.length > 0 && (
               <button
                 type="button"
-                onClick={() => exportJobsToCsv(displayedInternships, `internships-${trackerTab}.csv`, notesMap, deadlinesMap)}
+                onClick={() => exportJobsToCsv(displayedInternships, `internships-${trackerTab}.csv`, notesMap, deadlinesMap, lang)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white dark:bg-[#1F1E1C] text-stone-800 dark:text-stone-200 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 transition-colors cursor-pointer"
-                title="Export tracked roles, notes & deadlines to CSV"
+                title={t.csvTitle}
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>CSV</span>
@@ -1135,7 +1175,7 @@ function App() {
                 }`}
               >
                 <EyeOff className="w-3.5 h-3.5" />
-                <span>{hideApplied ? 'Unapplied Only' : 'Hide Applied'}</span>
+                <span>{hideApplied ? t.unappliedOnly : t.hideApplied}</span>
               </button>
             )}
 
@@ -1148,7 +1188,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                title="Card Grid View"
+                title={t.cardGridView}
                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                   viewMode === 'grid'
                     ? 'bg-stone-900 text-[#FAF9F6] dark:bg-[#F5F3EE] dark:text-[#161514]'
@@ -1160,7 +1200,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
-                title="Compact Table View"
+                title={t.compactTableView}
                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                   viewMode === 'table'
                     ? 'bg-stone-900 text-[#FAF9F6] dark:bg-[#F5F3EE] dark:text-[#161514]'
@@ -1183,10 +1223,10 @@ function App() {
                   aria-label="Sort postings"
                   className="bg-transparent text-stone-700 dark:text-stone-200 font-medium focus:outline-none cursor-pointer"
                 >
-                  <option value="latest">Sort: Newest Discovered</option>
-                  <option value="posted_at">Sort: Employer Posted Date</option>
-                  <option value="highest_salary">Sort: Highest Disclosed Pay</option>
-                  <option value="official_first">Sort: Official API / ATS First</option>
+                  <option value="latest">{t.sortNewest}</option>
+                  <option value="posted_at">{t.sortPostedAt}</option>
+                  <option value="highest_salary">{t.sortHighestSalary}</option>
+                  <option value="official_first">{t.sortOfficialFirst}</option>
                 </select>
               </div>
             )}
@@ -1203,7 +1243,7 @@ function App() {
                   type="text"
                   value={trackerSearch}
                   onChange={(e) => setTrackerSearch(e.target.value)}
-                  placeholder={`Search your ${trackerTab} roles by company, title, city, or personal note...`}
+                  placeholder={t.trackerSearchPlaceholder(trackerTab)}
                   className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-stone-400"
                 />
                 {trackerSearch && (
@@ -1228,7 +1268,7 @@ function App() {
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" />
-                  <span>{urgentDeadlineCount} OA / Interview Due Soon</span>
+                  <span>{urgentDeadlineCount} {t.dueSoonSuffix}</span>
                 </button>
               )}
             </div>
@@ -1236,7 +1276,7 @@ function App() {
             {trackerTab === 'applied' && (
               <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-[#E7E5E0]/80 dark:border-[#322F2B]">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mr-1">
-                  Pipeline
+                  {t.pipelineLabel}
                 </span>
                 <button
                   type="button"
@@ -1247,7 +1287,7 @@ function App() {
                       : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400'
                   }`}
                 >
-                  All ({appliedCount})
+                  {t.allLabel} ({appliedCount})
                 </button>
                 {APPLICATION_STAGES.map((st) => {
                   const cnt = appliedStageCounts[st] || 0;
@@ -1273,7 +1313,7 @@ function App() {
                     >
                       <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-current' : dotColor}`} />
                       <span>
-                        {st} ({cnt})
+                        {stageLabels[st] || st} ({cnt})
                       </span>
                     </button>
                   );
@@ -1289,13 +1329,15 @@ function App() {
             <div className="bg-white dark:bg-[#1F1E1C] p-3 rounded-full mb-4 border border-[#E7E5E0] dark:border-[#322F2B]">
               <AlertCircle className="w-7 h-7 text-red-600 dark:text-red-400" />
             </div>
-            <h3 className="text-lg font-bold text-stone-900 dark:text-[#F5F3EE]">Unable to Load Postings</h3>
-            <p className="text-stone-500 dark:text-stone-400 mt-1 max-w-md text-sm">{error}</p>
+            <h3 className="text-lg font-bold text-stone-900 dark:text-[#F5F3EE]">{t.unableToLoad}</h3>
+            <p className="text-stone-500 dark:text-stone-400 mt-1 max-w-md text-sm">
+              {error === 'FETCH_ERROR' ? t.fetchErrorMsg : error}
+            </p>
             <button
               onClick={() => fetchInternships(searchQuery, page, pageSize, selectedSource, filters, sortBy, hideApplied)}
               className="mt-4 px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
             >
-              Retry
+              {t.retryBtn}
             </button>
           </div>
         ) : (
@@ -1315,22 +1357,22 @@ function App() {
                 <h3 className="text-lg font-bold text-stone-900 dark:text-[#F5F3EE]">
                   {trackerTab === 'saved'
                     ? trackerSearch
-                      ? 'No Saved Roles Match Your Search'
-                      : 'No Saved Roles Yet'
+                      ? t.noSavedMatch
+                      : t.noSavedYet
                     : trackerTab === 'applied'
-                    ? 'No Matching Applied Roles'
+                    ? t.noAppliedMatch
                     : hideApplied && hiddenAppliedOnView > 0
-                    ? `All ${hiddenAppliedOnView} Roles on This Page Are Applied`
-                    : 'No Matching Roles Found'}
+                    ? t.allAppliedOnPage(hiddenAppliedOnView)
+                    : t.noMatchingRoles}
                 </h3>
                 <p className="text-stone-500 dark:text-stone-400 text-sm mt-1 mb-4">
                   {trackerTab === 'all'
                     ? hideApplied && hiddenAppliedOnView > 0
-                      ? 'Great grind! Turn off Hide Applied or jump to the next page to see more roles.'
-                      : 'Try removing a filter chip above, adjusting your degree level, or clearing filters.'
+                      ? t.allAppliedHint
+                      : t.noMatchingHint
                     : trackerSearch || urgentDeadlinesOnly
-                    ? 'Clear the tracker search or deadline filter to view all tracked roles.'
-                    : 'Use the bookmark or Applied buttons on any role to track your applications locally — or click Restore to import a JSON backup.'}
+                    ? t.clearTrackerHint
+                    : t.emptyTrackerHint}
                 </p>
                 <div className="flex items-center justify-center gap-2 flex-wrap">
                   {trackerTab !== 'all' && (trackerSearch || urgentDeadlinesOnly) ? (
@@ -1341,14 +1383,14 @@ function App() {
                       }}
                       className="px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                     >
-                      Clear Tracker Filter
+                      {t.clearTrackerFilterBtn}
                     </button>
                   ) : trackerTab === 'all' && hideApplied && hiddenAppliedOnView > 0 ? (
                     <button
                       onClick={() => setHideApplied(false)}
                       className="px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                     >
-                      Show Applied Roles
+                      {t.showAppliedRolesBtn}
                     </button>
                   ) : (
                     <button
@@ -1361,7 +1403,7 @@ function App() {
                       }}
                       className="px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                     >
-                      {trackerTab !== 'all' ? 'Back to All Verified' : 'Reset All Filters'}
+                      {trackerTab !== 'all' ? t.backToAllVerifiedBtn : t.resetAllFiltersBtn}
                     </button>
                   )}
                 </div>
@@ -1372,20 +1414,32 @@ function App() {
                   <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400 px-0.5">
                     <div className="flex items-center gap-2 flex-wrap tabular-nums">
                       <span>
-                        Showing{' '}
-                        <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">
-                          {(page - 1) * pageSize + 1}–{Math.min((page - 1) * pageSize + displayedInternships.length, total)}
-                        </span>{' '}
-                        of <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">{total.toLocaleString()}</span> verified openings
+                        {lang === 'zh' ? (
+                          <>
+                            当前显示第{' '}
+                            <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">
+                              {(page - 1) * pageSize + 1}–{Math.min((page - 1) * pageSize + displayedInternships.length, total)}
+                            </span>{' '}
+                            条，共 <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">{total.toLocaleString()}</span> 个核验在招岗位
+                          </>
+                        ) : (
+                          <>
+                            Showing{' '}
+                            <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">
+                              {(page - 1) * pageSize + 1}–{Math.min((page - 1) * pageSize + displayedInternships.length, total)}
+                            </span>{' '}
+                            of <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">{total.toLocaleString()}</span> verified openings
+                          </>
+                        )}
                       </span>
                       {hideApplied && hiddenAppliedOnView > 0 && (
                         <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#F5F3EE] dark:bg-[#282623] text-stone-600 dark:text-stone-300 border border-[#E7E5E0] dark:border-[#322F2B]">
-                          Hidden {hiddenAppliedOnView} applied{backfilledCount > 0 ? ' · auto-filled' : ''}
+                          {t.hiddenAppliedBadge(hiddenAppliedOnView, backfilledCount > 0)}
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 text-xs">
-                      <span className="text-stone-400 dark:text-stone-500">Per page</span>
+                      <span className="text-stone-400 dark:text-stone-500">{t.perPage}</span>
                       {[24, 48].map((sz) => (
                         <button
                           key={sz}
@@ -1411,6 +1465,7 @@ function App() {
                 {viewMode === 'table' ? (
                   <InternshipTable
                     internships={displayedInternships}
+                    lang={lang}
                     isSaved={isSaved}
                     isApplied={isApplied}
                     isNew={trackerTab === 'all' ? isNewSinceLastVisit : null}
@@ -1430,6 +1485,7 @@ function App() {
                       <InternshipCard
                         key={getJobKey(internship)}
                         internship={internship}
+                        lang={lang}
                         isSaved={isSaved(internship)}
                         isApplied={isApplied(internship)}
                         isNew={trackerTab === 'all' && isNewSinceLastVisit(internship)}
@@ -1457,7 +1513,7 @@ function App() {
                         onClick={() => handlePageChange(page - 1)}
                         disabled={page === 1}
                         className="p-2 rounded-xl border border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] text-stone-700 dark:text-stone-300 hover:border-stone-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                        title="Previous Page"
+                        title={t.prevPage}
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
@@ -1487,14 +1543,14 @@ function App() {
                         onClick={() => handlePageChange(page + 1)}
                         disabled={page >= totalPages}
                         className="p-2 rounded-xl border border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] text-stone-700 dark:text-stone-300 hover:border-stone-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                        title="Next Page"
+                        title={t.nextPage}
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
                     {hideApplied && hiddenAppliedOnView > 0 && (
                       <div className="text-xs text-stone-400 dark:text-stone-500">
-                        {hiddenAppliedOnView} already-applied {hiddenAppliedOnView === 1 ? 'role' : 'roles'} hidden in this view
+                        {t.hiddenAppliedFooter(hiddenAppliedOnView)}
                       </div>
                     )}
                   </div>
@@ -1505,7 +1561,7 @@ function App() {
         )}
 
         {/* 5. Email Subscription & RSS Real-Time Digest Section */}
-        <EmailSubscription apiUrl={API_URL} onOpenRss={() => setRssModalOpen(true)} />
+        <EmailSubscription apiUrl={API_URL} onOpenRss={() => setRssModalOpen(true)} lang={lang} />
       </main>
 
       {/* Floating Back-to-Top Button */}
@@ -1513,8 +1569,8 @@ function App() {
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-          aria-label="Back to top"
-          title="Back to top"
+          aria-label={t.backToTop}
+          title={t.backToTop}
           className="fixed bottom-6 right-6 z-40 p-3 rounded-xl bg-stone-900 dark:bg-[#F5F3EE] text-[#FAF9F6] dark:text-[#161514] shadow-md hover:opacity-90 transition-opacity cursor-pointer"
         >
           <ArrowUp className="w-4.5 h-4.5" />
@@ -1528,6 +1584,7 @@ function App() {
         apiUrl={API_URL}
         filters={filters}
         searchQuery={searchQuery}
+        lang={lang}
       />
 
       {/* Footer */}
@@ -1537,10 +1594,10 @@ function App() {
             <span className="w-2 h-2 rounded-full bg-orange-700 dark:bg-orange-500" />
             <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">InternPing</span>
             <span className="text-stone-400">实习雷达</span>
-            <span>· Verified openings, verbatim evidence, zero fluff.</span>
+            <span>{t.footerTagline}</span>
           </div>
           <div>
-            <span>Synced daily across Tech, AI &amp; Quant · Cloudflare Workers &amp; D1</span>
+            <span>{t.footerRight}</span>
           </div>
         </div>
       </footer>

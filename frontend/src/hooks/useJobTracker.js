@@ -1,4 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
+import {
+  getJobRole,
+  getJobLocation,
+  formatCompanyName,
+  formatSalaryLocalized,
+  DEGREE_CHIP_LABELS,
+  STAGE_LABELS,
+} from '../i18n';
 
 const SAVED_STORAGE_KEY = 'ia_saved_jobs_v1';
 const APPLIED_STORAGE_KEY = 'ia_applied_jobs_v1';
@@ -12,7 +20,7 @@ export function getJobKey(internship) {
   return internship.canonical_key || internship.url || String(internship.id);
 }
 
-export function getDeadlineStatus(dateStr) {
+export function getDeadlineStatus(dateStr, lang = 'en') {
   if (!dateStr) return null;
   const parts = String(dateStr).split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
@@ -20,7 +28,20 @@ export function getDeadlineStatus(dateStr) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
-  const formatted = target.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const formatted = target.toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' });
+
+  if (lang === 'zh') {
+    if (diffDays < 0) {
+      return { label: `已逾期 ${Math.abs(diffDays)} 天 (${formatted})`, urgency: 'overdue', diffDays };
+    }
+    if (diffDays === 0) {
+      return { label: `今日截止 (${formatted})`, urgency: 'overdue', diffDays };
+    }
+    if (diffDays <= 3) {
+      return { label: `${diffDays} 天后截止 (${formatted})`, urgency: 'soon', diffDays };
+    }
+    return { label: `截止 ${formatted}`, urgency: 'upcoming', diffDays };
+  }
 
   if (diffDays < 0) {
     return { label: `Overdue ${Math.abs(diffDays)}d (${formatted})`, urgency: 'overdue', diffDays };
@@ -34,15 +55,21 @@ export function getDeadlineStatus(dateStr) {
   return { label: `Due ${formatted}`, urgency: 'upcoming', diffDays };
 }
 
-export function formatShareSnippet(internship) {
+export function formatShareSnippet(internship, lang = 'en') {
   if (!internship) return '';
-  const loc = String(internship.location || 'United States')
+  const loc = String(getJobLocation(internship, lang))
     .split(';')[0]
     .trim();
-  const parts = [`[${internship.company}] ${internship.role} (${loc})`];
-  if (internship.salary) parts.push(internship.salary);
-  if (internship.degree_level) parts.push(`Degree: ${internship.degree_level.toUpperCase()}`);
-  parts.push(`Apply: ${internship.url}`);
+  const comp = formatCompanyName(internship.company, lang, false);
+  const role = getJobRole(internship, lang);
+  const sal = formatSalaryLocalized(internship.salary, lang);
+  const parts = [`[${comp}] ${role} (${loc})`];
+  if (sal) parts.push(sal);
+  if (internship.degree_level) {
+    const degMap = DEGREE_CHIP_LABELS[lang] || DEGREE_CHIP_LABELS.en;
+    parts.push(`${lang === 'zh' ? '学历' : 'Degree'}: ${degMap[internship.degree_level] || internship.degree_level.toUpperCase()}`);
+  }
+  parts.push(`${lang === 'zh' ? '投递' : 'Apply'}: ${internship.url}`);
   return parts.join(' • ');
 }
 
@@ -59,46 +86,41 @@ export function exportJobsToCsv(
   jobs,
   filename = 'internships-tracker.csv',
   notesMap = {},
-  deadlinesMap = {}
+  deadlinesMap = {},
+  lang = 'en'
 ) {
   if (!jobs || jobs.length === 0) return;
+  const isZh = lang === 'zh';
   const escapeCsv = (val) => {
     const str = String(val ?? '').replace(/\r?\n/g, ' ');
     return `"${str.replace(/"/g, '""')}"`;
   };
-  const headers = [
-    'Company',
-    'Role',
-    'Location',
-    'Job Type',
-    'Degree Level',
-    'Salary',
-    'Visa Status',
-    'Stage',
-    'Next Deadline',
-    'Personal Note',
-    'Apply URL',
-  ];
+  const headers = isZh
+    ? ['公司', '职位', '地点', '岗位类型', '学历要求', '薪资', '签证状态', '投递阶段', '截止日期', '个人备注', '投递链接']
+    : ['Company', 'Role', 'Location', 'Job Type', 'Degree Level', 'Salary', 'Visa Status', 'Stage', 'Next Deadline', 'Personal Note', 'Apply URL'];
+  const stageLabels = STAGE_LABELS[lang] || STAGE_LABELS.en;
   const rows = jobs.map((job) => {
     const key = getJobKey(job);
     const note = (notesMap && notesMap[key]) || '';
     const deadline = (deadlinesMap && deadlinesMap[key]) || '';
+    const rawStage = job.stage || (isZh ? '已收藏' : 'Saved');
     return [
-      escapeCsv(job.company),
-      escapeCsv(job.role),
-      escapeCsv(job.location),
+      escapeCsv(formatCompanyName(job.company, lang, false)),
+      escapeCsv(getJobRole(job, lang)),
+      escapeCsv(getJobLocation(job, lang)),
       escapeCsv(job.job_type),
       escapeCsv(job.degree_level || ''),
-      escapeCsv(job.salary),
+      escapeCsv(formatSalaryLocalized(job.salary, lang)),
       escapeCsv(job.visa_status),
-      escapeCsv(job.stage || 'Saved'),
+      escapeCsv(stageLabels[rawStage] || rawStage),
       escapeCsv(deadline),
       escapeCsv(note),
       escapeCsv(job.url),
     ].join(',');
   });
 
-  const csvContent = [headers.join(','), ...rows].join('\n');
+  const bom = isZh ? '\uFEFF' : '';
+  const csvContent = bom + [headers.join(','), ...rows].join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

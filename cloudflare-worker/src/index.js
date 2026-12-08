@@ -33,6 +33,55 @@ const DEGREE_DISPLAY_LABELS = {
   bs_ms_phd: "BS / MS / PhD",
 };
 
+const DEGREE_DISPLAY_LABELS_ZH = {
+  underclassmen: "大一/大二",
+  bachelors: "本科",
+  masters: "硕士",
+  phd: "博士",
+  bs_ms: "本科 / 硕士",
+  ms_phd: "硕士 / 博士",
+  bs_ms_phd: "本 / 硕 / 博",
+};
+
+const COMPANY_ZH_ALIASES = {
+  "微软": "Microsoft",
+  "谷歌": "Google",
+  "苹果": "Apple",
+  "亚马逊": "Amazon",
+  "英伟达": "NVIDIA",
+  "高盛": "Goldman Sachs",
+  "摩根士丹利": "Morgan Stanley",
+  "摩根大通": "JPMorgan",
+  "字节跳动": "ByteDance",
+  "字节": "ByteDance",
+  "特斯拉": "Tesla",
+  "高通": "Qualcomm",
+  "英特尔": "Intel",
+  "甲骨文": "Oracle",
+  "奈飞": "Netflix",
+  "沃尔玛": "Walmart",
+  "花旗": "Citi",
+  "美国银行": "Bank of America",
+  "德意志银行": "Deutsche Bank",
+  "巴克莱": "Barclays",
+  "贝莱德": "BlackRock",
+  "波音": "Boeing",
+  "洛克希德": "Lockheed",
+  "思科": "Cisco",
+  "优步": "Uber",
+  "爱彼迎": "Airbnb",
+  "贝宝": "PayPal",
+  "领英": "LinkedIn",
+  "西门子": "Siemens",
+  "博世": "Bosch",
+  "索尼": "Sony",
+  "三星": "Samsung",
+  "第一资本": "Capital One",
+  "简街": "Jane Street",
+  "城堡": "Citadel",
+  "量化": "Quant",
+};
+
 const METRO_LOCATION_ALIASES = {
   remote: ["Remote", "Work from Home", "WFH", "Anywhere"],
   "san francisco": [
@@ -369,11 +418,21 @@ function buildFilterWhere(params) {
 
   const search = params.get("search");
   if (search && search.trim()) {
-    const pat = `%${search.trim()}%`;
-    clauses.push(
-      "(company LIKE ? OR role LIKE ? OR industry LIKE ? OR location LIKE ? OR required_skills LIKE ? OR preferred_skills LIKE ?)"
-    );
-    binds.push(pat, pat, pat, pat, pat, pat);
+    const rawTerm = search.trim();
+    const pat = `%${rawTerm}%`;
+    const aliasCompany = COMPANY_ZH_ALIASES[rawTerm];
+    if (aliasCompany) {
+      const aliasPat = `%${aliasCompany}%`;
+      clauses.push(
+        "(company LIKE ? OR company LIKE ? OR role LIKE ? OR role_zh LIKE ? OR industry LIKE ? OR location LIKE ? OR location_zh LIKE ? OR required_skills LIKE ? OR preferred_skills LIKE ?)"
+      );
+      binds.push(pat, aliasPat, pat, pat, pat, pat, pat, pat, pat);
+    } else {
+      clauses.push(
+        "(company LIKE ? OR role LIKE ? OR role_zh LIKE ? OR industry LIKE ? OR location LIKE ? OR location_zh LIKE ? OR required_skills LIKE ? OR preferred_skills LIKE ?)"
+      );
+      binds.push(pat, pat, pat, pat, pat, pat, pat, pat);
+    }
   }
 
   return {
@@ -410,8 +469,9 @@ function summarizePay(vals) {
   };
 }
 
-function generateDigestHtml(internships) {
-  const currentDate = new Date().toLocaleDateString("en-US", {
+function generateDigestHtml(internships, lang = "en") {
+  const isZh = lang === "zh";
+  const currentDate = new Date().toLocaleDateString(isZh ? "zh-CN" : "en-US", {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -421,44 +481,51 @@ function generateDigestHtml(internships) {
     .map((item) => {
       const visaLabel =
         item.visa_status === "sponsorship_explicitly_supported"
-          ? `<span style="color:#166534;font-weight:600;">● Sponsor OK</span>`
+          ? `<span style="color:#166534;font-weight:600;">● ${isZh ? "支持签证赞助" : "Sponsor OK"}</span>`
           : item.visa_status === "explicitly_restricted"
-          ? `<span style="color:#b91c1c;font-weight:600;">● U.S. Citizen / No Sponsor</span>`
-          : `<span style="color:#78716c;">Visa Unstated</span>`;
-      const salaryText = item.salary ? ` · <strong style="color:#1c1917;">${htmlEscape(item.salary)}</strong>` : "";
+          ? `<span style="color:#b91c1c;font-weight:600;">● ${isZh ? "限美籍 / 不赞助签证" : "U.S. Citizen / No Sponsor"}</span>`
+          : `<span style="color:#78716c;">${isZh ? "JD 未提及签证" : "Visa Unstated"}</span>`;
+      const rawSal = item.salary || "";
+      const localizedSal = isZh
+        ? rawSal.replace(/\/hr\b/gi, "/小时").replace(/\/mo\b/gi, "/月").replace(/\/yr\b/gi, "/年")
+        : rawSal;
+      const salaryText = localizedSal ? ` · <strong style="color:#1c1917;">${htmlEscape(localizedSal)}</strong>` : "";
+      const degMap = isZh ? DEGREE_DISPLAY_LABELS_ZH : DEGREE_DISPLAY_LABELS;
       const degText = item.degree_level
-        ? `<span style="background:#f5f3ee;border:1px solid #e7e5e0;color:#57534e;padding:2px 6px;border-radius:6px;font-size:11px;margin-right:6px;">${htmlEscape(DEGREE_DISPLAY_LABELS[item.degree_level] || item.degree_level)}</span>`
+        ? `<span style="background:#f5f3ee;border:1px solid #e7e5e0;color:#57534e;padding:2px 6px;border-radius:6px;font-size:11px;margin-right:6px;">${htmlEscape(degMap[item.degree_level] || item.degree_level)}</span>`
         : "";
+      const roleTitle = isZh ? item.role_zh || item.role : item.role;
+      const locText = isZh ? item.location_zh || item.location : item.location;
       return `
         <tr style="border-bottom:1px solid #e7e5e0;">
           <td style="padding:14px 12px;vertical-align:top;">
             <div style="font-size:14px;font-weight:700;color:#1c1917;margin-bottom:4px;">
-              <a href="${htmlEscape(item.url)}" target="_blank" style="color:#1c1917;text-decoration:none;">${htmlEscape(item.role)}</a>
+              <a href="${htmlEscape(item.url)}" target="_blank" style="color:#1c1917;text-decoration:none;">${htmlEscape(roleTitle)}</a>
             </div>
             <div style="font-size:12px;color:#57534e;margin-bottom:6px;">
-              <strong>${htmlEscape(item.company)}</strong> · ${htmlEscape(item.location)}${salaryText}
+              <strong>${htmlEscape(item.company)}</strong> · ${htmlEscape(locText)}${salaryText}
             </div>
             <div style="font-size:11px;">${degText}${visaLabel}</div>
           </td>
           <td style="padding:14px 12px;vertical-align:middle;text-align:right;white-space:nowrap;">
-            <a href="${htmlEscape(item.url)}" target="_blank" style="background:#c2410c;color:#ffffff;font-size:12px;font-weight:600;text-decoration:none;padding:8px 14px;border-radius:10px;display:inline-block;">Apply →</a>
+            <a href="${htmlEscape(item.url)}" target="_blank" style="background:#c2410c;color:#ffffff;font-size:12px;font-weight:600;text-decoration:none;padding:8px 14px;border-radius:10px;display:inline-block;">${isZh ? "去投递 →" : "Apply →"}</a>
           </td>
         </tr>`;
     })
     .join("");
 
   return `<!DOCTYPE html>
-<html>
+<html lang="${isZh ? "zh-CN" : "en"}">
 <head>
   <meta charset="utf-8" />
-  <title>${SITE_NAME} · Weekly Top 20 Internships</title>
+  <title>${SITE_NAME} · ${isZh ? "每周精选 Top 20 实习岗位" : "Weekly Top 20 Internships"}</title>
 </head>
-<body style="font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Roboto,sans-serif;background:#faf9f6;margin:0;padding:24px;color:#1c1917;">
+<body style="font-family:-apple-system,BlinkMacSystemFont,'Inter','PingFang SC','Microsoft YaHei','Segoe UI',Roboto,sans-serif;background:#faf9f6;margin:0;padding:24px;color:#1c1917;">
   <div style="max-width:680px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #e7e5e0;overflow:hidden;">
     <div style="padding:28px 24px;border-bottom:1px solid #e7e5e0;background:#faf9f6;">
       <div style="font-size:12px;font-weight:600;color:#c2410c;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">${SITE_NAME} · 实习雷达</div>
-      <h1 style="margin:0 0 6px 0;font-size:22px;font-weight:700;color:#1c1917;letter-spacing:-0.02em;">Top 20 Verified Tech, AI &amp; Quant Internships</h1>
-      <p style="margin:0;font-size:13px;color:#78716c;">${currentDate} · Direct ATS links, verbatim JD evidence, zero ads</p>
+      <h1 style="margin:0 0 6px 0;font-size:22px;font-weight:700;color:#1c1917;letter-spacing:-0.02em;">${isZh ? "本周最新核验 Top 20 科技、AI 与量化实习" : "Top 20 Verified Tech, AI &amp; Quant Internships"}</h1>
+      <p style="margin:0;font-size:13px;color:#78716c;">${currentDate} · ${isZh ? "官方 ATS 直连 · JD 原文证据链 · 零广告" : "Direct ATS links, verbatim JD evidence, zero ads"}</p>
     </div>
     <div style="padding:4px 12px;">
       <table style="width:100%;border-collapse:collapse;text-align:left;">
@@ -466,7 +533,7 @@ function generateDigestHtml(internships) {
       </table>
     </div>
     <div style="background:#faf9f6;padding:20px 24px;text-align:center;border-top:1px solid #e7e5e0;font-size:12px;color:#78716c;">
-      <p style="margin:0 0 6px 0;">Browse all verified openings on <a href="${SITE_URL}" style="color:#c2410c;font-weight:600;text-decoration:underline;">internping.com</a></p>
+      <p style="margin:0 0 6px 0;">${isZh ? "前往浏览全部已核验在招岗位：" : "Browse all verified openings on "}<a href="${SITE_URL}" style="color:#c2410c;font-weight:600;text-decoration:underline;">internping.com</a></p>
     </div>
   </div>
 </body>
@@ -804,6 +871,7 @@ async function handleApi(request, env, url) {
 
   if (path === "/rss" && request.method === "GET") {
     const params = url.searchParams;
+    const isZh = (params.get("lang") || "").toLowerCase() === "zh";
     const limit = Math.min(100, Math.max(1, Number(params.get("limit") || 50)));
     const { whereSql, binds } = buildFilterWhere(params);
 
@@ -817,17 +885,17 @@ async function handleApi(request, env, url) {
     const filterParts = [];
     if (params.get("role_category")) filterParts.push(params.get("role_category").toUpperCase());
     if (params.get("term")) filterParts.push(params.get("term").replace(/_/g, " "));
-    if (params.get("degree_level")) filterParts.push(DEGREE_DISPLAY_LABELS[params.get("degree_level")] || params.get("degree_level"));
-    if (params.get("skill")) filterParts.push(`Skill: ${params.get("skill")}`);
+    if (params.get("degree_level")) filterParts.push((isZh ? DEGREE_DISPLAY_LABELS_ZH : DEGREE_DISPLAY_LABELS)[params.get("degree_level")] || params.get("degree_level"));
+    if (params.get("skill")) filterParts.push(`${isZh ? "技能" : "Skill"}: ${params.get("skill")}`);
     if (parseBool(params.get("exclude_restricted")) || params.get("visa_status") === "open_to_international") {
-      filterParts.push("F-1 Friendly");
+      filterParts.push(isZh ? "国际生友好" : "F-1 Friendly");
     }
     if (params.get("region")) filterParts.push(params.get("region").replace(/_/g, " ").toUpperCase());
     if (params.get("location")) filterParts.push(params.get("location"));
-    if (params.get("min_hourly")) filterParts.push(`$${params.get("min_hourly")}+/hr`);
-    else if (parseBool(params.get("high_salary"))) filterParts.push("Verified Pay");
+    if (params.get("min_hourly")) filterParts.push(`$${params.get("min_hourly")}+/${isZh ? "小时" : "hr"}`);
+    else if (parseBool(params.get("high_salary"))) filterParts.push(isZh ? "已披露薪资" : "Verified Pay");
 
-    let feedTitle = `${SITE_NAME} — Verified Tech Internships`;
+    let feedTitle = isZh ? `${SITE_NAME} 实习雷达 — 已核验北美科技实习` : `${SITE_NAME} — Verified Tech Internships`;
     if (filterParts.length) feedTitle += ` (${filterParts.join(" · ")})`;
 
     const nowRfc = new Date().toUTCString();
@@ -836,21 +904,31 @@ async function handleApi(request, env, url) {
         const tsStr = job.posted_at || job.first_seen_at;
         const pubDate = tsStr ? new Date(tsStr.endsWith("Z") || tsStr.includes("+") ? tsStr : `${tsStr}Z`).toUTCString() : nowRfc;
         const h1b = job.h1b_tier && H1B_META[job.h1b_tier] ? H1B_META[job.h1b_tier] : null;
-        const desc = [
-          `Company: ${job.company}`,
-          `Role: ${job.role}`,
-          `Location: ${job.location}`,
-          `Type: ${job.job_type}`,
-        ];
-        if (job.degree_level) desc.push(`Degree: ${DEGREE_DISPLAY_LABELS[job.degree_level] || job.degree_level}`);
-        if (job.salary) desc.push(`Pay: ${job.salary}`);
-        if (job.required_skills) desc.push(`Skills: ${job.required_skills}`);
-        desc.push(`Work Auth (JD): ${job.visa_status}`);
-        if (h1b) desc.push(`Company H-1B Ref: ${h1b.label}`);
-        desc.push(`Source Tier: ${job.source_type}`);
+        const roleOut = isZh ? job.role_zh || job.role : job.role;
+        const locOut = isZh ? job.location_zh || job.location : job.location;
+        const degMap = isZh ? DEGREE_DISPLAY_LABELS_ZH : DEGREE_DISPLAY_LABELS;
+        const desc = isZh
+          ? [
+              `公司: ${job.company}`,
+              `职位: ${roleOut}`,
+              `地点: ${locOut}`,
+              `类型: ${job.job_type}`,
+            ]
+          : [
+              `Company: ${job.company}`,
+              `Role: ${job.role}`,
+              `Location: ${job.location}`,
+              `Type: ${job.job_type}`,
+            ];
+        if (job.degree_level) desc.push(`${isZh ? "学历" : "Degree"}: ${degMap[job.degree_level] || job.degree_level}`);
+        if (job.salary) desc.push(`${isZh ? "薪资" : "Pay"}: ${job.salary}`);
+        if (job.required_skills) desc.push(`${isZh ? "技术栈" : "Skills"}: ${job.required_skills}`);
+        desc.push(`${isZh ? "签证(JD)" : "Work Auth (JD)"}: ${job.visa_status}`);
+        if (h1b) desc.push(`${isZh ? "企业 H-1B 参考" : "Company H-1B Ref"}: ${h1b.label}`);
+        desc.push(`${isZh ? "数据源" : "Source Tier"}: ${job.source_type}`);
 
         return `    <item>
-      <title>${xmlEscape(`[${job.company}] ${job.role} — ${job.location}`)}</title>
+      <title>${xmlEscape(`[${job.company}] ${roleOut} — ${locOut}`)}</title>
       <link>${xmlEscape(job.url)}</link>
       <guid isPermaLink="true">${xmlEscape(job.url)}</guid>
       <pubDate>${xmlEscape(pubDate)}</pubDate>
@@ -865,8 +943,8 @@ async function handleApi(request, env, url) {
   <channel>
     <title>${xmlEscape(feedTitle)}</title>
     <link>${xmlEscape(SITE_URL)}</link>
-    <description>${xmlEscape("Auditable, evidence-backed North America Tech, AI/ML, Quant & Research internships from InternPing.")}</description>
-    <language>en-us</language>
+    <description>${xmlEscape(isZh ? "来自 InternPing 实习雷达的可审计北美科技、AI/ML、量化与科研实习实时订阅源。" : "Auditable, evidence-backed North America Tech, AI/ML, Quant & Research internships from InternPing.")}</description>
+    <language>${isZh ? "zh-cn" : "en-us"}</language>
     <lastBuildDate>${xmlEscape(nowRfc)}</lastBuildDate>
     <atom:link href="${xmlEscape(url.toString())}" rel="self" type="application/rss+xml" />
 ${itemsXml}
@@ -883,6 +961,7 @@ ${itemsXml}
   }
 
   if (path === "/subscribe/preview" && request.method === "GET") {
+    const lang = (url.searchParams.get("lang") || "en").toLowerCase() === "zh" ? "zh" : "en";
     const { results } = await db
       .prepare(
         `SELECT * FROM internship
@@ -890,7 +969,7 @@ ${itemsXml}
          ORDER BY first_seen_at DESC LIMIT 20`
       )
       .all();
-    return new Response(generateDigestHtml(results || []), {
+    return new Response(generateDigestHtml(results || [], lang), {
       status: 200,
       headers: corsHeaders({
         "Content-Type": "text/html; charset=utf-8",

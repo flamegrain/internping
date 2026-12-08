@@ -11,17 +11,18 @@ import {
   Code2,
   ShieldOff,
 } from 'lucide-react';
+import { UI_TEXT } from '../i18n';
 
 const CITIES = [
-  { label: 'All Locations', value: '' },
-  { label: 'Fully Remote (WFH)', value: 'Remote' },
-  { label: 'SF Bay Area (SF / MV / SJ / PA)', value: 'San Francisco' },
-  { label: 'NYC Metro (NYC / Brooklyn / JC)', value: 'New York' },
-  { label: 'Seattle Metro (Seattle / Bellevue)', value: 'Seattle' },
-  { label: 'Austin & Texas (Austin / Dallas / Houston)', value: 'Austin' },
-  { label: 'Boston Metro (Boston / Cambridge)', value: 'Boston' },
-  { label: 'Chicago Metro (IL)', value: 'Chicago' },
-  { label: 'Canada (Toronto / Waterloo / Vancouver)', value: 'Canada' },
+  { label: { en: 'All Locations', zh: '全部地点' }, value: '' },
+  { label: { en: 'Fully Remote (WFH)', zh: '完全远程 (Remote)' }, value: 'Remote' },
+  { label: { en: 'SF Bay Area (SF / MV / SJ / PA)', zh: '旧金山湾区（旧金山 / 山景城 / 圣何塞）' }, value: 'San Francisco' },
+  { label: { en: 'NYC Metro (NYC / Brooklyn / JC)', zh: '纽约都会区（纽约 / 布鲁克林 / 泽西市）' }, value: 'New York' },
+  { label: { en: 'Seattle Metro (Seattle / Bellevue)', zh: '西雅图都会区（西雅图 / 贝尔维尤）' }, value: 'Seattle' },
+  { label: { en: 'Austin & Texas (Austin / Dallas / Houston)', zh: '得州（奥斯汀 / 达拉斯 / 休斯顿）' }, value: 'Austin' },
+  { label: { en: 'Boston Metro (Boston / Cambridge)', zh: '波士顿都会区（波士顿 / 剑桥）' }, value: 'Boston' },
+  { label: { en: 'Chicago Metro (IL)', zh: '芝加哥都会区（伊利诺伊州）' }, value: 'Chicago' },
+  { label: { en: 'Canada (Toronto / Waterloo / Vancouver)', zh: '加拿大（多伦多 / 滑铁卢 / 温哥华）' }, value: 'Canada' },
 ];
 
 const HOT_SKILLS = [
@@ -40,65 +41,66 @@ const HOT_SKILLS = [
 ];
 
 const DEGREE_OPTIONS = [
-  { label: 'All Degree Levels', value: '' },
-  { label: 'My Level: BS / Undergrad (Hides MS/PhD)', value: 'bachelors' },
-  { label: "My Level: MS / Master's (Hides UG/PhD-only)", value: 'masters' },
-  { label: 'My Level: PhD / Doctoral (Hides UG-only)', value: 'phd' },
-  { label: 'My Level: Underclassmen (Fr/So)', value: 'underclassmen' },
-  { label: 'PhD & MS/PhD Roles Only', value: 'phd_only' },
-  { label: "Master's Roles Only", value: 'masters_only' },
+  { label: { en: 'All Degree Levels', zh: '全部学历层次' }, value: '' },
+  { label: { en: 'My Level: BS / Undergrad (Hides MS/PhD)', zh: '我的学历：本科（自动隐藏硕博岗）' }, value: 'bachelors' },
+  { label: { en: "My Level: MS / Master's (Hides UG/PhD-only)", zh: '我的学历：硕士（自动隐藏仅本/仅博岗）' }, value: 'masters' },
+  { label: { en: 'My Level: PhD / Doctoral (Hides UG-only)', zh: '我的学历：博士（自动隐藏仅本科岗）' }, value: 'phd' },
+  { label: { en: 'My Level: Underclassmen (Fr/So)', zh: '我的学历：大一 / 大二低年级' }, value: 'underclassmen' },
+  { label: { en: 'PhD & MS/PhD Roles Only', zh: '仅看博士及硕博岗位' }, value: 'phd_only' },
+  { label: { en: "Master's Roles Only", zh: '仅看硕士岗位' }, value: 'masters_only' },
 ];
 
 const VISA_OPTIONS = [
-  { label: 'All Work Authorizations', value: '' },
-  { label: 'Open to F-1 / No Restriction Stated', value: 'open_to_international' },
-  { label: 'Sponsorship Explicitly Supported', value: 'sponsorship_explicitly_supported' },
-  { label: 'Not Specified in JD', value: 'not_specified' },
-  { label: 'Explicitly Restricted (Citizen / No Sponsor)', value: 'explicitly_restricted' },
+  { label: { en: 'All Work Authorizations', zh: '全部签证状态' }, value: '' },
+  { label: { en: 'Open to F-1 / No Restriction Stated', zh: '国际生可投 / 无美籍限制' }, value: 'open_to_international' },
+  { label: { en: 'Sponsorship Explicitly Supported', zh: 'JD 明确支持签证赞助' }, value: 'sponsorship_explicitly_supported' },
+  { label: { en: 'Not Specified in JD', zh: 'JD 未提及签证条款' }, value: 'not_specified' },
+  { label: { en: 'Explicitly Restricted (Citizen / No Sponsor)', zh: '限美籍 / 明确不赞助签证' }, value: 'explicitly_restricted' },
 ];
 
 const SALARY_OPTIONS = [
-  { label: 'Any Compensation', value: '' },
-  { label: 'Disclosed Pay Only', value: 'disclosed' },
-  { label: '$35+ / hr Disclosed', value: '35' },
-  { label: '$50+ / hr Disclosed', value: '50' },
-  { label: '$65+ / hr Disclosed', value: '65' },
+  { label: { en: 'Any Compensation', zh: '薪资不限' }, value: '' },
+  { label: { en: 'Disclosed Pay Only', zh: '仅看已披露薪资' }, value: 'disclosed' },
+  { label: { en: '$35+ / hr Disclosed', zh: '披露时薪 $35+/小时' }, value: '35' },
+  { label: { en: '$50+ / hr Disclosed', zh: '披露时薪 $50+/小时' }, value: '50' },
+  { label: { en: '$65+ / hr Disclosed', zh: '披露时薪 $65+/小时' }, value: '65' },
 ];
 
 const REGION_OPTIONS = [
-  { label: 'All Regions', value: '' },
-  { label: 'US & Canada', value: 'north_america' },
-  { label: 'U.S. Only', value: 'us' },
+  { label: { en: 'All Regions', zh: '全部地区' }, value: '' },
+  { label: { en: 'US & Canada', zh: '美加地区' }, value: 'north_america' },
+  { label: { en: 'U.S. Only', zh: '仅美国' }, value: 'us' },
 ];
 
 const ROLE_CATEGORIES = [
-  { label: 'All Categories', value: '' },
-  { label: 'Software Engineering', value: 'software_engineering' },
-  { label: 'AI & Machine Learning', value: 'ai_ml' },
-  { label: 'Data Science & Analytics', value: 'data_analytics' },
-  { label: 'Research Scientist / Intern', value: 'research' },
-  { label: 'Quant / Product / Hardware', value: 'other' },
+  { label: { en: 'All Categories', zh: '全部方向' }, value: '' },
+  { label: { en: 'Software Engineering', zh: '软件工程 (SWE)' }, value: 'software_engineering' },
+  { label: { en: 'AI & Machine Learning', zh: 'AI 与机器学习' }, value: 'ai_ml' },
+  { label: { en: 'Data Science & Analytics', zh: '数据科学与分析' }, value: 'data_analytics' },
+  { label: { en: 'Research Scientist / Intern', zh: '科研 / 研究实习' }, value: 'research' },
+  { label: { en: 'Quant / Product / Hardware', zh: '量化 / 产品 / 硬件' }, value: 'other' },
 ];
 
 const PRESETS = [
-  { id: 'since_visit', label: 'New Drops', apply: { days: 2, since: '', source_type: '', visa_status: '', h1b_history: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
-  { id: 'fresh7', label: 'Last 7 Days', apply: { days: 7, since: '', source_type: '', visa_status: '', h1b_history: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
-  { id: 'h1b_active', label: 'H-1B Active Sponsors', apply: { h1b_history: 'active', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
-  { id: 'official', label: 'Official API & ATS', apply: { source_type: 'official_verified', h1b_history: '', days: null, since: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
-  { id: 'visa_open', label: 'F-1 Friendly', apply: { visa_status: 'open_to_international', h1b_history: '', days: null, since: '', source_type: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
-  { id: 'swe', label: 'Software Eng', apply: { role_category: 'software_engineering', h1b_history: '', days: null, since: '', ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '', skill: '' } },
-  { id: 'ai', label: 'AI & ML', apply: { role_category: 'ai_ml', h1b_history: '', days: null, since: '', ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '', skill: '' } },
-  { id: 'salary', label: 'Pay Disclosed', apply: { high_salary: true, h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', ai_only: false, job_type: '', term: '', skill: '' } },
-  { id: 'summer2027', label: 'Summer 2027', apply: { term: 'summer_2027', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', skill: '' } },
-  { id: 'ws2027', label: 'Winter / Spring 2027', apply: { term: 'winter_spring_2027', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', skill: '' } },
-  { id: 'coop', label: 'Co-op Only', apply: { job_type: 'co-op', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, term: '', skill: '' } },
-  { id: 'remote', label: 'Remote', apply: { location: 'Remote', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'since_visit', label: { en: 'New Drops', zh: '最新上新' }, apply: { days: 2, since: '', source_type: '', visa_status: '', h1b_history: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'fresh7', label: { en: 'Last 7 Days', zh: '近 7 天上新' }, apply: { days: 7, since: '', source_type: '', visa_status: '', h1b_history: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'h1b_active', label: { en: 'H-1B Active Sponsors', zh: 'H-1B 活跃雇主' }, apply: { h1b_history: 'active', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'official', label: { en: 'Official API & ATS', zh: '官方 API & ATS' }, apply: { source_type: 'official_verified', h1b_history: '', days: null, since: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'visa_open', label: { en: 'F-1 Friendly', zh: '国际生友好' }, apply: { visa_status: 'open_to_international', h1b_history: '', days: null, since: '', source_type: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'swe', label: { en: 'Software Eng', zh: '软件工程' }, apply: { role_category: 'software_engineering', h1b_history: '', days: null, since: '', ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '', skill: '' } },
+  { id: 'ai', label: { en: 'AI & ML', zh: 'AI / 机器学习' }, apply: { role_category: 'ai_ml', h1b_history: '', days: null, since: '', ai_only: false, company_type: '', source_type: '', visa_status: '', location: '', high_salary: false, job_type: '', term: '', skill: '' } },
+  { id: 'salary', label: { en: 'Pay Disclosed', zh: '已披露薪资' }, apply: { high_salary: true, h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', ai_only: false, job_type: '', term: '', skill: '' } },
+  { id: 'summer2027', label: { en: 'Summer 2027', zh: '2027 暑期' }, apply: { term: 'summer_2027', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', skill: '' } },
+  { id: 'ws2027', label: { en: 'Winter / Spring 2027', zh: '2027 冬/春季' }, apply: { term: 'winter_spring_2027', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, job_type: '', skill: '' } },
+  { id: 'coop', label: { en: 'Co-op Only', zh: '仅 Co-op' }, apply: { job_type: 'co-op', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', location: '', company_type: '', high_salary: false, ai_only: false, term: '', skill: '' } },
+  { id: 'remote', label: { en: 'Remote', zh: '远程办公' }, apply: { location: 'Remote', h1b_history: '', days: null, since: '', source_type: '', visa_status: '', role_category: '', company_type: '', high_salary: false, ai_only: false, job_type: '', term: '', skill: '' } },
 ];
 
 const SELECT_CLASS =
   'w-full text-xs sm:text-sm bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] rounded-xl px-3 py-2 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-orange-700/15 focus:border-stone-400 dark:focus:border-stone-500 cursor-pointer transition-colors';
 
-const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = null }) => {
+const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = null, lang = 'en' }) => {
+  const t = UI_TEXT[lang] || UI_TEXT.en;
   const activeCount = Object.entries(filters).filter(([key, val]) => {
     if (key === 'source') return false;
     if (typeof val === 'boolean') return val;
@@ -137,20 +139,20 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
           <div className="flex items-center gap-2 flex-wrap">
             <SlidersHorizontal className="w-4 h-4 text-stone-500 dark:text-stone-400" />
             <h3 className="text-sm font-semibold text-stone-900 dark:text-[#F5F3EE]">
-              Filters
+              {t.filtersTitle}
             </h3>
             {activeCount > 0 && (
               <span className="bg-[#F5F3EE] dark:bg-[#282623] border border-[#E7E5E0] dark:border-[#322F2B] text-stone-700 dark:text-stone-200 text-[11px] font-semibold px-2 py-0.5 rounded-md tabular-nums">
-                {activeCount} active
+                {activeCount} {t.activeCountSuffix}
               </span>
             )}
             {(isDegreeLocked || isInternationalLocked || isDefenseExcluded || isRegionLocked) && (
               <span
                 className="text-[11px] text-stone-500 dark:text-stone-400 inline-flex items-center gap-1"
-                title="Saved in this browser so returning visits keep your degree, region & international preferences automatically"
+                title={t.savedLocallyTitle}
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-                Saved locally
+                {t.savedLocally}
               </span>
             )}
           </div>
@@ -162,7 +164,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
                 const active = (filters.region || '') === opt.value;
                 return (
                   <button
-                    key={opt.label}
+                    key={opt.value || 'all'}
                     type="button"
                     onClick={() => onFilterChange({ region: opt.value })}
                     className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
@@ -171,7 +173,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
                         : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
                     }`}
                   >
-                    {opt.label}
+                    {opt.label[lang] || opt.label.en}
                   </button>
                 );
               })}
@@ -191,7 +193,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
                       : filters.visa_status,
                 })
               }
-              title="Remembered across visits: hides postings requiring U.S. Citizenship, Security Clearance, or ITAR"
+              title={t.hideCitizenTitle}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                 isInternationalLocked
                   ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE] font-semibold'
@@ -199,7 +201,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
               }`}
             >
               <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-              <span>Hide Citizen / Clearance</span>
+              <span>{t.hideCitizenBtn}</span>
             </button>
 
             {/* Persistent Defense / ITAR Exclusion Switch */}
@@ -208,7 +210,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
               role="switch"
               aria-checked={isDefenseExcluded}
               onClick={() => onFilterChange({ exclude_defense: !isDefenseExcluded })}
-              title="Remembered across visits: hides defense/federal/ITAR employers (e.g. SpaceX, Shield AI, Lockheed, Booz Allen)"
+              title={t.hideDefenseTitle}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                 isDefenseExcluded
                   ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE] font-semibold'
@@ -216,7 +218,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
               }`}
             >
               <ShieldOff className="w-3.5 h-3.5 shrink-0" />
-              <span>Hide Defense / ITAR</span>
+              <span>{t.hideDefenseBtn}</span>
             </button>
 
             {activeCount > 0 && (
@@ -225,7 +227,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
                 className="text-xs font-medium text-stone-500 hover:text-red-700 dark:text-stone-400 dark:hover:text-red-400 flex items-center gap-1 transition-colors cursor-pointer ml-1"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Reset
+                {t.resetBtn}
               </button>
             )}
           </div>
@@ -235,7 +237,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
         <div className="mb-4">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
             <span className="text-[11px] font-semibold text-stone-400 dark:text-stone-500 uppercase tracking-wider shrink-0 mr-1">
-              Presets
+              {t.presets}
             </span>
             {PRESETS.map((p) => {
               const isMatch =
@@ -255,9 +257,9 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
               const displayLabel =
                 p.id === 'since_visit'
                   ? previousVisitAt
-                    ? 'Since Last Visit'
-                    : 'Last 48h Drops'
-                  : p.label;
+                    ? t.sinceLastVisit
+                    : t.last48hDrops
+                  : p.label[lang] || p.label.en;
 
               return (
                 <button
@@ -302,7 +304,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
           <div>
             <label className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mb-1.5 flex items-center gap-1.5">
               <GraduationCap className="w-3.5 h-3.5 text-stone-400" />
-              Degree Level
+              {t.degreeLevelLabel}
             </label>
             <select
               value={filters.degree_level || ''}
@@ -310,8 +312,8 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
               className={`${SELECT_CLASS} ${isDegreeLocked ? 'border-stone-900 dark:border-stone-300 font-semibold' : ''}`}
             >
               {DEGREE_OPTIONS.map((d) => (
-                <option key={d.label} value={d.value}>
-                  {d.label}
+                <option key={d.value || 'all'} value={d.value}>
+                  {d.label[lang] || d.label.en}
                 </option>
               ))}
             </select>
@@ -320,7 +322,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
           <div>
             <label className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mb-1.5 flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-stone-400" />
-              Location & Metro
+              {t.locationMetroLabel}
             </label>
             <select
               value={filters.location || ''}
@@ -328,8 +330,8 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
               className={SELECT_CLASS}
             >
               {CITIES.map((c) => (
-                <option key={c.label} value={c.value}>
-                  {c.label}
+                <option key={c.value || 'all'} value={c.value}>
+                  {c.label[lang] || c.label.en}
                 </option>
               ))}
             </select>
@@ -338,7 +340,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
           <div>
             <label className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mb-1.5 flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-stone-400" />
-              Work Auth / Visa
+              {t.workAuthLabel}
             </label>
             <select
               value={filters.visa_status || ''}
@@ -352,8 +354,8 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
               className={SELECT_CLASS}
             >
               {VISA_OPTIONS.map((v) => (
-                <option key={v.label} value={v.value}>
-                  {v.label}
+                <option key={v.value || 'all'} value={v.value}>
+                  {v.label[lang] || v.label.en}
                 </option>
               ))}
             </select>
@@ -362,7 +364,7 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
           <div>
             <label className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mb-1.5 flex items-center gap-1.5">
               <DollarSign className="w-3.5 h-3.5 text-stone-400" />
-              Compensation
+              {t.compensationLabel}
             </label>
             <select
               value={salarySelectValue}
@@ -379,8 +381,8 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
               className={SELECT_CLASS}
             >
               {SALARY_OPTIONS.map((s) => (
-                <option key={s.label} value={s.value}>
-                  {s.label}
+                <option key={s.value || 'all'} value={s.value}>
+                  {s.label[lang] || s.label.en}
                 </option>
               ))}
             </select>
@@ -389,16 +391,16 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
           <div>
             <label className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 mb-1.5 flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5 text-stone-400" />
-              Role Category
+              {t.roleCategoryLabel}
             </label>
             <select
               value={filters.role_category || ''}
               onChange={(e) => onFilterChange({ role_category: e.target.value, company_type: '' })}
               className={SELECT_CLASS}
             >
-              {ROLE_CATEGORIES.map((t) => (
-                <option key={t.label} value={t.value}>
-                  {t.label}
+              {ROLE_CATEGORIES.map((cat) => (
+                <option key={cat.value || 'all'} value={cat.value}>
+                  {cat.label[lang] || cat.label.en}
                 </option>
               ))}
             </select>
@@ -409,10 +411,10 @@ const QuickFilterNav = ({ filters, onFilterChange, onReset, previousVisitAt = nu
         <div className="mt-3.5 pt-3 border-t border-[#E7E5E0]/80 dark:border-[#322F2B] flex items-center gap-1.5 overflow-x-auto no-scrollbar">
           <span
             className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-400 dark:text-stone-500 uppercase tracking-wider shrink-0 mr-1"
-            title="Select multiple skills to find postings requiring all selected skills"
+            title={t.skillsTitle}
           >
             <Code2 className="w-3.5 h-3.5 text-stone-400" />
-            {selectedSkills.length > 1 ? `Skills (${selectedSkills.length} AND)` : 'Skills'}
+            {selectedSkills.length > 1 ? `${t.skillsLabel} (${selectedSkills.length} ${t.skillsAndSuffix})` : t.skillsLabel}
           </span>
           {HOT_SKILLS.map((sk) => {
             const isSelected = selectedSkills.some((s) => s.toLowerCase() === sk.toLowerCase());

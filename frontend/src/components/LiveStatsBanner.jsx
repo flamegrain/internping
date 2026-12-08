@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Clock } from 'lucide-react';
+import { UI_TEXT, formatDateLocalized } from '../i18n';
 
 const MAX_SIX_DIGIT_VALUE = 999999;
 
@@ -34,21 +35,11 @@ function useAnimatedCounter(endValue, duration = 1200) {
   return isStatic || !target ? target : count;
 }
 
-const LiveStatsBanner = ({ stats, loading = false }) => {
+const LiveStatsBanner = ({ stats, loading = false, lang = 'en' }) => {
+  const t = UI_TEXT[lang] || UI_TEXT.en;
   const formatTime = (isoString) => {
-    if (!isoString) return 'Just now';
-    try {
-      const date = new Date(isoString);
-      return date.toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true,
-      });
-    } catch {
-      return 'Just now';
-    }
+    if (!isoString) return t.justNow;
+    return formatDateLocalized(isoString, lang, true) || t.justNow;
   };
 
   const isLoading = loading || !stats;
@@ -62,7 +53,7 @@ const LiveStatsBanner = ({ stats, loading = false }) => {
   const rawCompanies = Math.min(MAX_SIX_DIGIT_VALUE, stats?.companies_count ?? 0);
   const auditPassed = stats?.audit_summary?.passed_all_targets ?? true;
   const auditSampleSize = stats?.audit_summary?.sample_size ?? 120;
-  const updateTime = stats?.latest_update ? formatTime(stats.latest_update) : isLoading ? 'Syncing...' : 'Just now';
+  const updateTime = stats?.latest_update ? formatTime(stats.latest_update) : isLoading ? t.syncing : t.justNow;
 
   const animatedTotal = useAnimatedCounter(rawTotal, 900);
   const animatedVisa = useAnimatedCounter(rawVisa, 900);
@@ -78,19 +69,19 @@ const LiveStatsBanner = ({ stats, loading = false }) => {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
               <span className="inline-flex items-center gap-1.5 font-medium text-stone-700 dark:text-stone-200">
                 <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-                Live Radar
+                {t.liveRadar}
               </span>
               {auditPassed && (
                 <span
                   className="cursor-help text-stone-500 dark:text-stone-400"
-                  title={`Stratified Audit Passed (n=${auditSampleSize}): 100% Valid Detail URLs · 100% Internship Accuracy · 0% Duplicates · 100% Evidence`}
+                  title={t.auditPassedTooltip(auditSampleSize)}
                 >
-                  Audit Passed (n={auditSampleSize})
+                  {t.auditPassed} (n={auditSampleSize})
                 </span>
               )}
               <span className="inline-flex items-center gap-1">
                 <Clock className="w-3 h-3 text-stone-400 shrink-0" />
-                <span>Verified {updateTime}</span>
+                <span>{t.verifiedPrefix} {updateTime}</span>
               </span>
             </div>
 
@@ -103,7 +94,7 @@ const LiveStatsBanner = ({ stats, loading = false }) => {
                 </span>
               )}
               <span className="text-sm sm:text-base font-medium text-stone-500 dark:text-stone-400">
-                verified student openings
+                {t.verifiedStudentOpenings}
               </span>
             </div>
           </div>
@@ -112,7 +103,7 @@ const LiveStatsBanner = ({ stats, loading = false }) => {
           <div className="grid grid-cols-3 divide-x divide-[#E7E5E0] dark:divide-[#322F2B] border-t lg:border-t-0 pt-3 lg:pt-0 border-[#E7E5E0] dark:border-[#322F2B] shrink-0">
             <div className="pr-4 sm:px-5 first:pl-0">
               <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-0.5 whitespace-nowrap">
-                F-1 Friendly
+                {t.f1Friendly}
               </div>
               <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
                 {isLoading ? (
@@ -121,12 +112,12 @@ const LiveStatsBanner = ({ stats, loading = false }) => {
                   `${animatedVisa.toLocaleString()}+`
                 )}
               </div>
-              <div className="text-[11px] text-stone-400 dark:text-stone-500 whitespace-nowrap">No Citizen Lock</div>
+              <div className="text-[11px] text-stone-400 dark:text-stone-500 whitespace-nowrap">{t.noCitizenLock}</div>
             </div>
 
             <div className="px-4 sm:px-5">
               <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-0.5 whitespace-nowrap">
-                AI &amp; ML
+                {t.aiAndMl}
               </div>
               <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
                 {isLoading ? (
@@ -135,12 +126,12 @@ const LiveStatsBanner = ({ stats, loading = false }) => {
                   `${animatedAi.toLocaleString()}+`
                 )}
               </div>
-              <div className="text-[11px] text-stone-400 dark:text-stone-500 whitespace-nowrap">LLM &amp; Research</div>
+              <div className="text-[11px] text-stone-400 dark:text-stone-500 whitespace-nowrap">{t.llmAndResearch}</div>
             </div>
 
             <div className="pl-4 sm:pl-5">
               <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-0.5 whitespace-nowrap">
-                Companies
+                {t.companies}
               </div>
               <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
                 {isLoading ? (
@@ -149,7 +140,7 @@ const LiveStatsBanner = ({ stats, loading = false }) => {
                   `${animatedCompanies.toLocaleString()}+`
                 )}
               </div>
-              <div className="text-[11px] text-stone-400 dark:text-stone-500 whitespace-nowrap">Direct Employers</div>
+              <div className="text-[11px] text-stone-400 dark:text-stone-500 whitespace-nowrap">{t.directEmployers}</div>
             </div>
           </div>
         </div>

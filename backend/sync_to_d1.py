@@ -80,6 +80,12 @@ INTERNSHIP_COLUMNS = [
     "status",
     "status_authority",
     "h1b_tier",
+    "role_zh",
+    "location_zh",
+    "visa_evidence_zh",
+    "degree_evidence_zh",
+    "category_evidence_zh",
+    "extraction_evidence_zh",
 ]
 
 
@@ -203,6 +209,23 @@ def main():
             schema_sql = f.read()
         d1_query(account_id, database_id, api_token, schema_sql)
         logging.info("D1 schema verified.")
+
+    # Ensure bilingual columns exist on existing D1 tables
+    zh_columns = [
+        "role_zh",
+        "location_zh",
+        "visa_evidence_zh",
+        "degree_evidence_zh",
+        "category_evidence_zh",
+        "extraction_evidence_zh",
+    ]
+    for col in zh_columns:
+        try:
+            d1_query(account_id, database_id, api_token, f"ALTER TABLE internship ADD COLUMN {col} TEXT;")
+            logging.info(f"Added D1 column internship.{col}")
+        except RuntimeError as exc:
+            if "duplicate column" not in str(exc).lower():
+                raise
 
     for idx, sql in enumerate(batches, start=1):
         d1_query(account_id, database_id, api_token, sql)

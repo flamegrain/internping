@@ -372,8 +372,10 @@ def _apply_internship_filters(
         query = query.where(
             (Internship.company.contains(search))
             | (Internship.role.contains(search))
+            | (Internship.role_zh.contains(search))
             | (Internship.industry.contains(search))
             | (Internship.location.contains(search))
+            | (Internship.location_zh.contains(search))
             | (Internship.required_skills.contains(search))
             | (Internship.preferred_skills.contains(search))
         )

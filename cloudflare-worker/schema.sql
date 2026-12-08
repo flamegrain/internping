@@ -43,7 +43,13 @@ CREATE TABLE IF NOT EXISTS internship (
   last_verified_at TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'active',
   status_authority TEXT DEFAULT 'community_verified',
-  h1b_tier TEXT
+  h1b_tier TEXT,
+  role_zh TEXT,
+  location_zh TEXT,
+  visa_evidence_zh TEXT,
+  degree_evidence_zh TEXT,
+  category_evidence_zh TEXT,
+  extraction_evidence_zh TEXT
 );
 
 CREATE INDEX IF NOT EXISTS ix_internship_status_jobtype ON internship (status, job_type);
