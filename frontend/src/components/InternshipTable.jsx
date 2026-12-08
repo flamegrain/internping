@@ -115,7 +115,7 @@ const InternshipTable = ({
             <th className="hidden md:table-cell py-3 px-2 md:w-[16%] lg:w-[14%]">Location</th>
             <th className="hidden sm:table-cell py-3 px-2 sm:w-[18%] md:w-[15%] lg:w-[13%]">Pay &amp; Auth</th>
             <th className="hidden lg:table-cell py-3 px-2 lg:w-[7%] whitespace-nowrap">Date</th>
-            <th className="py-3 pl-2 pr-3 sm:pr-4 text-right w-[132px] sm:w-[176px] md:w-[196px] xl:w-[258px]">Actions</th>
+            <th className="py-3 pl-2 pr-3 sm:pr-4 text-right w-[160px] sm:w-[196px] md:w-[228px] xl:w-[294px]">Actions</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[#E7E5E0]/80 dark:divide-[#322F2B] text-xs">
@@ -311,13 +311,13 @@ const InternshipTable = ({
 
                   {/* Actions */}
                   <td className="py-3 pl-2 pr-3 sm:pr-4 align-middle whitespace-nowrap text-right">
-                    <div className="inline-flex items-center gap-1 justify-end">
+                    <div className="flex w-full items-center gap-1 justify-end">
                       {canExpand && (
                         <button
                           type="button"
                           onClick={() => setExpandedKey(isExpanded ? null : key)}
                           title={hasEvidence ? 'View verbatim JD evidence & options' : 'More row options'}
-                          className={`hidden sm:inline-flex p-1.5 rounded-lg border cursor-pointer transition-colors shrink-0 ${
+                          className={`hidden sm:inline-flex w-7 h-7 items-center justify-center rounded-lg border cursor-pointer transition-colors shrink-0 ${
                             isExpanded
                               ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514]'
                               : hasEvidence
@@ -332,7 +332,7 @@ const InternshipTable = ({
                         type="button"
                         onClick={() => onToggleSave(internship)}
                         title={saved ? 'Remove from Saved' : 'Save role'}
-                        className={`p-1.5 rounded-lg border cursor-pointer transition-colors shrink-0 ${
+                        className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-colors shrink-0 ${
                           saved
                             ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514]'
                             : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
@@ -344,7 +344,7 @@ const InternshipTable = ({
                         type="button"
                         onClick={() => onToggleApplied(internship)}
                         title={applied ? 'Marked as Applied (click to undo)' : 'Mark as Applied'}
-                        className={`p-1.5 rounded-lg border cursor-pointer inline-flex items-center justify-center transition-colors shrink-0 ${
+                        className={`w-7 h-7 inline-flex items-center justify-center rounded-lg border cursor-pointer transition-colors shrink-0 ${
                           applied
                             ? 'bg-[#F5F3EE] dark:bg-[#282623] text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800/80'
                             : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
@@ -356,7 +356,7 @@ const InternshipTable = ({
                         type="button"
                         onClick={() => handleCopy(internship)}
                         title="Copy shareable role snippet"
-                        className={`hidden md:inline-flex p-1.5 rounded-lg border cursor-pointer transition-colors shrink-0 ${
+                        className={`hidden md:inline-flex w-7 h-7 items-center justify-center rounded-lg border cursor-pointer transition-colors shrink-0 ${
                           copiedKey === key
                             ? 'bg-[#F5F3EE] text-emerald-700 border-emerald-300 dark:bg-[#282623] dark:text-emerald-400'
                             : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
@@ -369,7 +369,7 @@ const InternshipTable = ({
                           type="button"
                           onClick={() => onMuteCompany(internship.company)}
                           title={`Mute ${internship.company}`}
-                          className="hidden xl:inline-flex p-1.5 rounded-lg border bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white cursor-pointer shrink-0"
+                          className="hidden xl:inline-flex w-7 h-7 items-center justify-center rounded-lg border bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white cursor-pointer shrink-0"
                         >
                           <EyeOff className="w-3.5 h-3.5" />
                         </button>
@@ -379,7 +379,7 @@ const InternshipTable = ({
                           type="button"
                           onClick={() => onReportClosed(internship)}
                           title="Report closed link"
-                          className="hidden xl:inline-flex p-1.5 rounded-lg border bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-red-600 dark:hover:text-red-400 cursor-pointer shrink-0"
+                          className="hidden xl:inline-flex w-7 h-7 items-center justify-center rounded-lg border bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-red-600 dark:hover:text-red-400 cursor-pointer shrink-0"
                         >
                           <Flag className="w-3.5 h-3.5" />
                         </button>
@@ -388,7 +388,7 @@ const InternshipTable = ({
                         href={internship.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-0.5 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white text-[11px] font-semibold transition-colors shrink-0"
+                        className="ml-0.5 inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white text-[11px] font-semibold transition-colors shrink-0"
                       >
                         <span>Apply</span>
                         <ExternalLink className="w-3 h-3" />
