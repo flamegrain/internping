@@ -138,8 +138,6 @@ internship-aggregator/
 ├── cloudflare-worker/
 │   ├── schema.sql                    # Cloudflare D1 表结构与索引 (internping-db)
 │   └── src/index.js                  # 生产级边缘 API + 前端 SPA 静态托管入口
-├── api/
-│   └── index.py                      # 本地 / 兼容 FastAPI 入口
 ├── assets/
 │   ├── homepage_preview_v3.png       # 最新高清首页预览截图
 │   └── insights_preview.png          # 招聘季市场洞察面板截图

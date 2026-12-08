@@ -138,8 +138,6 @@ internship-aggregator/
 ├── cloudflare-worker/
 │   ├── schema.sql                    # Cloudflare D1 schema (internping-db)
 │   └── src/index.js                  # Production Edge API + SPA Static Assets router
-├── api/
-│   └── index.py                      # Local / legacy FastAPI entrypoint
 ├── assets/
 │   ├── homepage_preview_v3.png       # Latest high-DPI dashboard preview
 │   └── insights_preview.png          # Recruiting Season Market Insights panel preview
