@@ -26,7 +26,6 @@ import {
 import {
   LayoutGrid,
   Table2,
-  Sparkles,
   AlertCircle,
   Sun,
   Moon,
@@ -34,7 +33,6 @@ import {
   ChevronRight,
   Briefcase,
   Github,
-  Flame,
   Bookmark,
   CheckCircle2,
   EyeOff,
@@ -767,34 +765,42 @@ function App() {
   const pageNumbers = buildPageNumbers(page, totalPages);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-300 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#FAF9F6] dark:bg-[#161514] text-stone-900 dark:text-[#F5F3EE] transition-colors duration-200 flex flex-col font-sans">
       {/* Header */}
-      <header className="sticky top-0 z-30 backdrop-blur-md bg-white/85 dark:bg-slate-900/85 border-b border-slate-200/80 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <header className="sticky top-0 z-30 backdrop-blur-md bg-[#FAF9F6]/90 dark:bg-[#161514]/90 border-b border-[#E7E5E0] dark:border-[#322F2B]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="bg-blue-600 p-2 rounded-xl shadow-xs">
-              <LayoutGrid className="w-5 h-5 text-white" />
+            <div className="w-8 h-8 rounded-lg bg-orange-700 dark:bg-orange-600 flex items-center justify-center shrink-0">
+              <svg className="w-4.5 h-4.5 text-[#FAF9F6]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9" opacity="0.45" />
+                <circle cx="12" cy="12" r="5" opacity="0.75" />
+                <path d="M12 12l6.2-6.2" />
+                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+              </svg>
             </div>
-            <div>
-              <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-1">
-                Internship<span className="text-blue-600 dark:text-blue-400">Aggregator</span>
+            <div className="flex items-baseline gap-2">
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-stone-900 dark:text-[#F5F3EE]">
+                Internship Radar
               </h1>
+              <span className="hidden sm:inline text-xs font-medium text-stone-400 dark:text-stone-500">
+                实习雷达
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 hidden md:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 shadow-xs">
-              <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
-              2027 Internship Season
-            </div>
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            <span className="text-xs font-medium text-stone-500 dark:text-stone-400 hidden md:inline-flex items-center gap-1.5 bg-[#F5F3EE] dark:bg-[#1F1E1C] px-2.5 py-1 rounded-lg border border-[#E7E5E0] dark:border-[#322F2B]">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+              2027 Season
+            </span>
 
             <button
               type="button"
               onClick={() => setRssModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 border border-orange-200/80 dark:border-orange-800/70 hover:bg-orange-100 dark:hover:bg-orange-900/60 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-stone-600 dark:text-stone-300 bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
               title="Real-Time RSS 2.0 Feed for Discord, Slack, or RSS Readers"
             >
-              <Rss className="w-4 h-4" />
+              <Rss className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">RSS</span>
             </button>
 
@@ -802,41 +808,41 @@ function App() {
               href="https://github.com/flamegrain/internship-aggregator"
               target="_blank"
               rel="noopener noreferrer"
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="p-2 rounded-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white hover:bg-[#F5F3EE] dark:hover:bg-[#1F1E1C] transition-colors cursor-pointer"
               title="GitHub Repository"
             >
-              <Github className="w-5 h-5" />
+              <Github className="w-4.5 h-4.5" />
             </a>
 
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="p-2 rounded-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white hover:bg-[#F5F3EE] dark:hover:bg-[#1F1E1C] transition-colors cursor-pointer"
               aria-label="Toggle Dark Mode"
             >
-              {theme === 'dark' ? <Sun className="w-5 h-5 text-amber-400" /> : <Moon className="w-5 h-5 text-slate-600" />}
+              {theme === 'dark' ? <Sun className="w-4.5 h-4.5" /> : <Moon className="w-4.5 h-4.5" />}
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Container: Strictly aligned to unified max-w-7xl */}
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 py-5 w-full">
+      {/* Main Container: Unified Warm Editorial max-w-7xl */}
+      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 py-6 w-full">
         {/* Global Feedback Toast Banner */}
         {toast && (
           <div
-            className={`mb-4 px-4 py-3 rounded-2xl border text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 shadow-sm ${
+            className={`mb-4 px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ${
               toast.type === 'success'
-                ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                ? 'bg-white dark:bg-[#1F1E1C] text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/70'
                 : toast.type === 'error'
-                ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800'
-                : 'bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800'
+                ? 'bg-white dark:bg-[#1F1E1C] text-red-800 dark:text-red-300 border-red-200 dark:border-red-900/70'
+                : 'bg-white dark:bg-[#1F1E1C] text-stone-800 dark:text-stone-200 border-[#E7E5E0] dark:border-[#322F2B]'
             }`}
           >
             <span>{toast.text}</span>
             <button
               type="button"
               onClick={() => setToast(null)}
-              className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
+              className="p-1 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer shrink-0"
               aria-label="Dismiss notification"
             >
               <X className="w-4 h-4" />
@@ -844,17 +850,17 @@ function App() {
           </div>
         )}
 
-        {/* Hero Title & Value Proposition */}
-        <div className="text-center mb-5 pt-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200/90 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold mb-2 shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            Zero Ghosting • Direct Company Applications • Verbatim JD Evidence
+        {/* Editorial Hero Header */}
+        <div className="mb-6 pt-1 max-w-3xl">
+          <div className="inline-flex items-center gap-2 text-xs font-medium text-stone-500 dark:text-stone-400 mb-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-orange-700 dark:bg-orange-500" />
+            <span>Direct ATS Feeds · Verbatim JD Evidence · Zero Fabricated Scores</span>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight mb-2">
-            Lock In Your Dream Internship
+          <h2 className="text-2xl sm:text-4xl font-bold text-stone-900 dark:text-[#F5F3EE] tracking-tight leading-tight mb-2 [text-wrap:balance]">
+            Verified North America Tech Internships
           </h2>
-          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
-            Real-time aggregator tracking verified Tech, Quant, and AI roles. Evidence-backed compensation, degree targeting, and F-1 / H-1B context.
+          <p className="text-sm sm:text-[15px] text-stone-600 dark:text-stone-400 leading-relaxed max-w-2xl">
+            Auditable real-time radar across Tech, AI, and Quant. Transparent compensation, degree requirements, and USCIS H-1B context — without ads or login walls.
           </p>
         </div>
 
@@ -873,20 +879,20 @@ function App() {
 
         {/* 2. Live Top Hiring Employers Row (Smooth Infinite Marquee, Pauses on Hover) */}
         {featuredCompanies.length > 0 && (
-          <div className="mb-4">
-            <div className="text-center text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5">
-              Top Active Hiring Employers • Click to view all openings
+          <div className="mb-5">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2 px-0.5">
+              Top Active Hiring Employers · Click to filter openings
             </div>
             <div className="employer-marquee-viewport relative overflow-hidden">
-              <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-14 z-10 bg-gradient-to-r from-slate-50 dark:from-slate-900 to-transparent" />
-              <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-14 z-10 bg-gradient-to-l from-slate-50 dark:from-slate-900 to-transparent" />
+              <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-14 z-10 bg-gradient-to-r from-[#FAF9F6] dark:from-[#161514] to-transparent" />
+              <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-14 z-10 bg-gradient-to-l from-[#FAF9F6] dark:from-[#161514] to-transparent" />
 
-              <div className="employer-marquee-track py-2.5">
+              <div className="employer-marquee-track py-2">
                 {[0, 1].map((dupIdx) => (
                   <div
                     key={dupIdx}
                     aria-hidden={dupIdx === 1}
-                    className="flex items-center gap-3.5 pr-3.5 shrink-0"
+                    className="flex items-center gap-3 pr-3 shrink-0"
                   >
                     {featuredCompanies.map((emp) => {
                       const isSelected = filters.company.toLowerCase() === emp.company.toLowerCase();
@@ -897,15 +903,15 @@ function App() {
                           tabIndex={dupIdx === 1 ? -1 : 0}
                           onClick={() => handleSelectCompany(emp.company)}
                           className={`flex flex-col items-center gap-1.5 group transition-all duration-200 cursor-pointer shrink-0 relative ${
-                            isSelected ? 'scale-105 opacity-100' : 'opacity-85 hover:opacity-100'
+                            isSelected ? 'opacity-100' : 'opacity-85 hover:opacity-100'
                           }`}
                           title={`${emp.company} — ${emp.count} active openings`}
                         >
                           <div
-                            className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border-2 flex items-center justify-center p-2.5 shadow-xs transition-all relative ${
+                            className={`w-13 h-13 sm:w-14 sm:h-14 rounded-xl bg-white border flex items-center justify-center p-2.5 transition-all relative ${
                               isSelected
-                                ? 'border-blue-600 ring-4 ring-blue-500/20 shadow-md'
-                                : 'border-slate-200 dark:border-slate-700 group-hover:border-blue-400 dark:group-hover:border-slate-500'
+                                ? 'border-orange-700 ring-2 ring-orange-700/20'
+                                : 'border-[#E7E5E0] dark:border-[#322F2B] group-hover:border-stone-400 dark:group-hover:border-stone-500'
                             }`}
                           >
                             <img
@@ -917,16 +923,22 @@ function App() {
                                 e.target.src =
                                   'https://ui-avatars.com/api/?name=' +
                                   encodeURIComponent(emp.company) +
-                                  '&background=6366f1&color=fff';
+                                  '&background=57534e&color=faf9f6';
                               }}
                             />
-                            <span className="absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black font-mono leading-none shadow-xs">
+                            <span
+                              className={`absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold font-mono tabular-nums leading-none ${
+                                isSelected
+                                  ? 'bg-orange-700 text-white'
+                                  : 'bg-stone-900 text-[#FAF9F6] dark:bg-[#F5F3EE] dark:text-[#161514]'
+                              }`}
+                            >
                               {emp.count}
                             </span>
                           </div>
                           <span
-                            className={`text-xs font-semibold whitespace-nowrap max-w-[74px] truncate transition-colors ${
-                              isSelected ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-600 dark:text-slate-400'
+                            className={`text-[11px] font-medium whitespace-nowrap max-w-[72px] truncate transition-colors ${
+                              isSelected ? 'text-orange-700 dark:text-orange-400 font-semibold' : 'text-stone-600 dark:text-stone-400'
                             }`}
                           >
                             {emp.company.split(' ')[0]}
@@ -941,7 +953,7 @@ function App() {
           </div>
         )}
 
-        {/* 3. Search Bar with Debounce, "/" Shortcut & Guaranteed-Recall Trending Shortcuts */}
+        {/* 3. Search Bar */}
         <SearchBar
           onSearch={handleSearch}
           onFilterChange={handleFilterChange}
@@ -959,17 +971,17 @@ function App() {
 
         {/* Active Filter Chips & Muted Companies Strip */}
         {trackerTab === 'all' && (activeFilterChips.length > 0 || mutedCompanies.length > 0) && (
-          <div className="mb-4 px-1 flex flex-wrap items-center gap-1.5">
+          <div className="mb-4 px-0.5 flex flex-wrap items-center gap-1.5">
             {activeFilterChips.map((chip) => (
               <span
                 key={chip.id}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#F5F3EE] dark:bg-[#282623] text-stone-800 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B]"
               >
                 <span>{chip.label}</span>
                 <button
                   type="button"
                   onClick={chip.onRemove}
-                  className="p-0.5 rounded-full hover:bg-blue-200/70 dark:hover:bg-blue-800/70 cursor-pointer"
+                  className="p-0.5 rounded hover:bg-stone-200 dark:hover:bg-stone-700 cursor-pointer"
                   aria-label={`Remove ${chip.label}`}
                 >
                   <X className="w-3 h-3" />
@@ -980,14 +992,14 @@ function App() {
             {mutedCompanies.map((comp) => (
               <span
                 key={`muted-${comp}`}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#F5F3EE] dark:bg-[#1F1E1C] text-stone-500 dark:text-stone-400 border border-[#E7E5E0] dark:border-[#322F2B]"
               >
-                <EyeOff className="w-3 h-3 text-slate-400" />
+                <EyeOff className="w-3 h-3 text-stone-400" />
                 <span>Muted: {comp}</span>
                 <button
                   type="button"
                   onClick={() => unmuteCompany(comp)}
-                  className="p-0.5 rounded-full hover:bg-slate-300 dark:hover:bg-slate-700 cursor-pointer"
+                  className="p-0.5 rounded hover:bg-stone-200 dark:hover:bg-stone-700 cursor-pointer"
                   aria-label={`Unmute ${comp}`}
                 >
                   <X className="w-3 h-3" />
@@ -1002,7 +1014,7 @@ function App() {
                   handleResetFilters();
                   clearMutedCompanies();
                 }}
-                className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline px-1.5 cursor-pointer"
+                className="text-xs font-medium text-red-700 dark:text-red-400 hover:underline px-1.5 cursor-pointer"
               >
                 Clear all
               </button>
@@ -1011,18 +1023,18 @@ function App() {
         )}
 
         {/* Local Job Tracker & View Controls Bar */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 px-0.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
               onClick={() => {
                 setTrackerTab('all');
                 setUrgentDeadlinesOnly(false);
               }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                 trackerTab === 'all'
-                  ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                  ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE]'
+                  : 'bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500'
               }`}
             >
               All Verified
@@ -1033,14 +1045,14 @@ function App() {
                 setTrackerTab('saved');
                 setUrgentDeadlinesOnly(false);
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                 trackerTab === 'saved'
-                  ? 'bg-amber-500 text-white border-amber-500'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-300'
+                  ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE]'
+                  : 'bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500'
               }`}
             >
               <Bookmark className="w-3.5 h-3.5" />
-              <span>Saved ({savedCount})</span>
+              <span className="tabular-nums">Saved ({savedCount})</span>
             </button>
             <button
               type="button"
@@ -1048,14 +1060,14 @@ function App() {
                 setTrackerTab('applied');
                 setUrgentDeadlinesOnly(false);
               }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                 trackerTab === 'applied'
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                  ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE]'
+                  : 'bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500'
               }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Applied ({appliedCount})</span>
+              <span className="tabular-nums">Applied ({appliedCount})</span>
             </button>
           </div>
 
@@ -1064,7 +1076,7 @@ function App() {
               <button
                 type="button"
                 onClick={handleBatchOpenSaved}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border bg-blue-600 hover:bg-blue-500 text-white border-blue-600 transition-colors cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white transition-colors cursor-pointer"
                 title="Open up to 5 unapplied saved postings in new tabs for a focused apply sprint"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -1083,7 +1095,7 @@ function App() {
               <button
                 type="button"
                 onClick={handleExportJsonBackup}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium border bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
                 title="Download JSON backup of Saved, Applied stages, notes, deadlines & preferences"
               >
                 <FileJson className="w-3.5 h-3.5" />
@@ -1093,7 +1105,7 @@ function App() {
             <button
               type="button"
               onClick={() => importInputRef.current?.click()}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium border bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
               title="Restore Saved & Applied tracker progress from a JSON backup file"
             >
               <Upload className="w-3.5 h-3.5" />
@@ -1104,7 +1116,7 @@ function App() {
               <button
                 type="button"
                 onClick={() => exportJobsToCsv(displayedInternships, `internships-${trackerTab}.csv`, notesMap, deadlinesMap)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white dark:bg-[#1F1E1C] text-stone-800 dark:text-stone-200 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 transition-colors cursor-pointer"
                 title="Export tracked roles, notes & deadlines to CSV"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -1116,20 +1128,20 @@ function App() {
               <button
                 type="button"
                 onClick={() => setHideApplied((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
                   hideApplied
-                    ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800'
-                    : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:text-slate-700'
+                    ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE]'
+                    : 'bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
                 }`}
               >
                 <EyeOff className="w-3.5 h-3.5" />
-                <span>{hideApplied ? 'Unapplied' : 'Hide Applied'}</span>
+                <span>{hideApplied ? 'Unapplied Only' : 'Hide Applied'}</span>
               </button>
             )}
 
-            {/* Grid | Table High-Density View Toggle */}
+            {/* Grid | Table View Toggle */}
             <div
-              className="inline-flex items-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-0.5"
+              className="inline-flex items-center rounded-xl bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] p-0.5"
               role="group"
               aria-label="View mode"
             >
@@ -1139,8 +1151,8 @@ function App() {
                 title="Card Grid View"
                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                   viewMode === 'grid'
-                    ? 'bg-slate-900 text-white dark:bg-blue-600'
-                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                    ? 'bg-stone-900 text-[#FAF9F6] dark:bg-[#F5F3EE] dark:text-[#161514]'
+                    : 'text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
@@ -1148,11 +1160,11 @@ function App() {
               <button
                 type="button"
                 onClick={() => setViewMode('table')}
-                title="Compact Table View (Scan 15-20 roles per screen)"
+                title="Compact Table View"
                 className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                   viewMode === 'table'
-                    ? 'bg-slate-900 text-white dark:bg-blue-600'
-                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
+                    ? 'bg-stone-900 text-[#FAF9F6] dark:bg-[#F5F3EE] dark:text-[#161514]'
+                    : 'text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
                 }`}
               >
                 <Table2 className="w-3.5 h-3.5" />
@@ -1160,8 +1172,8 @@ function App() {
             </div>
 
             {trackerTab === 'all' && (
-              <div className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1 text-xs">
-                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <div className="inline-flex items-center gap-1.5 bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] rounded-xl px-2.5 py-1.5 text-xs">
+                <ArrowUpDown className="w-3.5 h-3.5 text-stone-400 shrink-0" />
                 <select
                   value={sortBy}
                   onChange={(e) => {
@@ -1169,7 +1181,7 @@ function App() {
                     setPage(1);
                   }}
                   aria-label="Sort postings"
-                  className="bg-transparent text-slate-700 dark:text-slate-200 font-semibold focus:outline-none cursor-pointer"
+                  className="bg-transparent text-stone-700 dark:text-stone-200 font-medium focus:outline-none cursor-pointer"
                 >
                   <option value="latest">Sort: Newest Discovered</option>
                   <option value="posted_at">Sort: Employer Posted Date</option>
@@ -1183,22 +1195,22 @@ function App() {
 
         {/* Saved / Applied Tracker Search, Urgent Deadline Alert & Applied Funnel Bar */}
         {trackerTab !== 'all' && activeTrackerPool.length > 0 && (
-          <div className="mb-5 p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs space-y-2.5">
+          <div className="mb-5 p-3.5 rounded-2xl bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] space-y-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={trackerSearch}
                   onChange={(e) => setTrackerSearch(e.target.value)}
                   placeholder={`Search your ${trackerTab} roles by company, title, city, or personal note...`}
-                  className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] text-xs text-stone-800 dark:text-stone-200 focus:outline-none focus:border-stone-400"
                 />
                 {trackerSearch && (
                   <button
                     type="button"
                     onClick={() => setTrackerSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1209,10 +1221,10 @@ function App() {
                 <button
                   type="button"
                   onClick={() => setUrgentDeadlinesOnly((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                     urgentDeadlinesOnly
-                      ? 'bg-rose-600 text-white border-rose-600'
-                      : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800 hover:bg-rose-100'
+                      ? 'bg-red-700 text-white border-red-700'
+                      : 'bg-[#FAF9F6] dark:bg-[#161514] text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60 hover:border-red-400'
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" />
@@ -1222,17 +1234,17 @@ function App() {
             </div>
 
             {trackerTab === 'applied' && (
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/80">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1">
-                  Pipeline Funnel:
+              <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-[#E7E5E0]/80 dark:border-[#322F2B]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mr-1">
+                  Pipeline
                 </span>
                 <button
                   type="button"
                   onClick={() => setAppliedStageFilter('all')}
-                  className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer tabular-nums ${
                     appliedStageFilter === 'all'
-                      ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900'
-                      : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                      ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE]'
+                      : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400'
                   }`}
                 >
                   All ({appliedCount})
@@ -1240,31 +1252,29 @@ function App() {
                 {APPLICATION_STAGES.map((st) => {
                   const cnt = appliedStageCounts[st] || 0;
                   const isSelected = appliedStageFilter === st;
-                  const stageStyles = {
-                    Applied: isSelected
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-blue-50/70 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-                    OA: isSelected
-                      ? 'bg-amber-500 text-white border-amber-500'
-                      : 'bg-amber-50/70 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
-                    Interview: isSelected
-                      ? 'bg-violet-600 text-white border-violet-600'
-                      : 'bg-violet-50/70 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800',
-                    Offer: isSelected
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : 'bg-emerald-50/70 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-                    Rejected: isSelected
-                      ? 'bg-rose-600 text-white border-rose-600'
-                      : 'bg-rose-50/70 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
-                  };
+                  const dotColor =
+                    st === 'Offer'
+                      ? 'bg-emerald-600 dark:bg-emerald-400'
+                      : st === 'Rejected'
+                      ? 'bg-red-600 dark:bg-red-400'
+                      : st === 'Interview' || st === 'OA'
+                      ? 'bg-orange-600 dark:bg-orange-400'
+                      : 'bg-stone-400';
                   return (
                     <button
                       key={st}
                       type="button"
                       onClick={() => setAppliedStageFilter(isSelected ? 'all' : st)}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${stageStyles[st]}`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer tabular-nums ${
+                        isSelected
+                          ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE] font-semibold'
+                          : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400'
+                      }`}
                     >
-                      {st} ({cnt})
+                      <span className={`w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-current' : dotColor}`} />
+                      <span>
+                        {st} ({cnt})
+                      </span>
                     </button>
                   );
                 })}
@@ -1276,14 +1286,14 @@ function App() {
         {/* Results Section */}
         {error ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="bg-rose-50 dark:bg-rose-950/40 p-3 rounded-full mb-4 border border-rose-200 dark:border-rose-900">
-              <AlertCircle className="w-8 h-8 text-rose-500" />
+            <div className="bg-white dark:bg-[#1F1E1C] p-3 rounded-full mb-4 border border-[#E7E5E0] dark:border-[#322F2B]">
+              <AlertCircle className="w-7 h-7 text-red-600 dark:text-red-400" />
             </div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white">Unable to Load Postings</h3>
-            <p className="text-slate-500 dark:text-slate-400 mt-1 max-w-md text-sm">{error}</p>
+            <h3 className="text-lg font-bold text-stone-900 dark:text-[#F5F3EE]">Unable to Load Postings</h3>
+            <p className="text-stone-500 dark:text-stone-400 mt-1 max-w-md text-sm">{error}</p>
             <button
               onClick={() => fetchInternships(searchQuery, page, pageSize, selectedSource, filters, sortBy, hideApplied)}
-              className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer shadow-sm"
+              className="mt-4 px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
             >
               Retry
             </button>
@@ -1291,18 +1301,18 @@ function App() {
         ) : (
           <>
             {loading && trackerTab === 'all' ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 animate-pulse">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
                 {[...Array(6)].map((_, i) => (
                   <div
                     key={i}
-                    className="bg-white dark:bg-slate-800 rounded-2xl h-56 border border-slate-200 dark:border-slate-700"
+                    className="bg-white dark:bg-[#1F1E1C] rounded-2xl h-56 border border-[#E7E5E0] dark:border-[#322F2B]"
                   ></div>
                 ))}
               </div>
             ) : displayedInternships.length === 0 ? (
-              <div className="text-center py-20 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-8 shadow-xs">
-                <Briefcase className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              <div className="text-center py-20 bg-white dark:bg-[#1F1E1C] rounded-2xl border border-[#E7E5E0] dark:border-[#322F2B] p-8">
+                <Briefcase className="w-10 h-10 text-stone-300 dark:text-stone-600 mx-auto mb-3" />
+                <h3 className="text-lg font-bold text-stone-900 dark:text-[#F5F3EE]">
                   {trackerTab === 'saved'
                     ? trackerSearch
                       ? 'No Saved Roles Match Your Search'
@@ -1313,14 +1323,14 @@ function App() {
                     ? `All ${hiddenAppliedOnView} Roles on This Page Are Applied`
                     : 'No Matching Roles Found'}
                 </h3>
-                <p className="text-slate-500 dark:text-slate-400 text-sm mt-1 mb-4">
+                <p className="text-stone-500 dark:text-stone-400 text-sm mt-1 mb-4">
                   {trackerTab === 'all'
                     ? hideApplied && hiddenAppliedOnView > 0
                       ? 'Great grind! Turn off Hide Applied or jump to the next page to see more roles.'
                       : 'Try removing a filter chip above, adjusting your degree level, or clearing filters.'
                     : trackerSearch || urgentDeadlinesOnly
                     ? 'Clear the tracker search or deadline filter to view all tracked roles.'
-                    : 'Use the bookmark or Mark Applied buttons on any card to track your applications locally — or click Restore to import a JSON backup.'}
+                    : 'Use the bookmark or Applied buttons on any role to track your applications locally — or click Restore to import a JSON backup.'}
                 </p>
                 <div className="flex items-center justify-center gap-2 flex-wrap">
                   {trackerTab !== 'all' && (trackerSearch || urgentDeadlinesOnly) ? (
@@ -1329,14 +1339,14 @@ function App() {
                         setTrackerSearch('');
                         setUrgentDeadlinesOnly(false);
                       }}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer shadow-xs"
+                      className="px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                     >
                       Clear Tracker Filter
                     </button>
                   ) : trackerTab === 'all' && hideApplied && hiddenAppliedOnView > 0 ? (
                     <button
                       onClick={() => setHideApplied(false)}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer shadow-xs"
+                      className="px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                     >
                       Show Applied Roles
                     </button>
@@ -1349,7 +1359,7 @@ function App() {
                           handleResetFilters();
                         }
                       }}
-                      className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700 transition-colors cursor-pointer shadow-xs"
+                      className="px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 text-white rounded-xl text-sm font-semibold transition-colors cursor-pointer"
                     >
                       {trackerTab !== 'all' ? 'Back to All Verified' : 'Reset All Filters'}
                     </button>
@@ -1359,27 +1369,23 @@ function App() {
             ) : (
               <>
                 {trackerTab === 'all' && (
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-500 dark:text-slate-400 px-1">
-                    <div className="flex items-center gap-2 flex-wrap">
+                  <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 dark:text-stone-400 px-0.5">
+                    <div className="flex items-center gap-2 flex-wrap tabular-nums">
                       <span>
                         Showing{' '}
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {(page - 1) * pageSize + 1}
+                        <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">
+                          {(page - 1) * pageSize + 1}–{Math.min((page - 1) * pageSize + displayedInternships.length, total)}
                         </span>{' '}
-                        -{' '}
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {Math.min((page - 1) * pageSize + displayedInternships.length, total)}
-                        </span>{' '}
-                        of <span className="font-extrabold text-blue-600 dark:text-blue-400">{total}</span> verified openings
+                        of <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">{total.toLocaleString()}</span> verified openings
                       </span>
                       {hideApplied && hiddenAppliedOnView > 0 && (
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                          Hidden {hiddenAppliedOnView} applied{backfilledCount > 0 ? ' • auto-filled' : ''}
+                        <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#F5F3EE] dark:bg-[#282623] text-stone-600 dark:text-stone-300 border border-[#E7E5E0] dark:border-[#322F2B]">
+                          Hidden {hiddenAppliedOnView} applied{backfilledCount > 0 ? ' · auto-filled' : ''}
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2.5 text-xs">
-                      <span className="text-slate-400 dark:text-slate-500">Per page:</span>
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="text-stone-400 dark:text-stone-500">Per page</span>
                       {[24, 48].map((sz) => (
                         <button
                           key={sz}
@@ -1388,10 +1394,10 @@ function App() {
                             setPageSize(sz);
                             setPage(1);
                           }}
-                          className={`px-2 py-0.5 rounded-lg font-bold cursor-pointer transition-colors ${
+                          className={`px-2 py-0.5 rounded-md font-semibold tabular-nums cursor-pointer transition-colors ${
                             pageSize === sz
-                              ? 'bg-blue-600 text-white'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                              ? 'bg-stone-900 text-[#FAF9F6] dark:bg-[#F5F3EE] dark:text-[#161514]'
+                              : 'bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-400 border border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
                           }`}
                         >
                           {sz}
@@ -1401,7 +1407,7 @@ function App() {
                   </div>
                 )}
 
-                {/* Job Results: Card Grid OR High-Density Compact Table */}
+                {/* Job Results: Card Grid OR Compact Table */}
                 {viewMode === 'table' ? (
                   <InternshipTable
                     internships={displayedInternships}
@@ -1419,7 +1425,7 @@ function App() {
                     onReportClosed={trackerTab === 'all' ? handleReportClosed : undefined}
                   />
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {displayedInternships.map((internship) => (
                       <InternshipCard
                         key={getJobKey(internship)}
@@ -1450,7 +1456,7 @@ function App() {
                       <button
                         onClick={() => handlePageChange(page - 1)}
                         disabled={page === 1}
-                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
+                        className="p-2 rounded-xl border border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] text-stone-700 dark:text-stone-300 hover:border-stone-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                         title="Previous Page"
                       >
                         <ChevronLeft className="w-4 h-4" />
@@ -1458,7 +1464,7 @@ function App() {
 
                       {pageNumbers.map((item) =>
                         typeof item === 'string' ? (
-                          <span key={item} className="px-2 text-xs font-bold text-slate-400">
+                          <span key={item} className="px-2 text-xs font-semibold text-stone-400">
                             …
                           </span>
                         ) : (
@@ -1466,10 +1472,10 @@ function App() {
                             key={item}
                             type="button"
                             onClick={() => handlePageChange(item)}
-                            className={`min-w-[36px] h-9 px-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer shadow-xs ${
+                            className={`min-w-[36px] h-9 px-2.5 rounded-xl text-xs font-semibold tabular-nums border transition-colors cursor-pointer ${
                               item === page
-                                ? 'bg-blue-600 text-white border-blue-600'
-                                : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400'
+                                ? 'bg-orange-700 dark:bg-orange-600 text-white border-orange-700 dark:border-orange-600'
+                                : 'bg-white dark:bg-[#1F1E1C] text-stone-700 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500'
                             }`}
                           >
                             {item}
@@ -1480,14 +1486,14 @@ function App() {
                       <button
                         onClick={() => handlePageChange(page + 1)}
                         disabled={page >= totalPages}
-                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shadow-xs"
+                        className="p-2 rounded-xl border border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] text-stone-700 dark:text-stone-300 hover:border-stone-400 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                         title="Next Page"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
                     {hideApplied && hiddenAppliedOnView > 0 && (
-                      <div className="text-xs text-slate-400 dark:text-slate-500">
+                      <div className="text-xs text-stone-400 dark:text-stone-500">
                         {hiddenAppliedOnView} already-applied {hiddenAppliedOnView === 1 ? 'role' : 'roles'} hidden in this view
                       </div>
                     )}
@@ -1498,7 +1504,7 @@ function App() {
           </>
         )}
 
-        {/* 5. Email Subscription & RSS / Discord Real-Time Digest Section */}
+        {/* 5. Email Subscription & RSS Real-Time Digest Section */}
         <EmailSubscription apiUrl={API_URL} onOpenRss={() => setRssModalOpen(true)} />
       </main>
 
@@ -1509,9 +1515,9 @@ function App() {
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label="Back to top"
           title="Back to top"
-          className="fixed bottom-6 right-6 z-40 p-3 rounded-2xl bg-slate-900/90 dark:bg-blue-600 text-white shadow-lg hover:scale-105 transition-transform cursor-pointer border border-white/10"
+          className="fixed bottom-6 right-6 z-40 p-3 rounded-xl bg-stone-900 dark:bg-[#F5F3EE] text-[#FAF9F6] dark:text-[#161514] shadow-md hover:opacity-90 transition-opacity cursor-pointer"
         >
-          <ArrowUp className="w-5 h-5" />
+          <ArrowUp className="w-4.5 h-4.5" />
         </button>
       )}
 
@@ -1525,15 +1531,16 @@ function App() {
       />
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="mt-auto border-t border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] py-7 text-xs text-stone-500 dark:text-stone-400">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <LayoutGrid className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span className="font-bold text-slate-900 dark:text-white">Internship Aggregator</span>
-            <span>• Built by students, for students. Zero fluff, real compensation.</span>
+            <span className="w-2 h-2 rounded-full bg-orange-700 dark:bg-orange-500" />
+            <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Internship Radar</span>
+            <span className="text-stone-400">实习雷达</span>
+            <span>· Verified openings, verbatim evidence, zero fluff.</span>
           </div>
           <div>
-            <span>Scraped daily across Tech, Quant & AI • Powered by FastAPI & React</span>
+            <span>Synced daily across Tech, AI &amp; Quant · FastAPI &amp; React</span>
           </div>
         </div>
       </footer>

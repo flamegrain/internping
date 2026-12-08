@@ -63,7 +63,6 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback for non-HTTPS local preview
       const textarea = document.createElement('textarea');
       textarea.value = feedUrl;
       document.body.appendChild(textarea);
@@ -76,27 +75,27 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-[#1F1E1C] rounded-2xl shadow-2xl border border-[#E7E5E0] dark:border-[#322F2B] overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/60">
+        <div className="px-6 py-4 border-b border-[#E7E5E0] dark:border-[#322F2B] flex items-center justify-between bg-[#FAF9F6] dark:bg-[#161514]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800 flex items-center justify-center">
-              <Rss className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-orange-700/10 text-orange-700 dark:text-orange-400 border border-orange-700/20 flex items-center justify-center">
+              <Rss className="w-4.5 h-4.5" />
             </div>
             <div>
-              <h4 className="text-base font-black text-slate-900 dark:text-white">
-                Real-Time RSS 2.0 Feed (Discord / Slack / Reader)
+              <h4 className="text-sm sm:text-base font-bold text-stone-900 dark:text-[#F5F3EE]">
+                Real-Time RSS 2.0 Feed
               </h4>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Catch rolling-basis drops the moment our daily sync & ATS radar discovers them
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                Pipe live Internship Radar drops into Discord, Slack, or any RSS reader
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-800 dark:hover:text-white hover:bg-[#F5F3EE] dark:hover:bg-[#282623] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -104,16 +103,15 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
 
         {/* Body */}
         <div className="p-6 space-y-5">
-          {/* Feed scope toggle */}
           {hasActiveFilters && (
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setUseCurrentFilters(true)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                   useCurrentFilters
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514]'
+                    : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B]'
                 }`}
               >
                 Use My Active Filters
@@ -121,10 +119,10 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
               <button
                 type="button"
                 onClick={() => setUseCurrentFilters(false)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                   !useCurrentFilters
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                    ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514]'
+                    : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-600 dark:text-stone-300 border-[#E7E5E0] dark:border-[#322F2B]'
                 }`}
               >
                 All Verified Postings
@@ -132,9 +130,8 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
             </div>
           )}
 
-          {/* Feed URL box */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-1.5">
               RSS 2.0 XML Feed URL
             </label>
             <div className="flex flex-col sm:flex-row gap-2">
@@ -143,21 +140,21 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
                 readOnly
                 value={feedUrl}
                 onFocus={(e) => e.target.select()}
-                className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono text-slate-700 dark:text-slate-200 focus:outline-none"
+                className="flex-1 px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] text-xs font-mono text-stone-700 dark:text-stone-200 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
               >
                 {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                <span>{copied ? 'Copied!' : 'Copy URL'}</span>
+                <span>{copied ? 'Copied' : 'Copy URL'}</span>
               </button>
               <a
                 href={feedUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1 px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold transition-colors shrink-0"
+                className="inline-flex items-center justify-center gap-1 px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] hover:border-stone-400 text-stone-700 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B] text-xs font-semibold transition-colors shrink-0"
               >
                 <span>Open XML</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -165,34 +162,35 @@ const RssFeedModal = ({ isOpen, onClose, apiUrl, filters, searchQuery }) => {
             </div>
           </div>
 
-          {/* Quick setup guides */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-600 dark:text-indigo-400 mb-1">
-                <MessageSquare className="w-3.5 h-3.5" />
+            <div className="p-3.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B]">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] mb-1">
+                <MessageSquare className="w-3.5 h-3.5 text-stone-400" />
                 <span>Discord Bot</span>
               </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                Add <strong>MonitoRSS</strong> or <strong>FeedCord</strong> to your server and paste this URL into your <code className="px-1 bg-slate-200 dark:bg-slate-700 rounded">#internships</code> channel.
+              <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                Add <strong>MonitoRSS</strong> or <strong>FeedCord</strong> to your server and paste this URL into your{' '}
+                <code className="px-1 bg-[#F5F3EE] dark:bg-[#282623] rounded">#internships</code> channel.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">
-                <Hash className="w-3.5 h-3.5" />
+            <div className="p-3.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B]">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] mb-1">
+                <Hash className="w-3.5 h-3.5 text-stone-400" />
                 <span>Slack Channel</span>
               </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                Install Slack's built-in <strong>RSS</strong> app and run <code className="px-1 bg-slate-200 dark:bg-slate-700 rounded">/feed subscribe &lt;url&gt;</code> in any channel.
+              <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                Install Slack&apos;s built-in <strong>RSS</strong> app and run{' '}
+                <code className="px-1 bg-[#F5F3EE] dark:bg-[#282623] rounded">/feed subscribe &lt;url&gt;</code>.
               </p>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-orange-600 dark:text-orange-400 mb-1">
-                <Radio className="w-3.5 h-3.5" />
+            <div className="p-3.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B]">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] mb-1">
+                <Radio className="w-3.5 h-3.5 text-stone-400" />
                 <span>RSS Readers</span>
               </div>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-relaxed">
                 Works out of the box with <strong>Feedly</strong>, <strong>NetNewsWire</strong>, <strong>Inoreader</strong>, or Apple Shortcuts.
               </p>
             </div>

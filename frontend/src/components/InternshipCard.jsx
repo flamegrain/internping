@@ -2,23 +2,15 @@ import React, { useState } from 'react';
 import {
   MapPin,
   Building,
-  Calendar,
   ExternalLink,
-  Zap,
-  Globe,
   ShieldCheck,
   CheckCircle2,
-  Code2,
-  Sparkles,
-  AlertTriangle,
   Bookmark,
   Check,
   FileText,
   ChevronDown,
   ChevronUp,
-  GraduationCap,
   Flag,
-  Landmark,
   StickyNote,
   EyeOff,
   Share2,
@@ -26,94 +18,36 @@ import {
 } from 'lucide-react';
 import { APPLICATION_STAGES, getDeadlineStatus, formatShareSnippet } from '../hooks/useJobTracker';
 
-const SOURCE_TIER_BADGES = {
-  official_api: {
-    label: 'Official API',
-    className: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
-    Icon: ShieldCheck,
-  },
-  public_ats: {
-    label: 'Public ATS',
-    className: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800',
-    Icon: ShieldCheck,
-  },
-  official_portal: {
-    label: 'Official Portal',
-    className: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
-    Icon: ShieldCheck,
-  },
-  community_verified: {
-    label: 'Verified',
-    className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-700/70 dark:text-slate-300 dark:border-slate-600',
-    Icon: CheckCircle2,
-  },
+const SOURCE_TIER_LABELS = {
+  official_api: { label: 'Official API', Icon: ShieldCheck },
+  public_ats: { label: 'Public ATS', Icon: ShieldCheck },
+  official_portal: { label: 'Official Portal', Icon: ShieldCheck },
+  community_verified: { label: 'Verified', Icon: CheckCircle2 },
 };
 
-const ROLE_CATEGORY_BADGES = {
-  ai_ml: {
-    label: 'AI / ML',
-    className: 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white border-transparent',
-  },
-  software_engineering: {
-    label: 'SWE',
-    className: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
-  },
-  data_analytics: {
-    label: 'Data',
-    className: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800',
-  },
-  research: {
-    label: 'Research',
-    className: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
-  },
-  other: {
-    label: 'Quant / PM',
-    className: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-  },
+const ROLE_CATEGORY_LABELS = {
+  ai_ml: 'AI / ML',
+  software_engineering: 'SWE',
+  data_analytics: 'Data',
+  research: 'Research',
+  other: 'Quant / PM',
 };
 
-const DEGREE_LEVEL_BADGES = {
-  underclassmen: {
-    label: 'Underclassmen',
-    className: 'bg-lime-50 text-lime-700 border-lime-200 dark:bg-lime-950/60 dark:text-lime-300 dark:border-lime-800',
-  },
-  bachelors: {
-    label: 'BS / Undergrad',
-    className: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
-  },
-  bs_ms: {
-    label: 'BS / MS',
-    className: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800',
-  },
-  masters: {
-    label: "Master's / MS",
-    className: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800',
-  },
-  ms_phd: {
-    label: 'MS / PhD',
-    className: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-950/60 dark:text-fuchsia-300 dark:border-fuchsia-800',
-  },
-  phd: {
-    label: 'PhD Only',
-    className: 'bg-purple-100 text-purple-800 border-purple-300 dark:bg-purple-950/80 dark:text-purple-200 dark:border-purple-700',
-  },
-  bs_ms_phd: {
-    label: 'BS / MS / PhD',
-    className: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-700/70 dark:text-slate-300 dark:border-slate-600',
-  },
-};
-
-const H1B_HISTORY_STYLES = {
-  high_volume: 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/50 dark:text-cyan-300 dark:border-cyan-800/80',
-  active: 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-800/80',
-  rare_or_restricted: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800/80',
+const DEGREE_LEVEL_LABELS = {
+  underclassmen: 'Underclassmen',
+  bachelors: 'BS',
+  bs_ms: 'BS/MS',
+  masters: 'MS',
+  ms_phd: 'MS/PhD',
+  phd: 'PhD',
+  bs_ms_phd: 'BS/MS/PhD',
 };
 
 const JOB_TYPE_LABELS = {
   internship: 'Internship',
   'co-op': 'Co-op',
   fellowship: 'Fellowship',
-  new_grad_full_time: 'New Grad FT',
+  new_grad_full_time: 'New Grad',
   other_student_program: 'Student Program',
 };
 
@@ -143,32 +77,39 @@ function formatLocationDisplay(rawLoc) {
   };
 }
 
-const VISA_STATUS_BADGES = {
+const VISA_META = {
   sponsorship_explicitly_supported: {
     label: 'Sponsor OK',
     fullLabel: 'Sponsorship Explicitly Supported',
-    className: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    dotClass: 'bg-emerald-600 dark:bg-emerald-400',
+    textClass: 'text-emerald-800 dark:text-emerald-400 font-medium',
     defaultNote: 'Current posting explicitly supports visa sponsorship or F-1/CPT/OPT work authorization.',
   },
   explicitly_restricted: {
-    label: 'No Sponsor / U.S. Citizen',
+    label: 'U.S. Citizen / No Sponsor',
     fullLabel: 'Explicitly Restricted',
-    className: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+    dotClass: 'bg-red-600 dark:bg-red-400',
+    textClass: 'text-red-700 dark:text-red-400 font-medium',
     defaultNote: 'Posting explicitly requires U.S. citizenship/clearance or states no visa sponsorship.',
   },
   needs_review: {
     label: 'Visa Review',
     fullLabel: 'Needs Review',
-    className: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+    dotClass: 'bg-orange-600 dark:bg-orange-400',
+    textClass: 'text-orange-800 dark:text-orange-400 font-medium',
     defaultNote: 'Posting contains conditional or conflicting work authorization statements.',
   },
   not_specified: {
     label: 'Visa Unstated',
     fullLabel: 'Not Specified in JD',
-    className: 'bg-slate-100/90 text-slate-500 border-slate-200/80 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600/70',
+    dotClass: '',
+    textClass: 'text-stone-400 dark:text-stone-500',
     defaultNote: 'No explicit visa sponsorship or citizenship restriction stated in this posting.',
   },
 };
+
+const NEUTRAL_PILL =
+  'px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#F5F3EE] dark:bg-[#282623] text-stone-600 dark:text-stone-300 border border-[#E7E5E0] dark:border-[#322F2B] whitespace-nowrap';
 
 const InternshipCard = ({
   internship,
@@ -227,15 +168,15 @@ const InternshipCard = ({
   };
 
   const tierKey = internship.source_type || 'community_verified';
-  const tierBadge = SOURCE_TIER_BADGES[tierKey] || SOURCE_TIER_BADGES.community_verified;
-  const TierIcon = tierBadge.Icon;
+  const tierMeta = SOURCE_TIER_LABELS[tierKey] || SOURCE_TIER_LABELS.community_verified;
+  const TierIcon = tierMeta.Icon;
 
   const visaStatusKey = internship.visa_status || 'not_specified';
-  const visaBadge = VISA_STATUS_BADGES[visaStatusKey] || VISA_STATUS_BADGES.not_specified;
+  const visaMeta = VISA_META[visaStatusKey] || VISA_META.not_specified;
 
   const roleCatKey = internship.role_category || (internship.ai_label ? 'ai_ml' : 'unclassified');
-  const roleCatBadge = ROLE_CATEGORY_BADGES[roleCatKey] || null;
-  const degreeBadge = internship.degree_level ? DEGREE_LEVEL_BADGES[internship.degree_level] || null : null;
+  const roleCatLabel = ROLE_CATEGORY_LABELS[roleCatKey] || null;
+  const degreeLabel = internship.degree_level ? DEGREE_LEVEL_LABELS[internship.degree_level] || null : null;
   const h1bHistory = internship.company_h1b_history || null;
   const jobTypeLabel = JOB_TYPE_LABELS[internship.job_type] || 'Internship';
   const seasonLabel = internship.season_term ? SEASON_TERM_LABELS[internship.season_term] || null : null;
@@ -290,275 +231,219 @@ const InternshipCard = ({
   };
 
   return (
-    <div
-      className={`bg-white dark:bg-slate-800 rounded-2xl shadow-xs hover:shadow-md transition-all duration-200 border group h-full flex flex-col relative ${
+    <article
+      className={`bg-white dark:bg-[#1F1E1C] rounded-2xl transition-colors duration-200 border h-full flex flex-col relative ${
         isApplied
-          ? 'border-emerald-300/80 dark:border-emerald-800/80 opacity-90'
-          : 'border-slate-200/80 dark:border-slate-700/80 hover:border-blue-300 dark:hover:border-slate-600'
+          ? 'border-stone-300 dark:border-stone-600 bg-[#FAF9F6]/60 dark:bg-[#1C1B19]'
+          : 'border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500'
       }`}
     >
       <div className="p-5 flex-1 flex flex-col">
-        {/* Header Row: Full-width for Logo + Job Title + Company so long role titles never get squeezed */}
-        <div className="flex items-start gap-3 mb-3">
-          {internship.logo_url ? (
-            <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 dark:border-slate-600 p-1.5 flex items-center justify-center shrink-0 shadow-xs">
-              <img
-                src={internship.logo_url}
-                alt={`${internship.company} logo`}
-                className="w-full h-full object-contain"
-                onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.src =
-                    'https://ui-avatars.com/api/?name=' +
-                    encodeURIComponent(internship.company) +
-                    '&background=6366f1&color=fff';
-                }}
-              />
-            </div>
-          ) : (
-            <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-slate-700 border border-blue-100 dark:border-slate-600 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
-              <Building className="w-5 h-5" />
-            </div>
-          )}
-
-          <div className="min-w-0 flex-1">
-            <h3 className="text-[15px] sm:text-base font-bold text-slate-900 dark:text-white leading-snug break-words">
-              {isNew && (
-                <span
-                  className="inline-block align-middle mr-1.5 px-1.5 py-0.5 rounded-md bg-emerald-500 text-white text-[10px] font-black tracking-wider uppercase shadow-2xs"
-                  title="New posting discovered since your last visit (or within last 48h)"
-                >
-                  NEW
-                </span>
-              )}
-              <a
-                href={internship.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-              >
-                {internship.role}
-              </a>
-            </h3>
-            <div className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap">
-              {onSelectCompany ? (
-                <button
-                  type="button"
-                  onClick={() => onSelectCompany(internship.company)}
-                  className="text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:underline transition-colors cursor-pointer text-left"
-                  title={`View all active openings at ${internship.company}`}
-                >
-                  {internship.company}
-                </button>
-              ) : (
-                <span className="text-slate-700 dark:text-slate-300">{internship.company}</span>
-              )}
-              <span className="text-slate-300 dark:text-slate-600">•</span>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{jobTypeLabel}</span>
-              {roleCatBadge && (
-                <span
-                  className={`ml-auto text-[11px] px-2 py-0.5 rounded-full font-bold inline-flex items-center gap-1 border shadow-2xs whitespace-nowrap ${roleCatBadge.className}`}
-                  title={internship.category_evidence || `Classified as ${roleCatBadge.label}`}
-                >
-                  {roleCatKey === 'ai_ml' && <Zap className="w-2.5 h-2.5 fill-current shrink-0" />}
-                  <span>{roleCatBadge.label}</span>
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Metadata Pills: Location, Season, Degree, Provenance, Posting Visa Status, Company H-1B History, Pay & Skills */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 my-2">
-          <div
-            className="flex items-center gap-1 bg-slate-100/90 dark:bg-slate-700/60 px-2.5 py-1 rounded-lg max-w-full cursor-default"
-            title={locationInfo.fullTitle}
-          >
-            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span className="font-medium truncate max-w-[175px]">{locationInfo.primary}</span>
-            {locationInfo.extraCount > 0 && (
-              <span className="ml-0.5 px-1.5 py-0.2 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold shrink-0">
-                +{locationInfo.extraCount}
-              </span>
+        {/* Top Row: Company Logo + Company/Meta + Bold Tabular Salary */}
+        <div className="flex items-start justify-between gap-3 mb-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {internship.logo_url ? (
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E7E5E0] dark:border-[#322F2B] p-1.5 flex items-center justify-center shrink-0">
+                <img
+                  src={internship.logo_url}
+                  alt={`${internship.company} logo`}
+                  className="w-full h-full object-contain"
+                  onError={(e) => {
+                    e.target.onerror = null;
+                    e.target.src =
+                      'https://ui-avatars.com/api/?name=' +
+                      encodeURIComponent(internship.company) +
+                      '&background=57534e&color=faf9f6';
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="w-9 h-9 rounded-xl bg-[#F5F3EE] dark:bg-[#282623] border border-[#E7E5E0] dark:border-[#322F2B] flex items-center justify-center text-stone-500 shrink-0">
+                <Building className="w-4 h-4" />
+              </div>
             )}
-          </div>
 
-          {/* Recruiting Cycle / Season Term Pill */}
-          {seasonLabel && (
-            <span className="text-[11px] px-2 py-1 rounded-lg font-semibold bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60 whitespace-nowrap">
-              {seasonLabel}
-            </span>
-          )}
-
-          {/* Extracted Degree Level Pill */}
-          {degreeBadge && (
-            <div
-              className={`flex items-center gap-1 px-2 py-1 rounded-lg border font-semibold whitespace-nowrap cursor-help text-[11px] ${degreeBadge.className}`}
-              title={internship.degree_evidence || `Target Degree: ${degreeBadge.label}`}
-            >
-              <GraduationCap className="w-3 h-3 shrink-0" />
-              <span>{degreeBadge.label}</span>
-            </div>
-          )}
-
-          {/* Provenance Tier Badge */}
-          <div
-            className={`flex items-center gap-1 px-2 py-1 rounded-lg border font-semibold whitespace-nowrap ${tierBadge.className}`}
-            title={`Primary Source: ${internship.source || 'verified'}${
-              sourcesCount > 1 ? ` • Cross-verified across ${sourcesCount} sources` : ''
-            }`}
-          >
-            <TierIcon className="w-3 h-3 shrink-0" />
-            <span>{tierBadge.label}</span>
-            {sourcesCount > 1 && (
-              <span className="ml-0.5 px-1 bg-white/80 dark:bg-slate-900/60 rounded text-[10px] font-bold">
-                +{sourcesCount - 1}
-              </span>
-            )}
-          </div>
-
-          {/* Layer 1: Posting-Level Auditable Visa Status Pill with Verbatim Evidence Tooltip */}
-          <div className="relative group/tooltip">
-            <span
-              className={`cursor-help text-[11px] px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 border whitespace-nowrap ${visaBadge.className}`}
-            >
-              {visaStatusKey === 'needs_review' ? (
-                <AlertTriangle className="w-3 h-3 shrink-0" />
-              ) : (
-                <Globe className="w-3 h-3 shrink-0" />
-              )}
-              <span>{visaBadge.label}</span>
-            </span>
-            <div className="absolute bottom-full left-0 mb-2 w-64 p-2.5 bg-slate-900 dark:bg-slate-950 text-white text-xs rounded-xl opacity-0 group-hover/tooltip:opacity-100 transition-opacity pointer-events-none z-30 text-left shadow-xl border border-slate-700 leading-relaxed">
-              <div className="font-bold text-slate-200 mb-0.5">Work Auth (Posting JD): {visaBadge.fullLabel}</div>
-              <div className="text-slate-300 text-[11px]">
-                {internship.visa_evidence ? `Evidence: "${internship.visa_evidence}"` : visaBadge.defaultNote}
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {onSelectCompany ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectCompany(internship.company)}
+                    className="text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] hover:text-orange-700 dark:hover:text-orange-400 hover:underline transition-colors cursor-pointer truncate max-w-[160px] text-left"
+                    title={`View all active openings at ${internship.company}`}
+                  >
+                    {internship.company}
+                  </button>
+                ) : (
+                  <span className="text-xs font-semibold text-stone-900 dark:text-[#F5F3EE] truncate max-w-[160px]">
+                    {internship.company}
+                  </span>
+                )}
+                {h1bHistory && visaStatusKey !== 'explicitly_restricted' && (
+                  <span
+                    className="text-[11px] text-stone-400 dark:text-stone-500 cursor-help truncate"
+                    title={`${h1bHistory.label} — ${h1bHistory.disclaimer} (${h1bHistory.source})`}
+                  >
+                    · {h1bHistory.short_label}
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-stone-500 dark:text-stone-400 flex items-center gap-1 mt-0.5 truncate" title={locationInfo.fullTitle}>
+                <MapPin className="w-3 h-3 text-stone-400 shrink-0" />
+                <span className="truncate">{locationInfo.primary}</span>
+                {locationInfo.extraCount > 0 && (
+                  <span className="font-semibold text-stone-700 dark:text-stone-300 shrink-0">
+                    +{locationInfo.extraCount}
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Layer 2: Company-Level Historical USCIS H-1B Reference (Strictly Separate from Posting Visa) */}
-          {h1bHistory && visaStatusKey !== 'explicitly_restricted' && (
-            <div className="relative group/h1b">
-              <span
-                className={`cursor-help text-[11px] px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 border border-dashed whitespace-nowrap ${
-                  H1B_HISTORY_STYLES[h1bHistory.tier] || H1B_HISTORY_STYLES.active
-                }`}
-              >
-                <Landmark className="w-3 h-3 shrink-0" />
-                <span>{h1bHistory.short_label}</span>
-              </span>
-              <div className="absolute bottom-full left-0 mb-2 w-64 p-2.5 bg-slate-900 dark:bg-slate-950 text-white text-xs rounded-xl opacity-0 group-hover/h1b:opacity-100 transition-opacity pointer-events-none z-30 text-left shadow-xl border border-slate-700 leading-relaxed">
-                <div className="font-bold text-cyan-300 mb-0.5">{h1bHistory.label}</div>
-                <div className="text-slate-300 text-[11px] mb-1">{h1bHistory.disclaimer}</div>
-                <div className="text-[10px] text-slate-400">Source: {h1bHistory.source}</div>
-              </div>
-            </div>
-          )}
-
-          {/* Disclosed Structured Salary Pill with Verbatim Quote Tooltip */}
+          {/* Salary stands out via crisp tabular typography instead of neon green fill */}
           {internship.salary && (
-            <div
-              className="flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/80 px-2.5 py-1 rounded-lg text-emerald-700 dark:text-emerald-300 font-bold cursor-help whitespace-nowrap"
+            <span
+              className="px-2 py-1 rounded-lg bg-[#F5F3EE] dark:bg-[#282623] border border-[#E7E5E0] dark:border-[#322F2B] text-xs font-semibold tabular-nums text-stone-900 dark:text-[#F5F3EE] whitespace-nowrap shrink-0 cursor-help"
               title={
                 evidenceObj?.salary_quote
                   ? `Verbatim JD Salary Quote: "${evidenceObj.salary_quote}"`
                   : `Structured Compensation: ${internship.salary}`
               }
             >
-              <span>💰</span>
-              <span>{internship.salary}</span>
-            </div>
-          )}
-
-          {/* Required Skills Pill */}
-          {requiredSkills && (
-            <div
-              className="flex items-center gap-1 bg-slate-100/80 dark:bg-slate-700/50 border border-slate-200/70 dark:border-slate-600/60 px-2.5 py-1 rounded-lg text-slate-700 dark:text-slate-200 font-medium cursor-help max-w-full"
-              title={
-                evidenceObj?.required_skills_quote
-                  ? `Required Skills Evidence: "${evidenceObj.required_skills_quote}"`
-                  : `Required Skills: ${requiredSkills}`
-              }
-            >
-              <Code2 className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-              <span className="truncate max-w-[210px]">Req: {requiredSkills}</span>
-            </div>
-          )}
-
-          {/* Preferred Skills Pill */}
-          {preferredSkills && (
-            <div
-              className="flex items-center gap-1 bg-violet-50/70 dark:bg-violet-950/40 border border-violet-200/60 dark:border-violet-800/60 px-2.5 py-1 rounded-lg text-violet-700 dark:text-violet-300 font-medium cursor-help max-w-full"
-              title={
-                evidenceObj?.preferred_skills_quote
-                  ? `Preferred Skills Evidence: "${evidenceObj.preferred_skills_quote}"`
-                  : `Preferred Skills: ${preferredSkills}`
-              }
-            >
-              <Sparkles className="w-3 h-3 text-violet-500 shrink-0" />
-              <span className="truncate max-w-[190px]">Pref: {preferredSkills}</span>
-            </div>
+              {internship.salary}
+            </span>
           )}
         </div>
 
-        {/* Separated Timestamps Row & Mobile-Friendly Evidence Toggle */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500 mt-1.5 mb-2">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {postedAtDate && (
-              <span
-                className="flex items-center gap-1 text-slate-600 dark:text-slate-300 font-semibold"
-                title="Authentic publication date provided by employer / ATS"
-              >
-                <Calendar className="w-3 h-3 text-blue-500 shrink-0" />
-                Posted {postedAtDate}
-              </span>
-            )}
-            <span className="flex items-center gap-1" title="Timestamp when our system first discovered this posting">
-              {!postedAtDate && <Calendar className="w-3 h-3 shrink-0" />}
-              First seen {firstSeenDate}
+        {/* Role Title (Clear visual anchor) */}
+        <h3 className="text-[15px] font-semibold text-stone-900 dark:text-[#F5F3EE] leading-snug mb-2.5 flex items-start gap-2">
+          {isNew && (
+            <span
+              className="w-2 h-2 rounded-full bg-orange-700 dark:bg-orange-500 mt-1.5 shrink-0"
+              title="New posting discovered since your last visit (or within last 48h)"
+            />
+          )}
+          <a
+            href={internship.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-orange-700 dark:hover:text-orange-400 transition-colors break-words"
+          >
+            {internship.role}
+          </a>
+        </h3>
+
+        {/* Restrained Neutral Metadata Pills */}
+        <div className="flex flex-wrap items-center gap-1.5 mb-3">
+          {roleCatLabel && (
+            <span className={NEUTRAL_PILL} title={internship.category_evidence || roleCatLabel}>
+              {roleCatLabel}
             </span>
+          )}
+          {degreeLabel && (
+            <span className={`${NEUTRAL_PILL} cursor-help`} title={internship.degree_evidence || `Target Degree: ${degreeLabel}`}>
+              {degreeLabel}
+            </span>
+          )}
+          {seasonLabel && <span className={NEUTRAL_PILL}>{seasonLabel}</span>}
+          {internship.job_type && internship.job_type !== 'internship' && (
+            <span className={NEUTRAL_PILL}>{jobTypeLabel}</span>
+          )}
+          <span
+            className={`${NEUTRAL_PILL} inline-flex items-center gap-1`}
+            title={`Primary Source: ${internship.source || 'verified'}${
+              sourcesCount > 1 ? ` · Cross-verified across ${sourcesCount} sources` : ''
+            }`}
+          >
+            <TierIcon className="w-3 h-3 text-stone-400 shrink-0" />
+            <span>{tierMeta.label}</span>
+            {sourcesCount > 1 && <span className="text-stone-400">+{sourcesCount - 1}</span>}
+          </span>
+        </div>
+
+        {/* Skills (Clean understated text line instead of stacked colored boxes) */}
+        {(requiredSkills || preferredSkills) && (
+          <div className="text-xs text-stone-500 dark:text-stone-400 mb-3 space-y-0.5 leading-relaxed">
+            {requiredSkills && (
+              <div
+                className="truncate cursor-help"
+                title={
+                  evidenceObj?.required_skills_quote
+                    ? `Required Skills Evidence: "${evidenceObj.required_skills_quote}"`
+                    : `Required Skills: ${requiredSkills}`
+                }
+              >
+                <span className="font-medium text-stone-700 dark:text-stone-300">Stack: </span>
+                {requiredSkills}
+              </div>
+            )}
+            {preferredSkills && (
+              <div
+                className="truncate cursor-help text-[11px]"
+                title={
+                  evidenceObj?.preferred_skills_quote
+                    ? `Preferred Skills Evidence: "${evidenceObj.preferred_skills_quote}"`
+                    : `Preferred Skills: ${preferredSkills}`
+                }
+              >
+                <span className="font-medium text-stone-600 dark:text-stone-400">Plus: </span>
+                {preferredSkills}
+              </div>
+            )}
           </div>
-          <div className="flex items-center gap-2">
+        )}
+
+        {/* Visa Status + Dates + Evidence Trigger Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] mb-2.5">
+          <div className="relative group/tooltip">
+            <span className={`cursor-help inline-flex items-center gap-1.5 ${visaMeta.textClass}`}>
+              {visaMeta.dotClass && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${visaMeta.dotClass}`} />}
+              <span>{visaMeta.label}</span>
+            </span>
+            <div className="absolute bottom-full left-0 mb-2 w-64 p-2.5 bg-stone-900 dark:bg-[#161514] text-[#FAF9F6] text-xs rounded-xl opacity-0 group-hover/tooltip:opacity-100 transition-opacity pointer-events-none z-30 text-left shadow-lg border border-stone-700 leading-relaxed">
+              <div className="font-semibold mb-0.5">Work Auth (JD): {visaMeta.fullLabel}</div>
+              <div className="text-stone-300 text-[11px]">
+                {internship.visa_evidence ? `"${internship.visa_evidence}"` : visaMeta.defaultNote}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 text-stone-400 dark:text-stone-500 tabular-nums">
+            <span title={postedAtDate ? 'Employer posted date' : 'First seen by radar'}>
+              {postedAtDate ? `Posted ${postedAtDate}` : `Seen ${firstSeenDate}`}
+            </span>
             {hasEvidenceDetails && (
               <button
                 type="button"
                 onClick={() => setShowEvidence((prev) => !prev)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-0.5 font-medium text-stone-600 dark:text-stone-300 hover:text-orange-700 dark:hover:text-orange-400 cursor-pointer"
               >
                 <FileText className="w-3 h-3" />
-                <span>{showEvidence ? 'Hide Evidence' : 'Evidence'}</span>
+                <span>{showEvidence ? 'Hide' : 'Evidence'}</span>
                 {showEvidence ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
               </button>
             )}
-            <span
-              className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium"
-              title="Timestamp when our system most recently confirmed this posting is active"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
-              Verified {verifiedDate}
-            </span>
           </div>
         </div>
 
-        {/* Expandable Verbatim Evidence Drawer (Works on Mobile Touch & Desktop) */}
+        {/* Expandable Verbatim Evidence Drawer */}
         {showEvidence && hasEvidenceDetails && (
-          <div className="mb-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-700/80 text-[11px] text-slate-600 dark:text-slate-300 space-y-1.5 leading-relaxed">
+          <div className="mb-3 p-3 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] text-[11px] text-stone-600 dark:text-stone-300 space-y-1.5 leading-relaxed">
             {internship.degree_evidence && (
               <div>
-                <span className="font-bold text-violet-700 dark:text-violet-400">Degree Target: </span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Degree: </span>
                 <span>{internship.degree_evidence}</span>
               </div>
             )}
             {internship.visa_evidence && (
               <div>
-                <span className="font-bold text-slate-800 dark:text-slate-200">Work Auth (JD): </span>
-                <span>"{internship.visa_evidence}"</span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Work Auth (JD): </span>
+                <span>“{internship.visa_evidence}”</span>
               </div>
             )}
             {h1bHistory && (
               <div>
-                <span className="font-bold text-cyan-700 dark:text-cyan-400">Company H-1B Ref: </span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Company H-1B Ref: </span>
                 <span>
                   {h1bHistory.label} — {h1bHistory.disclaimer} ({h1bHistory.source})
                 </span>
@@ -566,58 +451,53 @@ const InternshipCard = ({
             )}
             {evidenceObj?.salary_quote && (
               <div>
-                <span className="font-bold text-emerald-700 dark:text-emerald-400">Pay Quote: </span>
-                <span>"{evidenceObj.salary_quote}"</span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Pay Quote: </span>
+                <span>“{evidenceObj.salary_quote}”</span>
               </div>
             )}
             {evidenceObj?.required_skills_quote && (
               <div>
-                <span className="font-bold text-indigo-700 dark:text-indigo-400">Req Skills: </span>
-                <span>"{evidenceObj.required_skills_quote}"</span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Req Skills: </span>
+                <span>“{evidenceObj.required_skills_quote}”</span>
               </div>
             )}
             {evidenceObj?.preferred_skills_quote && (
               <div>
-                <span className="font-bold text-violet-700 dark:text-violet-400">Pref Skills: </span>
-                <span>"{evidenceObj.preferred_skills_quote}"</span>
+                <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">Pref Skills: </span>
+                <span>“{evidenceObj.preferred_skills_quote}”</span>
               </div>
             )}
-            {internship.category_evidence && (
-              <div>
-                <span className="font-bold text-slate-800 dark:text-slate-200">Category: </span>
-                <span>{internship.category_evidence}</span>
-              </div>
-            )}
+            <div className="text-[10px] text-stone-400 pt-0.5">Last verified active: {verifiedDate}</div>
           </div>
         )}
 
-        {/* Local Personal Note & OA/Interview Deadline Editor / Preview */}
+        {/* Personal Note & OA/Interview Deadline Editor / Preview */}
         {editingNote && onUpdateNote ? (
-          <div className="mb-3 p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 space-y-2">
+          <div className="mb-3 p-2.5 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] space-y-2">
             <textarea
               rows={2}
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="Add personal note (e.g. Referred by Alex, OA due Friday, system design round)..."
-              className="w-full text-xs bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-400/40 resize-none"
+              placeholder="Personal note (e.g. Referred by Alex, OA due Friday)..."
+              className="w-full text-xs bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] rounded-lg px-2.5 py-1.5 text-stone-800 dark:text-stone-200 focus:outline-none focus:border-stone-400 resize-none"
             />
             {onUpdateDeadline && (
               <div className="flex items-center gap-2 text-[11px]">
-                <label className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1 shrink-0">
+                <label className="font-medium text-stone-600 dark:text-stone-300 flex items-center gap-1 shrink-0">
                   <Clock className="w-3 h-3" />
-                  <span>OA / Interview Due:</span>
+                  <span>OA / Interview Due</span>
                 </label>
                 <input
                   type="date"
                   value={deadlineDraft}
                   onChange={(e) => setDeadlineDraft(e.target.value)}
-                  className="flex-1 text-xs bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-700 rounded-lg px-2 py-1 text-slate-700 dark:text-slate-200 focus:outline-none"
+                  className="flex-1 text-xs bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] rounded-lg px-2 py-1 text-stone-800 dark:text-stone-200 focus:outline-none"
                 />
                 {deadlineDraft && (
                   <button
                     type="button"
                     onClick={() => setDeadlineDraft('')}
-                    className="text-[10px] text-slate-400 hover:text-rose-500 cursor-pointer"
+                    className="text-[11px] text-stone-400 hover:text-red-600 cursor-pointer"
                   >
                     Clear
                   </button>
@@ -632,7 +512,7 @@ const InternshipCard = ({
                   setDeadlineDraft(deadline);
                   setEditingNote(false);
                 }}
-                className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 cursor-pointer"
+                className="text-[11px] font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 cursor-pointer"
               >
                 Cancel
               </button>
@@ -643,7 +523,7 @@ const InternshipCard = ({
                   if (onUpdateDeadline) onUpdateDeadline(internship, deadlineDraft);
                   setEditingNote(false);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-stone-900 dark:bg-[#F5F3EE] text-[#FAF9F6] dark:text-[#161514] text-[11px] font-semibold cursor-pointer"
               >
                 Save
               </button>
@@ -658,26 +538,26 @@ const InternshipCard = ({
                 setDeadlineDraft(deadline);
                 setEditingNote(true);
               }}
-              className="mb-3 w-full text-left px-2.5 py-1.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200 flex flex-col gap-1 hover:border-amber-400 transition-colors cursor-pointer"
+              className="mb-3 w-full text-left px-2.5 py-2 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] text-[11px] text-stone-700 dark:text-stone-300 flex flex-col gap-1 hover:border-stone-400 transition-colors cursor-pointer"
               title="Click to edit personal note or OA/interview deadline"
             >
               {deadlineStatus && (
                 <span
-                  className={`inline-flex items-center gap-1 self-start px-1.5 py-0.5 rounded-md text-[10px] font-extrabold ${
+                  className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
                     deadlineStatus.urgency === 'overdue'
-                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300'
+                      ? 'text-red-700 dark:text-red-400'
                       : deadlineStatus.urgency === 'soon'
-                      ? 'bg-amber-200/80 text-amber-900 dark:bg-amber-900/70 dark:text-amber-200'
-                      : 'bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
+                      ? 'text-orange-700 dark:text-orange-400'
+                      : 'text-stone-600 dark:text-stone-300'
                   }`}
                 >
-                  <Clock className="w-2.5 h-2.5" />
+                  <Clock className="w-3 h-3" />
                   <span>{deadlineStatus.label}</span>
                 </span>
               )}
               {note && (
                 <div className="flex items-start gap-1.5">
-                  <StickyNote className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                  <StickyNote className="w-3 h-3 text-stone-400 shrink-0 mt-0.5" />
                   <span className="line-clamp-2">{note}</span>
                 </div>
               )}
@@ -685,21 +565,18 @@ const InternshipCard = ({
           )
         )}
 
-        {/* Card Footer: Industry, Tracker Actions, Personal Note, Report Closed & Direct Dedicated Apply Link */}
-        <div className="flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-700/80 pt-3 mt-auto">
-          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-            <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider truncate max-w-[70px]">
-              {internship.industry || 'Tech'}
-            </span>
+        {/* Card Footer: Quiet Secondary Actions + Single Terracotta Apply CTA */}
+        <div className="flex items-center justify-between gap-2 border-t border-[#E7E5E0]/80 dark:border-[#322F2B] pt-3 mt-auto">
+          <div className="flex items-center gap-1 min-w-0 flex-wrap">
             {onToggleSave && (
               <button
                 type="button"
                 onClick={() => onToggleSave(internship)}
                 title={isSaved ? 'Remove from Saved' : 'Save role'}
-                className={`p-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                   isSaved
-                    ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800'
-                    : 'bg-slate-50 text-slate-400 border-slate-200/80 hover:text-amber-600 hover:border-amber-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600'
+                    ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE]'
+                    : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white hover:border-stone-400'
                 }`}
               >
                 <Bookmark className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
@@ -713,16 +590,16 @@ const InternshipCard = ({
                   onToggleApplied(internship);
                 }}
                 title={isApplied ? 'Marked as Applied' : 'Mark as Applied'}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                   isApplied
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                    ? 'bg-[#F5F3EE] dark:bg-[#282623] text-emerald-800 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800/80 font-semibold'
                     : justClickedApply
-                    ? 'bg-blue-50 text-blue-700 border-blue-400 ring-2 ring-blue-400/40 dark:bg-blue-950/60 dark:text-blue-300'
-                    : 'bg-slate-50 text-slate-500 border-slate-200/80 hover:text-emerald-600 hover:border-emerald-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600'
+                    ? 'bg-[#FFF7ED] dark:bg-orange-950/40 text-orange-800 dark:text-orange-300 border-orange-300 dark:border-orange-700 font-semibold'
+                    : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-500 dark:text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white hover:border-stone-400'
                 }`}
               >
                 <Check className="w-3 h-3" />
-                <span>{isApplied ? 'Applied' : justClickedApply ? 'Log Applied?' : 'Mark Applied'}</span>
+                <span>{isApplied ? 'Applied' : justClickedApply ? 'Log Applied?' : 'Applied'}</span>
               </button>
             )}
             {isApplied && onStageChange && (
@@ -730,7 +607,7 @@ const InternshipCard = ({
                 value={appliedStage}
                 onChange={(e) => onStageChange(internship, e.target.value)}
                 aria-label="Application Stage"
-                className="text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg px-1.5 py-0.5 cursor-pointer focus:outline-none"
+                className="text-[11px] font-medium bg-[#FAF9F6] dark:bg-[#161514] text-stone-700 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B] rounded-lg px-1.5 py-0.5 cursor-pointer focus:outline-none"
               >
                 {APPLICATION_STAGES.map((st) => (
                   <option key={st} value={st}>
@@ -750,8 +627,8 @@ const InternshipCard = ({
                 title={note || deadline ? 'Edit note / OA deadline' : 'Add personal note or OA/interview deadline'}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                   note || deadline
-                    ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800'
-                    : 'bg-slate-50 text-slate-400 border-slate-200/80 hover:text-amber-600 hover:border-amber-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600'
+                    ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514]'
+                    : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
                 }`}
               >
                 <StickyNote className="w-3 h-3" />
@@ -760,11 +637,11 @@ const InternshipCard = ({
             <button
               type="button"
               onClick={handleCopyShare}
-              title={copiedShare ? 'Copied formatted role link!' : 'Copy formatted role snippet to share in Discord / WeChat / Slack'}
+              title={copiedShare ? 'Copied!' : 'Copy formatted role snippet'}
               className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                 copiedShare
-                  ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800'
-                  : 'bg-slate-50 text-slate-400 border-slate-200/80 hover:text-blue-600 hover:border-blue-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600'
+                  ? 'bg-[#F5F3EE] text-emerald-700 border-emerald-300 dark:bg-[#282623] dark:text-emerald-400'
+                  : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
               }`}
             >
               {copiedShare ? <Check className="w-3 h-3" /> : <Share2 className="w-3 h-3" />}
@@ -773,8 +650,8 @@ const InternshipCard = ({
               <button
                 type="button"
                 onClick={() => onMuteCompany(internship.company)}
-                title={`Mute ${internship.company} (hide all roles from this company)`}
-                className="p-1.5 rounded-lg border bg-slate-50 text-slate-400 border-slate-200/80 hover:text-slate-700 hover:border-slate-400 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                title={`Mute ${internship.company}`}
+                className="p-1.5 rounded-lg border bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
               >
                 <EyeOff className="w-3 h-3" />
               </button>
@@ -784,33 +661,34 @@ const InternshipCard = ({
                 type="button"
                 onClick={() => setConfirmingClosed(true)}
                 title="Report closed or dead link"
-                className="p-1.5 rounded-lg border bg-slate-50 text-slate-400 border-slate-200/80 hover:text-rose-600 hover:border-rose-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg border bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-red-600 dark:hover:text-red-400 transition-colors cursor-pointer"
               >
                 <Flag className="w-3 h-3" />
               </button>
             )}
             {onReportClosed && confirmingClosed && (
-              <div className="inline-flex items-center gap-1 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 rounded-lg px-1.5 py-0.5 text-[10px]">
-                <span className="font-bold text-rose-700 dark:text-rose-300">Closed?</span>
+              <div className="inline-flex items-center gap-1 bg-[#FAF9F6] dark:bg-[#161514] border border-red-200 dark:border-red-900/60 rounded-lg px-1.5 py-0.5 text-[10px]">
+                <span className="font-semibold text-red-700 dark:text-red-400">Closed?</span>
                 <button
                   type="button"
                   disabled={reportingClosed}
                   onClick={handleConfirmReportClosed}
-                  className="font-extrabold text-rose-700 dark:text-rose-200 hover:underline cursor-pointer disabled:opacity-50"
+                  className="font-bold text-red-700 dark:text-red-300 hover:underline cursor-pointer disabled:opacity-50"
                 >
                   {reportingClosed ? '...' : 'Yes'}
                 </button>
-                <span className="text-rose-300">|</span>
+                <span className="text-stone-300">|</span>
                 <button
                   type="button"
                   onClick={() => setConfirmingClosed(false)}
-                  className="text-slate-500 dark:text-slate-400 hover:underline cursor-pointer"
+                  className="text-stone-500 hover:underline cursor-pointer"
                 >
                   No
                 </button>
               </div>
             )}
           </div>
+
           <a
             href={internship.url}
             target="_blank"
@@ -818,14 +696,14 @@ const InternshipCard = ({
             onClick={() => {
               if (!isApplied) setJustClickedApply(true);
             }}
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:underline shrink-0"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white text-xs font-semibold transition-colors shrink-0"
           >
-            Apply Direct
-            <ExternalLink className="w-3.5 h-3.5" />
+            <span>Apply</span>
+            <ExternalLink className="w-3 h-3" />
           </a>
         </div>
       </div>
-    </div>
+    </article>
   );
 };
 

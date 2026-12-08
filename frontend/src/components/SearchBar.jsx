@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, X, Flame } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 
 const TRENDING_ACTIONS = [
-  { id: 'ai_ml', label: 'AI / Machine Learning', kind: 'filter', field: 'role_category', value: 'ai_ml' },
+  { id: 'ai_ml', label: 'AI / ML', kind: 'filter', field: 'role_category', value: 'ai_ml' },
   { id: 'swe', label: 'Software Engineer', kind: 'filter', field: 'role_category', value: 'software_engineering' },
   { id: 'quant', label: 'Quant', kind: 'search', value: 'Quant' },
   { id: 'data', label: 'Data Science', kind: 'filter', field: 'role_category', value: 'data_analytics' },
   { id: 'react', label: 'React / Frontend', kind: 'filter', field: 'skill', value: 'React' },
   { id: 'security', label: 'Security', kind: 'search', value: 'Security' },
-  { id: 'remote', label: 'Remote (WFH)', kind: 'filter', field: 'location', value: 'Remote' },
+  { id: 'remote', label: 'Remote', kind: 'filter', field: 'location', value: 'Remote' },
   { id: 'nyc', label: 'NYC Metro', kind: 'filter', field: 'location', value: 'New York' },
   { id: 'bay', label: 'SF Bay Area', kind: 'filter', field: 'location', value: 'San Francisco' },
 ];
@@ -19,13 +19,11 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
   const inputRef = useRef(null);
   const debounceTimerRef = useRef(null);
 
-  // Sync draft input cleanly when external value changes (e.g. Reset Filters or clicking a company)
   if (value !== prevValue) {
     setPrevValue(value);
     setQuery(value);
   }
 
-  // Global "/" keyboard shortcut to focus search bar
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -87,23 +85,22 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto mb-6">
-      {/* Search Input Box */}
+    <div className="w-full max-w-7xl mx-auto mb-5">
       <form onSubmit={handleSubmit} className="relative mb-3">
         <div className="relative group flex items-center">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 w-5 h-5 transition-colors pointer-events-none" />
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400 group-focus-within:text-stone-700 dark:group-focus-within:text-stone-200 w-4 h-4 transition-colors pointer-events-none" />
           <input
             ref={inputRef}
             type="text"
-            className="w-full pl-12 pr-36 py-3.5 sm:py-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm focus:ring-4 focus:ring-blue-100 dark:focus:ring-blue-900/30 focus:border-blue-500 dark:focus:border-blue-500 transition-all outline-none text-slate-800 dark:text-white text-base sm:text-lg placeholder:text-slate-400 dark:placeholder:text-slate-500"
-            placeholder="Search roles, tech stack, companies, or cities... (e.g. Citadel, PyTorch, NYC)"
+            className="w-full pl-11 pr-36 py-3.5 rounded-2xl bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] focus:ring-2 focus:ring-orange-700/15 dark:focus:ring-orange-500/20 focus:border-stone-400 dark:focus:border-stone-500 transition-all outline-none text-stone-900 dark:text-[#F5F3EE] text-sm sm:text-base placeholder:text-stone-400 dark:placeholder:text-stone-500"
+            placeholder="Search role, company, stack, or city... (e.g. NVIDIA, PyTorch, NYC)"
             value={query}
             onChange={(e) => handleInputChange(e.target.value)}
           />
-          <div className="absolute right-3 flex items-center gap-1.5">
+          <div className="absolute right-2.5 flex items-center gap-1.5">
             {!query && (
               <kbd
-                className="hidden sm:inline-flex items-center justify-center px-2 py-0.5 text-[11px] font-mono font-bold text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md pointer-events-none"
+                className="hidden sm:inline-flex items-center justify-center px-2 py-0.5 text-[11px] font-mono font-medium text-stone-400 dark:text-stone-500 bg-[#F5F3EE] dark:bg-[#282623] border border-[#E7E5E0] dark:border-[#322F2B] rounded-md pointer-events-none"
                 title="Press / to search"
               >
                 /
@@ -113,7 +110,7 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
               <button
                 type="button"
                 onClick={handleClear}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                 title="Clear search"
               >
                 <X className="w-4 h-4" />
@@ -121,7 +118,7 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
             )}
             <button
               type="submit"
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm transition-all hover:shadow cursor-pointer"
+              className="px-4 py-2 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
             >
               Search
             </button>
@@ -129,12 +126,11 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
         </div>
       </form>
 
-      {/* Semantic Trending Shortcuts (Guaranteed high recall, zero dead queries) */}
-      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 px-1">
-        <div className="flex items-center gap-1 text-xs font-bold text-slate-400 dark:text-slate-500 shrink-0 uppercase tracking-wider pr-1">
-          <Flame className="w-4 h-4 text-amber-500 fill-amber-500" />
-          <span>Trending:</span>
-        </div>
+      {/* Restrained Trending Shortcuts */}
+      <div className="flex flex-wrap items-center gap-1.5 px-0.5">
+        <span className="text-[11px] font-semibold text-stone-400 dark:text-stone-500 uppercase tracking-wider shrink-0 mr-1">
+          Trending
+        </span>
         {TRENDING_ACTIONS.map((item) => {
           const isActive = isTrendingActive(item);
           return (
@@ -142,10 +138,10 @@ const SearchBar = ({ onSearch, onFilterChange, filters = {}, value = '' }) => {
               key={item.id}
               type="button"
               onClick={() => handleTrendingClick(item)}
-              className={`px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl transition-all cursor-pointer border ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer border ${
                 isActive
-                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-400 dark:hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50/50 dark:hover:bg-slate-700/80 shadow-xs'
+                  ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514] dark:border-[#F5F3EE]'
+                  : 'bg-white dark:bg-[#1F1E1C] border-[#E7E5E0] dark:border-[#322F2B] text-stone-600 dark:text-stone-300 hover:border-stone-400 dark:hover:border-stone-500 hover:text-stone-900 dark:hover:text-white'
               }`}
             >
               {item.label}

@@ -29,19 +29,23 @@ const DEGREE_SHORT = {
 const VISA_SHORT = {
   sponsorship_explicitly_supported: {
     label: 'Sponsor OK',
-    className: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    dotClass: 'bg-emerald-600 dark:bg-emerald-400',
+    textClass: 'text-emerald-800 dark:text-emerald-400 font-medium',
   },
   explicitly_restricted: {
-    label: 'Citizen/No Sp.',
-    className: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+    label: 'Citizen / No Sp.',
+    dotClass: 'bg-red-600 dark:bg-red-400',
+    textClass: 'text-red-700 dark:text-red-400 font-medium',
   },
   needs_review: {
     label: 'Visa Review',
-    className: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+    dotClass: 'bg-orange-600 dark:bg-orange-400',
+    textClass: 'text-orange-800 dark:text-orange-400 font-medium',
   },
   not_specified: {
     label: 'Unstated',
-    className: 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-700/60 dark:text-slate-400 dark:border-slate-600',
+    dotClass: '',
+    textClass: 'text-stone-400 dark:text-stone-500',
   },
 };
 
@@ -102,19 +106,19 @@ const InternshipTable = ({
   };
 
   return (
-    <div className="w-full bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/90 dark:border-slate-700/90 shadow-xs overflow-hidden">
+    <div className="w-full bg-white dark:bg-[#1F1E1C] rounded-2xl border border-[#E7E5E0] dark:border-[#322F2B] overflow-hidden">
       <table className="w-full table-fixed text-left border-collapse">
         <thead>
-          <tr className="border-b border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/60 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <tr className="border-b border-[#E7E5E0] dark:border-[#322F2B] bg-[#FAF9F6] dark:bg-[#161514] text-[11px] font-semibold text-stone-500 dark:text-stone-400">
             <th className="py-3 pl-3 sm:pl-4 pr-2 w-[30%] sm:w-[22%] md:w-[19%] lg:w-[17%]">Company</th>
-            <th className="py-3 px-2 w-auto">Role & Signals</th>
+            <th className="py-3 px-2 w-auto">Role &amp; Stack</th>
             <th className="hidden md:table-cell py-3 px-2 md:w-[16%] lg:w-[14%]">Location</th>
-            <th className="hidden sm:table-cell py-3 px-2 sm:w-[18%] md:w-[14%] lg:w-[12%]">Pay & Auth</th>
+            <th className="hidden sm:table-cell py-3 px-2 sm:w-[18%] md:w-[15%] lg:w-[13%]">Pay &amp; Auth</th>
             <th className="hidden lg:table-cell py-3 px-2 lg:w-[7%] whitespace-nowrap">Date</th>
             <th className="py-3 pl-2 pr-3 sm:pr-4 text-right w-[132px] sm:w-[176px] md:w-[196px] xl:w-[258px]">Actions</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70 text-xs">
+        <tbody className="divide-y divide-[#E7E5E0]/80 dark:divide-[#322F2B] text-xs">
           {internships.map((internship) => {
             const key = getJobKey(internship);
             const saved = isSaved(internship);
@@ -149,14 +153,14 @@ const InternshipTable = ({
             return (
               <React.Fragment key={key}>
                 <tr
-                  className={`transition-colors hover:bg-blue-50/40 dark:hover:bg-slate-700/40 ${
-                    applied ? 'bg-emerald-50/25 dark:bg-emerald-950/15' : ''
+                  className={`transition-colors hover:bg-[#FAF9F6] dark:hover:bg-[#282623]/60 ${
+                    applied ? 'bg-[#FAF9F6]/70 dark:bg-[#1C1B19]' : ''
                   }`}
                 >
                   {/* Company */}
-                  <td className="py-2.5 pl-3 sm:pl-4 pr-2 align-middle">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-7 h-7 rounded-lg bg-white border border-slate-200 dark:border-slate-600 p-1 flex items-center justify-center shrink-0">
+                  <td className="py-3 pl-3 sm:pl-4 pr-2 align-middle">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-white border border-[#E7E5E0] dark:border-[#322F2B] p-1 flex items-center justify-center shrink-0">
                         <img
                           src={internship.logo_url}
                           alt={internship.company}
@@ -166,7 +170,7 @@ const InternshipTable = ({
                             e.target.src =
                               'https://ui-avatars.com/api/?name=' +
                               encodeURIComponent(internship.company) +
-                              '&background=6366f1&color=fff';
+                              '&background=57534e&color=faf9f6';
                           }}
                         />
                       </div>
@@ -174,18 +178,14 @@ const InternshipTable = ({
                         <button
                           type="button"
                           onClick={() => onSelectCompany && onSelectCompany(internship.company)}
-                          className="font-bold text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 hover:underline truncate w-full block text-left cursor-pointer"
+                          className="font-semibold text-stone-900 dark:text-[#F5F3EE] hover:text-orange-700 dark:hover:text-orange-400 hover:underline truncate w-full block text-left cursor-pointer"
                           title={`Filter all openings at ${internship.company}`}
                         >
                           {internship.company}
                         </button>
                         {h1b && internship.visa_status !== 'explicitly_restricted' && (
                           <span
-                            className={`text-[10px] font-semibold block truncate ${
-                              h1b.tier === 'rare_or_restricted'
-                                ? 'text-orange-600 dark:text-orange-400'
-                                : 'text-cyan-600 dark:text-cyan-400'
-                            }`}
+                            className="text-[11px] text-stone-400 dark:text-stone-500 block truncate"
                             title={`${h1b.label} — ${h1b.disclaimer}`}
                           >
                             {h1b.short_label}
@@ -195,31 +195,32 @@ const InternshipTable = ({
                     </div>
                   </td>
 
-                  {/* Role & Signals */}
-                  <td className="py-2.5 px-2 align-middle min-w-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                  {/* Role & Stack */}
+                  <td className="py-3 px-2 align-middle min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
                       {fresh && (
-                        <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[9px] font-black uppercase shrink-0">
-                          NEW
-                        </span>
+                        <span
+                          className="w-1.5 h-1.5 rounded-full bg-orange-700 dark:bg-orange-500 shrink-0"
+                          title="New since last visit"
+                        />
                       )}
                       <a
                         href={internship.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-bold text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 truncate block min-w-0"
+                        className="font-semibold text-stone-900 dark:text-[#F5F3EE] hover:text-orange-700 dark:hover:text-orange-400 truncate block min-w-0"
                         title={internship.role}
                       >
                         {internship.role}
                       </a>
                     </div>
-                    <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px]">
-                      <span className="md:hidden text-slate-500 dark:text-slate-400 truncate max-w-[130px]" title={loc.full}>
+                    <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[11px]">
+                      <span className="md:hidden text-stone-500 dark:text-stone-400 truncate max-w-[130px]" title={loc.full}>
                         {loc.primary}
                         {loc.extra > 0 ? ` +${loc.extra}` : ''}
                       </span>
                       {deg && (
-                        <span className="px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 font-bold border border-violet-200/70 dark:border-violet-800">
+                        <span className="px-1.5 py-0.5 rounded-md bg-[#F5F3EE] dark:bg-[#282623] text-stone-600 dark:text-stone-300 font-medium border border-[#E7E5E0] dark:border-[#322F2B] text-[10px]">
                           {deg}
                         </span>
                       )}
@@ -228,7 +229,7 @@ const InternshipTable = ({
                           value={stage}
                           onChange={(e) => onStageChange(internship, e.target.value)}
                           aria-label="Application Stage"
-                          className="text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded px-1 py-0.5 cursor-pointer"
+                          className="text-[10px] font-semibold bg-[#F5F3EE] dark:bg-[#282623] text-emerald-800 dark:text-emerald-400 border border-[#E7E5E0] dark:border-[#322F2B] rounded-md px-1 py-0.5 cursor-pointer"
                         >
                           {APPLICATION_STAGES.map((st) => (
                             <option key={st} value={st}>
@@ -238,16 +239,16 @@ const InternshipTable = ({
                         </select>
                       )}
                       {internship.required_skills && (
-                        <span className="text-slate-500 dark:text-slate-400 truncate max-w-[220px]">
+                        <span className="text-stone-500 dark:text-stone-400 truncate max-w-[240px]">
                           {internship.required_skills}
                         </span>
                       )}
                       {deadlineStatus && (
                         <span
-                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-bold ${
+                          className={`inline-flex items-center gap-1 font-semibold ${
                             deadlineStatus.urgency === 'overdue'
-                              ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                              ? 'text-red-700 dark:text-red-400'
+                              : 'text-orange-700 dark:text-orange-400'
                           }`}
                         >
                           <Clock className="w-2.5 h-2.5" />
@@ -255,7 +256,7 @@ const InternshipTable = ({
                         </span>
                       )}
                       {note && (
-                        <span className="text-amber-700 dark:text-amber-300 italic truncate max-w-[150px]" title={note}>
+                        <span className="text-stone-500 dark:text-stone-400 italic truncate max-w-[150px]" title={note}>
                           “{note}”
                         </span>
                       )}
@@ -263,11 +264,11 @@ const InternshipTable = ({
                   </td>
 
                   {/* Location */}
-                  <td className="hidden md:table-cell py-2.5 px-2 align-middle text-slate-600 dark:text-slate-300" title={loc.full}>
+                  <td className="hidden md:table-cell py-3 px-2 align-middle text-stone-600 dark:text-stone-300" title={loc.full}>
                     <div className="flex items-center gap-1 min-w-0">
                       <span className="truncate">{loc.primary}</span>
                       {loc.extra > 0 && (
-                        <span className="px-1 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 text-[10px] font-bold shrink-0">
+                        <span className="text-[11px] font-semibold text-stone-800 dark:text-stone-200 shrink-0">
                           +{loc.extra}
                         </span>
                       )}
@@ -275,31 +276,32 @@ const InternshipTable = ({
                   </td>
 
                   {/* Pay & Auth */}
-                  <td className="hidden sm:table-cell py-2.5 px-2 align-middle">
-                    <div className="flex flex-col gap-1 items-start min-w-0">
+                  <td className="hidden sm:table-cell py-3 px-2 align-middle">
+                    <div className="flex flex-col gap-0.5 items-start min-w-0">
                       {internship.salary ? (
                         <span
-                          className="font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded border border-emerald-200/80 dark:border-emerald-800/70 truncate max-w-full"
+                          className="font-semibold tabular-nums text-stone-900 dark:text-[#F5F3EE] bg-[#F5F3EE] dark:bg-[#282623] px-1.5 py-0.5 rounded-md border border-[#E7E5E0] dark:border-[#322F2B] truncate max-w-full"
                           title={internship.salary}
                         >
                           {internship.salary}
                         </span>
                       ) : (
-                        <span className="text-slate-400 text-[11px]">—</span>
+                        <span className="text-stone-400 text-[11px]">—</span>
                       )}
                       <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold truncate max-w-full ${visa.className}`}
+                        className={`text-[11px] inline-flex items-center gap-1.5 truncate max-w-full ${visa.textClass}`}
                         title={internship.visa_evidence || visa.label}
                       >
-                        {visa.label}
+                        {visa.dotClass && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${visa.dotClass}`} />}
+                        <span className="truncate">{visa.label}</span>
                       </span>
                     </div>
                   </td>
 
                   {/* Date */}
-                  <td className="hidden lg:table-cell py-2.5 px-2 align-middle whitespace-nowrap text-[11px] text-slate-500 dark:text-slate-400">
+                  <td className="hidden lg:table-cell py-3 px-2 align-middle whitespace-nowrap text-[11px] tabular-nums text-stone-500 dark:text-stone-400">
                     {internship.posted_at ? (
-                      <span className="font-semibold text-slate-700 dark:text-slate-200" title="Employer posted date">
+                      <span className="font-medium text-stone-700 dark:text-stone-300" title="Employer posted date">
                         {formatShortDate(internship.posted_at)}
                       </span>
                     ) : (
@@ -308,7 +310,7 @@ const InternshipTable = ({
                   </td>
 
                   {/* Actions */}
-                  <td className="py-2.5 pl-2 pr-3 sm:pr-4 align-middle whitespace-nowrap text-right">
+                  <td className="py-3 pl-2 pr-3 sm:pr-4 align-middle whitespace-nowrap text-right">
                     <div className="inline-flex items-center gap-1 justify-end">
                       {canExpand && (
                         <button
@@ -317,10 +319,10 @@ const InternshipTable = ({
                           title={hasEvidence ? 'View verbatim JD evidence & options' : 'More row options'}
                           className={`hidden sm:inline-flex p-1.5 rounded-lg border cursor-pointer transition-colors shrink-0 ${
                             isExpanded
-                              ? 'bg-blue-50 text-blue-600 border-blue-300 dark:bg-blue-950/60 dark:text-blue-300'
+                              ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514]'
                               : hasEvidence
-                              ? 'bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-700/50 dark:border-slate-600 hover:text-blue-600'
-                              : 'xl:hidden bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-700/50 dark:border-slate-600 hover:text-blue-600'
+                              ? 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
+                              : 'xl:hidden bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
                           }`}
                         >
                           <FileText className="w-3.5 h-3.5" />
@@ -332,8 +334,8 @@ const InternshipTable = ({
                         title={saved ? 'Remove from Saved' : 'Save role'}
                         className={`p-1.5 rounded-lg border cursor-pointer transition-colors shrink-0 ${
                           saved
-                            ? 'bg-amber-50 text-amber-600 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800'
-                            : 'bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-700/50 dark:border-slate-600 hover:text-amber-500'
+                            ? 'bg-stone-900 text-[#FAF9F6] border-stone-900 dark:bg-[#F5F3EE] dark:text-[#161514]'
+                            : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
                         }`}
                       >
                         <Bookmark className={`w-3.5 h-3.5 ${saved ? 'fill-current' : ''}`} />
@@ -344,8 +346,8 @@ const InternshipTable = ({
                         title={applied ? 'Marked as Applied (click to undo)' : 'Mark as Applied'}
                         className={`p-1.5 rounded-lg border cursor-pointer inline-flex items-center justify-center transition-colors shrink-0 ${
                           applied
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700'
-                            : 'bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-700/50 dark:text-slate-400 dark:border-slate-600 hover:text-emerald-600 hover:border-emerald-300'
+                            ? 'bg-[#F5F3EE] dark:bg-[#282623] text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800/80'
+                            : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
                         }`}
                       >
                         <Check className="w-3.5 h-3.5" />
@@ -356,8 +358,8 @@ const InternshipTable = ({
                         title="Copy shareable role snippet"
                         className={`hidden md:inline-flex p-1.5 rounded-lg border cursor-pointer transition-colors shrink-0 ${
                           copiedKey === key
-                            ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/60'
-                            : 'bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-700/50 dark:border-slate-600 hover:text-blue-600'
+                            ? 'bg-[#F5F3EE] text-emerald-700 border-emerald-300 dark:bg-[#282623] dark:text-emerald-400'
+                            : 'bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white'
                         }`}
                       >
                         {copiedKey === key ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
@@ -367,7 +369,7 @@ const InternshipTable = ({
                           type="button"
                           onClick={() => onMuteCompany(internship.company)}
                           title={`Mute ${internship.company}`}
-                          className="hidden xl:inline-flex p-1.5 rounded-lg border bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-700/50 dark:border-slate-600 hover:text-slate-700 dark:hover:text-white cursor-pointer shrink-0"
+                          className="hidden xl:inline-flex p-1.5 rounded-lg border bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-stone-900 dark:hover:text-white cursor-pointer shrink-0"
                         >
                           <EyeOff className="w-3.5 h-3.5" />
                         </button>
@@ -377,7 +379,7 @@ const InternshipTable = ({
                           type="button"
                           onClick={() => onReportClosed(internship)}
                           title="Report closed link"
-                          className="hidden xl:inline-flex p-1.5 rounded-lg border bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-700/50 dark:border-slate-600 hover:text-rose-500 cursor-pointer shrink-0"
+                          className="hidden xl:inline-flex p-1.5 rounded-lg border bg-[#FAF9F6] dark:bg-[#161514] text-stone-400 border-[#E7E5E0] dark:border-[#322F2B] hover:text-red-600 dark:hover:text-red-400 cursor-pointer shrink-0"
                         >
                           <Flag className="w-3.5 h-3.5" />
                         </button>
@@ -386,7 +388,7 @@ const InternshipTable = ({
                         href={internship.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-0.5 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-bold transition-colors shrink-0"
+                        className="ml-0.5 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white text-[11px] font-semibold transition-colors shrink-0"
                       >
                         <span>Apply</span>
                         <ExternalLink className="w-3 h-3" />
@@ -397,35 +399,35 @@ const InternshipTable = ({
 
                 {/* Expandable Verbatim Evidence & Row Options Drawer */}
                 {isExpanded && canExpand && (
-                  <tr className="bg-slate-50/80 dark:bg-slate-900/60">
-                    <td colSpan={6} className="px-4 py-3 text-[11px] text-slate-600 dark:text-slate-300 space-y-1.5">
+                  <tr className="bg-[#FAF9F6] dark:bg-[#161514]">
+                    <td colSpan={6} className="px-4 py-3 text-[11px] text-stone-600 dark:text-stone-300 space-y-1.5">
                       {internship.degree_evidence && (
                         <div>
-                          <strong className="text-violet-700 dark:text-violet-400">Degree: </strong>
+                          <strong className="text-stone-900 dark:text-[#F5F3EE]">Degree: </strong>
                           {internship.degree_evidence}
                         </div>
                       )}
                       {internship.visa_evidence && (
                         <div>
-                          <strong className="text-slate-800 dark:text-slate-200">Work Auth (JD): </strong>“
+                          <strong className="text-stone-900 dark:text-[#F5F3EE]">Work Auth (JD): </strong>“
                           {internship.visa_evidence}”
                         </div>
                       )}
                       {h1b && (
                         <div>
-                          <strong className="text-cyan-700 dark:text-cyan-400">Company H-1B Ref: </strong>
+                          <strong className="text-stone-900 dark:text-[#F5F3EE]">Company H-1B Ref: </strong>
                           {h1b.label} — {h1b.disclaimer} ({h1b.source})
                         </div>
                       )}
                       {ev?.salary_quote && (
                         <div>
-                          <strong className="text-emerald-700 dark:text-emerald-400">Pay Quote: </strong>“
+                          <strong className="text-stone-900 dark:text-[#F5F3EE]">Pay Quote: </strong>“
                           {ev.salary_quote}”
                         </div>
                       )}
                       {ev?.required_skills_quote && (
                         <div>
-                          <strong className="text-indigo-700 dark:text-indigo-400">Skills Quote: </strong>“
+                          <strong className="text-stone-900 dark:text-[#F5F3EE]">Skills Quote: </strong>“
                           {ev.required_skills_quote}”
                         </div>
                       )}
@@ -434,7 +436,7 @@ const InternshipTable = ({
                           <button
                             type="button"
                             onClick={() => handleCopy(internship)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-blue-600 cursor-pointer md:hidden"
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 hover:text-stone-900 cursor-pointer md:hidden"
                           >
                             <Share2 className="w-3 h-3" />
                             <span>{copiedKey === key ? 'Copied' : 'Copy Snippet'}</span>
@@ -443,7 +445,7 @@ const InternshipTable = ({
                             <button
                               type="button"
                               onClick={() => onMuteCompany(internship.company)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white cursor-pointer"
                             >
                               <EyeOff className="w-3 h-3" />
                               <span>Mute {internship.company}</span>
@@ -453,7 +455,7 @@ const InternshipTable = ({
                             <button
                               type="button"
                               onClick={() => onReportClosed(internship)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-rose-500 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] text-stone-600 dark:text-stone-300 hover:text-red-600 cursor-pointer"
                             >
                               <Flag className="w-3 h-3" />
                               <span>Report Closed</span>

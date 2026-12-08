@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Mail, Send, CheckCircle2, AlertCircle, Eye, X, Sparkles, Bell, Rss } from 'lucide-react';
+import { Mail, Send, CheckCircle2, AlertCircle, Eye, X, Bell, Rss } from 'lucide-react';
 
 const EmailSubscription = ({ apiUrl, onOpenRss }) => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
-  const [status, setStatus] = useState(null); // 'success' | 'error' | null
+  const [status, setStatus] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
 
   const handleSubmit = async (e) => {
@@ -37,141 +37,129 @@ const EmailSubscription = ({ apiUrl, onOpenRss }) => {
 
   return (
     <div className="w-full max-w-7xl mx-auto my-12">
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white p-6 sm:p-10 shadow-xl border border-blue-800/50">
-        {/* Glow decoration */}
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-72 h-72 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
-
-        <div className="relative z-10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-blue-600/30 border border-blue-500/50 flex items-center justify-center text-blue-400 shrink-0">
-                <Bell className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-400 bg-blue-950/80 px-2.5 py-0.5 rounded-full border border-blue-800 mb-1">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                  Weekly Monday Radar • Zero Spam
-                </div>
-                <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                  Never Miss The Drop: Weekly Top 20 Digest
-                </h3>
-              </div>
+      <div className="rounded-2xl bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] p-6 sm:p-8 transition-colors">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#F5F3EE] dark:bg-[#282623] border border-[#E7E5E0] dark:border-[#322F2B] flex items-center justify-center text-orange-700 dark:text-orange-400 shrink-0 mt-0.5">
+              <Bell className="w-5 h-5" />
             </div>
-
-            {/* Preview Email Digest & RSS Feed Buttons */}
-            <div className="flex items-center gap-2 flex-wrap self-start sm:self-center">
-              {onOpenRss && (
-                <button
-                  type="button"
-                  onClick={onOpenRss}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/40 px-3.5 py-2.5 rounded-xl transition-all cursor-pointer shadow-sm hover:text-white"
-                >
-                  <Rss className="w-4 h-4" />
-                  <span>RSS / Discord Feed</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowPreview(true)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-800/90 hover:bg-slate-700 text-blue-300 border border-slate-700 px-3.5 py-2.5 rounded-xl transition-all cursor-pointer shadow-sm hover:text-white"
-              >
-                <Eye className="w-4 h-4" />
-                <span>Preview 20-Post Digest</span>
-              </button>
+            <div>
+              <div className="text-xs font-medium text-stone-500 dark:text-stone-400 mb-0.5">
+                Weekly Monday Radar · Zero Spam
+              </div>
+              <h3 className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tracking-tight">
+                Weekly Top 20 Verified Internships Digest
+              </h3>
             </div>
           </div>
 
-          <p className="text-sm sm:text-base text-slate-300 max-w-2xl mb-6 leading-relaxed">
-            Subscribe with your email to receive our <strong className="text-white font-bold">Monday weekly digest of the 20 freshest, verified tech & finance internships</strong>—or preview the live top 20 roles right now.
-          </p>
-
-          <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5 pointer-events-none" />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your student email (e.g. student@stanford.edu)"
-                className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-slate-800/90 border border-slate-700 text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm sm:text-base shadow-inner"
-              />
-            </div>
+          <div className="flex items-center gap-2 flex-wrap self-start sm:self-center">
+            {onOpenRss && (
+              <button
+                type="button"
+                onClick={onOpenRss}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#FAF9F6] dark:bg-[#161514] hover:border-stone-400 dark:hover:border-stone-500 text-stone-700 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B] px-3 py-2 rounded-xl transition-colors cursor-pointer"
+              >
+                <Rss className="w-3.5 h-3.5 text-orange-700 dark:text-orange-400" />
+                <span>RSS / Discord Feed</span>
+              </button>
+            )}
             <button
-              type="submit"
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl transition-all shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0 text-sm sm:text-base"
+              type="button"
+              onClick={() => setShowPreview(true)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#FAF9F6] dark:bg-[#161514] hover:border-stone-400 dark:hover:border-stone-500 text-stone-700 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B] px-3 py-2 rounded-xl transition-colors cursor-pointer"
             >
-              {loading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                  <span>Sending...</span>
-                </>
-              ) : (
-                <>
-                  <Send className="w-4 h-4" />
-                  <span>Subscribe to Weekly Digest</span>
-                </>
-              )}
+              <Eye className="w-3.5 h-3.5 text-stone-400" />
+              <span>Preview Digest</span>
             </button>
-          </form>
-
-          {/* Feedback status message */}
-          {message && (
-            <div
-              className={`mt-4 p-3.5 rounded-xl text-sm flex items-start gap-2.5 ${
-                status === 'success'
-                  ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800'
-                  : 'bg-rose-950/80 text-rose-300 border border-rose-800'
-              }`}
-            >
-              {status === 'success' ? (
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-              ) : (
-                <AlertCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
-              )}
-              <div className="flex-1 font-semibold">{message}</div>
-            </div>
-          )}
+          </div>
         </div>
+
+        <p className="text-sm text-stone-600 dark:text-stone-400 max-w-2xl mb-5 leading-relaxed">
+          Receive a clean Monday summary of the <strong className="text-stone-900 dark:text-[#F5F3EE] font-semibold">20 freshest verified Tech, AI, and Quant openings</strong> — or connect the live RSS feed directly to Discord or Slack.
+        </p>
+
+        <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1">
+            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 w-4 h-4 pointer-events-none" />
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Enter your email (e.g. student@stanford.edu)"
+              className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#FAF9F6] dark:bg-[#161514] border border-[#E7E5E0] dark:border-[#322F2B] text-stone-900 dark:text-[#F5F3EE] placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-700/15 focus:border-stone-400 text-sm"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0 text-sm"
+          >
+            {loading ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <span>Sending...</span>
+              </>
+            ) : (
+              <>
+                <Send className="w-4 h-4" />
+                <span>Subscribe</span>
+              </>
+            )}
+          </button>
+        </form>
+
+        {message && (
+          <div
+            className={`mt-4 p-3 rounded-xl text-xs sm:text-sm flex items-start gap-2 border ${
+              status === 'success'
+                ? 'bg-[#FAF9F6] dark:bg-[#161514] text-emerald-800 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60'
+                : 'bg-[#FAF9F6] dark:bg-[#161514] text-red-800 dark:text-red-400 border-red-200 dark:border-red-900/60'
+            }`}
+          >
+            {status === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            )}
+            <div className="flex-1 font-medium">{message}</div>
+          </div>
+        )}
       </div>
 
       {/* Modal: Preview Email Template */}
       {showPreview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
-          <div className="relative w-full max-w-4xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
-            {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="relative w-full max-w-4xl max-h-[90vh] bg-white dark:bg-[#1F1E1C] rounded-2xl shadow-2xl border border-[#E7E5E0] dark:border-[#322F2B] flex flex-col overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#E7E5E0] dark:border-[#322F2B] flex items-center justify-between bg-[#FAF9F6] dark:bg-[#161514]">
               <div className="flex items-center gap-2">
-                <Mail className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                <h4 className="text-base font-bold text-slate-900 dark:text-white">
+                <Mail className="w-4.5 h-4.5 text-orange-700 dark:text-orange-400" />
+                <h4 className="text-sm sm:text-base font-bold text-stone-900 dark:text-[#F5F3EE]">
                   Top 20 Postings Email Digest Preview
                 </h4>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPreview(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-stone-400 hover:text-stone-800 dark:hover:text-white hover:bg-[#F5F3EE] dark:hover:bg-[#282623] transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Body: Iframe loading preview */}
-            <div className="flex-1 overflow-auto p-4 bg-slate-100 dark:bg-slate-950">
+            <div className="flex-1 overflow-auto p-4 bg-[#FAF9F6] dark:bg-[#161514]">
               <iframe
                 src={`${apiUrl}/subscribe/preview`}
                 title="Email Preview"
-                className="w-full h-[600px] rounded-xl border border-slate-300 dark:border-slate-700 bg-white"
+                className="w-full h-[600px] rounded-xl border border-[#E7E5E0] dark:border-[#322F2B] bg-white"
               />
             </div>
 
-            {/* Modal Footer */}
-            <div className="px-6 py-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex justify-end">
+            <div className="px-6 py-3 border-t border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] flex justify-end">
               <button
                 type="button"
                 onClick={() => setShowPreview(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 bg-[#F5F3EE] hover:bg-stone-200 dark:bg-[#282623] dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
               >
                 Close Preview
               </button>

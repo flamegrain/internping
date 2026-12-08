@@ -2,18 +2,41 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Warm Editorial Minimalism — Internship Radar (90 / 8 / 2 Palette) */
+:root {
+  --ir-bg: #faf9f6;
+  --ir-surface: #ffffff;
+  --ir-subtle: #f5f3ee;
+  --ir-border: #e7e5e0;
+  --ir-ink: #1c1917;
+  --ir-muted: #78716c;
+  --ir-accent: #c2410c;
+  --ir-accent-hover: #9a3412;
+}
+
+:root.dark {
+  --ir-bg: #161514;
+  --ir-surface: #1f1e1c;
+  --ir-subtle: #282623;
+  --ir-border: #322f2b;
+  --ir-ink: #f5f3ee;
+  --ir-muted: #a8a29e;
+  --ir-accent: #ea580c;
+  --ir-accent-hover: #c2410c;
+}
+
 html,
 body {
   overflow-x: clip;
+  scroll-behavior: smooth;
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 transition-colors duration-300;
-}
-
-/* Dark mode overrides applied when 'dark' class is present on html/body */
-:root.dark body {
-  @apply bg-slate-900 text-slate-100;
+  background-color: var(--ir-bg);
+  color: var(--ir-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
 @layer utilities {
@@ -23,6 +46,9 @@ body {
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -38,7 +64,7 @@ body {
 .employer-marquee-track {
   display: flex;
   width: max-content;
-  animation: employer-marquee 42s linear infinite;
+  animation: employer-marquee 44s linear infinite;
   will-change: transform;
 }
 

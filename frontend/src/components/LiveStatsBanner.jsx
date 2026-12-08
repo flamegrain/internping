@@ -1,58 +1,35 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, Globe, Zap, Building2 } from 'lucide-react';
+import { Clock } from 'lucide-react';
 
 const MAX_SIX_DIGIT_VALUE = 999999;
 
-// Continuous looping animated counter with slowed-down step cadence and 2-second pause
-function useAnimatedLoopingCounter(endValue, duration = 3600, pauseMs = 2000, stepIntervalMs = 85) {
+function useAnimatedCounter(endValue, duration = 1200) {
   const clampSixDigits = (val) => {
     const num = Number(val);
     if (isNaN(num) || num < 0) return 0;
     return Math.min(MAX_SIX_DIGIT_VALUE, Math.round(num));
   };
 
-  const isStatic = typeof window !== 'undefined' && (
-    window.location.search.includes('static') ||
-    window.location.search.includes('screenshot')
-  );
-  const [count, setCount] = useState(() => isStatic ? clampSixDigits(endValue ?? 0) : 0);
+  const isStatic =
+    typeof window !== 'undefined' &&
+    (window.location.search.includes('static') || window.location.search.includes('screenshot'));
   const target = clampSixDigits(endValue ?? 0);
+  const [count, setCount] = useState(() => (isStatic ? target : 0));
 
   useEffect(() => {
-    if (isStatic || !target) {
-      return;
-    }
-
+    if (isStatic || !target) return;
     let startTime = null;
-    let lastUpdate = 0;
-    let animationFrameId;
-    const totalCycle = duration + pauseMs;
-
-    const animate = (timestamp) => {
-      if (!startTime) startTime = timestamp;
-      const elapsed = timestamp - startTime;
-      const elapsedInCycle = elapsed % totalCycle;
-
-      if (elapsedInCycle < duration) {
-        // Throttle state updates so digits step calmly instead of flickering at 60fps
-        if (timestamp - lastUpdate >= stepIntervalMs) {
-          const progress = elapsedInCycle / duration;
-          // Gentle easeOut curve (power 1.5) for a steady, unhurried count-up
-          const easeProgress = 1 - Math.pow(1 - progress, 1.5);
-          setCount(Math.min(target, Math.round(easeProgress * target)));
-          lastUpdate = timestamp;
-        }
-      } else {
-        // Hold firmly at target number for pauseMs (2 seconds)
-        setCount((prev) => (prev !== target ? target : prev));
-      }
-
-      animationFrameId = requestAnimationFrame(animate);
+    let rafId;
+    const step = (ts) => {
+      if (!startTime) startTime = ts;
+      const progress = Math.min(1, (ts - startTime) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setCount(Math.min(target, Math.round(eased * target)));
+      if (progress < 1) rafId = requestAnimationFrame(step);
     };
-
-    animationFrameId = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationFrameId);
-  }, [target, duration, pauseMs, stepIntervalMs, isStatic]);
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, duration, isStatic]);
 
   return isStatic || !target ? target : count;
 }
@@ -85,110 +62,94 @@ const LiveStatsBanner = ({ stats, loading = false }) => {
   const rawCompanies = Math.min(MAX_SIX_DIGIT_VALUE, stats?.companies_count ?? 0);
   const auditPassed = stats?.audit_summary?.passed_all_targets ?? true;
   const auditSampleSize = stats?.audit_summary?.sample_size ?? 120;
-  const updateTime = stats?.latest_update ? formatTime(stats.latest_update) : (isLoading ? 'Syncing...' : 'Just now');
+  const updateTime = stats?.latest_update ? formatTime(stats.latest_update) : isLoading ? 'Syncing...' : 'Just now';
 
-  // Synchronized continuous looping animated counters (3.6s smooth count-up + 2s pause)
-  const animatedTotal = useAnimatedLoopingCounter(rawTotal, 3600, 2000, 85);
-  const animatedVisa = useAnimatedLoopingCounter(rawVisa, 3600, 2000, 85);
-  const animatedAi = useAnimatedLoopingCounter(rawAi, 3600, 2000, 85);
-  const animatedCompanies = useAnimatedLoopingCounter(rawCompanies, 3600, 2000, 85);
+  const animatedTotal = useAnimatedCounter(rawTotal, 900);
+  const animatedVisa = useAnimatedCounter(rawVisa, 900);
+  const animatedAi = useAnimatedCounter(rawAi, 900);
+  const animatedCompanies = useAnimatedCounter(rawCompanies, 900);
 
   return (
     <div className="w-full max-w-7xl mx-auto mb-5">
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600/10 via-indigo-600/10 to-violet-600/10 dark:from-blue-950/40 dark:via-indigo-950/30 dark:to-violet-950/40 border border-blue-200/90 dark:border-blue-800/60 p-4 sm:p-5 backdrop-blur-md shadow-sm">
-        {/* Subtle decorative glowing background */}
-        <div className="absolute -top-14 -right-14 w-56 h-56 bg-blue-500/15 dark:bg-blue-400/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="absolute -bottom-14 -left-14 w-56 h-56 bg-violet-500/15 dark:bg-violet-400/10 rounded-full blur-3xl pointer-events-none"></div>
-
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative z-10">
-          {/* Left: Dynamic Live Counter */}
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="relative flex h-4 w-4 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 shadow-sm shadow-emerald-500/50"></span>
+      <div className="rounded-2xl bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] p-4 sm:p-5 transition-colors">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          {/* Left: Primary Total + Calm Status Line */}
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
+              <span className="inline-flex items-center gap-1.5 font-medium text-stone-700 dark:text-stone-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                Live Radar
+              </span>
+              {auditPassed && (
+                <span
+                  className="cursor-help text-stone-500 dark:text-stone-400"
+                  title={`Stratified Audit Passed (n=${auditSampleSize}): 100% Valid Detail URLs · 100% Internship Accuracy · 0% Duplicates · 100% Evidence`}
+                >
+                  Audit Passed (n={auditSampleSize})
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1">
+                <Clock className="w-3 h-3 text-stone-400 shrink-0" />
+                <span>Verified {updateTime}</span>
+              </span>
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 mb-1">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-full border border-emerald-200/80 dark:border-emerald-800 whitespace-nowrap">
-                  LIVE RADAR ACTIVE
+
+            <div className="flex items-baseline gap-2.5 flex-wrap">
+              {isLoading ? (
+                <span className="inline-block w-24 h-8 rounded-lg bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
+              ) : (
+                <span className="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900 dark:text-[#F5F3EE] tabular-nums">
+                  {animatedTotal.toLocaleString()}
                 </span>
-                {auditPassed && (
-                  <span
-                    className="inline-block text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200/60 dark:border-emerald-800/60 cursor-help whitespace-nowrap"
-                    title={`Stratified Audit Passed (n=${auditSampleSize}): 100% Valid Detail URLs • 100% Internship Accuracy • 0% Duplicates • 100% Salary & Visa Evidence`}
-                  >
-                    Audit Passed (n={auditSampleSize})
-                  </span>
-                )}
-                <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 whitespace-nowrap">
-                  <Clock className="w-3.5 h-3.5 shrink-0" />
-                  Verified: <span className="font-semibold text-slate-700 dark:text-slate-300">{updateTime}</span>
-                </span>
-              </div>
-              <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-baseline gap-2.5 whitespace-nowrap">
-                {/* Fixed width tabular counter to prevent layout jitter */}
-                {isLoading ? (
-                  <span className="inline-block w-[5ch] h-8 sm:h-9 rounded-lg bg-slate-200 dark:bg-slate-700 animate-pulse shrink-0" />
-                ) : (
-                  <span className="inline-block min-w-[4.5ch] text-left bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 dark:from-blue-400 dark:to-indigo-300 text-3xl sm:text-4xl font-extrabold tabular-nums font-mono shrink-0">
-                    {animatedTotal.toLocaleString()}
-                  </span>
-                )}
-                <span className="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-200">
-                  Verified Internships
-                </span>
-              </div>
+              )}
+              <span className="text-sm sm:text-base font-medium text-stone-500 dark:text-stone-400">
+                verified student openings
+              </span>
             </div>
           </div>
 
-          {/* Right: Key student metrics with fixed-width 6-digit number slots and no-wrap labels */}
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-3 w-full lg:w-auto shrink-0">
-            {/* Visa F-1 */}
-            <div className="flex flex-col items-center sm:items-start bg-white/90 dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl px-3.5 py-3 shadow-xs hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1 whitespace-nowrap">
-                <Globe className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>F-1 Visa</span>
+          {/* Right: 3 Clean Editorial Stat Columns separated by 1px stone hairlines */}
+          <div className="grid grid-cols-3 divide-x divide-[#E7E5E0] dark:divide-[#322F2B] border-t lg:border-t-0 pt-3 lg:pt-0 border-[#E7E5E0] dark:border-[#322F2B] shrink-0">
+            <div className="pr-4 sm:px-5 first:pl-0">
+              <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-0.5 whitespace-nowrap">
+                F-1 Friendly
               </div>
-              <div className="inline-block w-[7.5ch] text-center sm:text-left text-lg sm:text-xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums font-mono whitespace-nowrap">
+              <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
                 {isLoading ? (
-                  <span className="inline-block w-12 h-6 rounded bg-slate-200 dark:bg-slate-700 animate-pulse align-middle" />
+                  <span className="inline-block w-12 h-5 rounded bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
                 ) : (
                   `${animatedVisa.toLocaleString()}+`
                 )}
               </div>
-              <span className="text-[10px] text-slate-400 font-medium whitespace-nowrap">No Citizen Restriction</span>
+              <div className="text-[11px] text-stone-400 dark:text-stone-500 whitespace-nowrap">No Citizen Lock</div>
             </div>
 
-            {/* AI / ML Roles */}
-            <div className="flex flex-col items-center sm:items-start bg-white/90 dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl px-3.5 py-3 shadow-xs hover:border-violet-300 dark:hover:border-violet-700 transition-colors">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1 whitespace-nowrap">
-                <Zap className="w-3.5 h-3.5 text-violet-500 shrink-0" />
-                <span>AI & LLM</span>
+            <div className="px-4 sm:px-5">
+              <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-0.5 whitespace-nowrap">
+                AI &amp; ML
               </div>
-              <div className="inline-block w-[7.5ch] text-center sm:text-left text-lg sm:text-xl font-black text-violet-600 dark:text-violet-400 tabular-nums font-mono whitespace-nowrap">
+              <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
                 {isLoading ? (
-                  <span className="inline-block w-12 h-6 rounded bg-slate-200 dark:bg-slate-700 animate-pulse align-middle" />
+                  <span className="inline-block w-12 h-5 rounded bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
                 ) : (
                   `${animatedAi.toLocaleString()}+`
                 )}
               </div>
-              <span className="text-[10px] text-slate-400 font-medium whitespace-nowrap">GenAI / ML Grind</span>
+              <div className="text-[11px] text-stone-400 dark:text-stone-500 whitespace-nowrap">LLM &amp; Research</div>
             </div>
 
-            {/* Companies */}
-            <div className="flex flex-col items-center sm:items-start bg-white/90 dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl px-3.5 py-3 shadow-xs hover:border-blue-300 dark:hover:border-blue-700 transition-colors">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-semibold mb-1 whitespace-nowrap">
-                <Building2 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                <span>Companies</span>
+            <div className="pl-4 sm:pl-5">
+              <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-0.5 whitespace-nowrap">
+                Companies
               </div>
-              <div className="inline-block w-[7.5ch] text-center sm:text-left text-lg sm:text-xl font-black text-blue-600 dark:text-blue-400 tabular-nums font-mono whitespace-nowrap">
+              <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
                 {isLoading ? (
-                  <span className="inline-block w-12 h-6 rounded bg-slate-200 dark:bg-slate-700 animate-pulse align-middle" />
+                  <span className="inline-block w-12 h-5 rounded bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
                 ) : (
                   `${animatedCompanies.toLocaleString()}+`
                 )}
               </div>
-              <span className="text-[10px] text-slate-400 font-medium whitespace-nowrap">FAANG & Unicorns</span>
+              <div className="text-[11px] text-stone-400 dark:text-stone-500 whitespace-nowrap">Direct Employers</div>
             </div>
           </div>
         </div>
