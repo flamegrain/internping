@@ -772,11 +772,10 @@ function App() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-orange-700 dark:bg-orange-600 flex items-center justify-center shrink-0">
-              <svg className="w-4.5 h-4.5 text-[#FAF9F6]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="9" opacity="0.45" />
-                <circle cx="12" cy="12" r="5" opacity="0.75" />
-                <path d="M12 12l6.2-6.2" />
-                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+              <svg className="w-6 h-6 text-[#FAF9F6]" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <path d="M 48 32 A 16 16 0 1 1 32 16" stroke="currentColor" strokeWidth="6.5" strokeLinecap="round" />
+                <circle cx="32" cy="32" r="3.6" fill="currentColor" />
+                <circle cx="45.5" cy="18.5" r="4.8" fill="currentColor" />
               </svg>
             </div>
             <div className="flex items-baseline gap-2">
@@ -1591,7 +1590,11 @@ function App() {
       <footer className="mt-auto border-t border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] py-7 text-xs text-stone-500 dark:text-stone-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-orange-700 dark:bg-orange-500" />
+            <svg className="w-4 h-4 shrink-0" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <path d="M 48 32 A 16 16 0 1 1 32 16" className="stroke-stone-800 dark:stroke-stone-200" strokeWidth="7.5" strokeLinecap="round" />
+              <circle cx="32" cy="32" r="4" className="fill-stone-800 dark:fill-stone-200" />
+              <circle cx="45.5" cy="18.5" r="5.5" className="fill-orange-700 dark:fill-orange-500" />
+            </svg>
             <span className="font-semibold text-stone-900 dark:text-[#F5F3EE]">InternPing</span>
             <span className="text-stone-400">实习雷达</span>
             <span>{t.footerTagline}</span>
