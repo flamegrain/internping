@@ -805,7 +805,7 @@ function App() {
             </button>
 
             <a
-              href="https://github.com/flamegrain/internship-aggregator"
+              href="https://github.com/flamegrain/internping"
               target="_blank"
               rel="noopener noreferrer"
               className="p-2 rounded-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-white hover:bg-[#F5F3EE] dark:hover:bg-[#1F1E1C] transition-colors cursor-pointer"

@@ -108,7 +108,7 @@ def send_digest_email(recipient_email: str, internships: list) -> bool:
     smtp_port = int(os.environ.get("SMTP_PORT", 587))
     smtp_user = os.environ.get("SMTP_USER")
     smtp_pass = os.environ.get("SMTP_PASS")
-    smtp_from = os.environ.get("SMTP_FROM", smtp_user or "noreply@internship-aggregator.com")
+    smtp_from = os.environ.get("SMTP_FROM", smtp_user or "noreply@internping.com")
 
     if not smtp_host or not smtp_user or not smtp_pass:
         return False
@@ -116,8 +116,8 @@ def send_digest_email(recipient_email: str, internships: list) -> bool:
     try:
         html_content = generate_digest_html(internships, recipient_email)
         msg = MIMEMultipart("alternative")
-        msg["Subject"] = "🎓 [Daily Drop] Top 20 Tech & Finance Internships - Internship Aggregator"
-        msg["From"] = f"Internship Aggregator <{smtp_from}>"
+        msg["Subject"] = "🎓 [Weekly Drop] Top 20 Verified Internships - InternPing"
+        msg["From"] = f"InternPing <{smtp_from}>"
         msg["To"] = recipient_email
 
         part = MIMEText(html_content, "html")

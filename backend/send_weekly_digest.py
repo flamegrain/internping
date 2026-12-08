@@ -21,7 +21,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 
 def send_weekly_digest(dry_run: bool = False):
     resend_api_key = os.getenv("RESEND_API_KEY")
-    sender_email = os.getenv("DIGEST_FROM_EMAIL", "Internship Aggregator <digest@internship-aggregator.dev>")
+    sender_email = os.getenv("DIGEST_FROM_EMAIL", "InternPing <digest@internping.com>")
 
     with Session(engine) as session:
         try:
