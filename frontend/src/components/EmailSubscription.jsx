@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Mail, Send, CheckCircle2, AlertCircle, Eye, X, Bell, Rss } from 'lucide-react';
+import { Mail, Send, CheckCircle2, AlertCircle, Eye, X, Bell, Rss, ExternalLink } from 'lucide-react';
 import { UI_TEXT } from '../i18n';
 
-const EmailSubscription = ({ apiUrl, onOpenRss, lang = 'en' }) => {
+const EmailSubscription = ({ apiUrl, onOpenRss, onTrackEvent, lang = 'en' }) => {
   const t = UI_TEXT[lang] || UI_TEXT.en;
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -32,6 +32,9 @@ const EmailSubscription = ({ apiUrl, onOpenRss, lang = 'en' }) => {
           : response.data.message || t.subscribeSuccessFallback(email)
       );
       setEmail('');
+      if (onTrackEvent) {
+        onTrackEvent('subscribe_submit', { label: 'homepage_card' });
+      }
     } catch (err) {
       console.error(err);
       setStatus('error');
@@ -70,9 +73,20 @@ const EmailSubscription = ({ apiUrl, onOpenRss, lang = 'en' }) => {
                 <span>{t.rssDiscordFeed}</span>
               </button>
             )}
+            <a
+              href={lang === 'zh' ? '/digest/latest?lang=zh' : '/digest/latest'}
+              onClick={() => onTrackEvent && onTrackEvent('digest_open', { label: 'public_page_btn' })}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#FAF9F6] dark:bg-[#161514] hover:border-stone-400 dark:hover:border-stone-500 text-stone-700 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B] px-3 py-2 rounded-xl transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-stone-400" />
+              <span>{t.publicDigestLink}</span>
+            </a>
             <button
               type="button"
-              onClick={() => setShowPreview(true)}
+              onClick={() => {
+                setShowPreview(true);
+                if (onTrackEvent) onTrackEvent('digest_open', { label: 'preview_modal' });
+              }}
               className="inline-flex items-center gap-1.5 text-xs font-semibold bg-[#FAF9F6] dark:bg-[#161514] hover:border-stone-400 dark:hover:border-stone-500 text-stone-700 dark:text-stone-200 border border-[#E7E5E0] dark:border-[#322F2B] px-3 py-2 rounded-xl transition-colors cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5 text-stone-400" />
@@ -163,7 +177,14 @@ const EmailSubscription = ({ apiUrl, onOpenRss, lang = 'en' }) => {
               />
             </div>
 
-            <div className="px-6 py-3 border-t border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] flex justify-end">
+            <div className="px-6 py-3 border-t border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] flex items-center justify-between gap-3">
+              <a
+                href={lang === 'zh' ? '/digest/latest?lang=zh' : '/digest/latest'}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-700 dark:text-orange-400 hover:underline"
+              >
+                <span>{t.openPublicDigest}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
               <button
                 type="button"
                 onClick={() => setShowPreview(false)}

@@ -9,6 +9,7 @@ import EmailSubscription from './components/EmailSubscription';
 import RssFeedModal from './components/RssFeedModal';
 import MarketInsightsPanel from './components/MarketInsightsPanel';
 import useDarkMode from './hooks/useDarkMode';
+import { trackEvent, trackLandingOnce } from './utils/analytics';
 import {
   useJobTracker,
   getJobKey,
@@ -236,6 +237,19 @@ function App() {
 
   const showToast = useCallback((text, type = 'info') => {
     setToast({ text, type });
+  }, []);
+
+  const handleTrackEvent = useCallback(
+    (eventName, payload = {}) => {
+      trackEvent(API_URL, eventName, { lang, ...payload });
+    },
+    [lang]
+  );
+
+  useEffect(() => {
+    trackLandingOnce(API_URL, lang);
+    // Only run once on initial mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -803,7 +817,10 @@ function App() {
             >
               <button
                 type="button"
-                onClick={() => setLang('en')}
+                onClick={() => {
+                  setLang('en');
+                  handleTrackEvent('lang_switch', { label: 'en' });
+                }}
                 className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
                   lang === 'en'
                     ? 'bg-stone-900 text-[#FAF9F6] dark:bg-[#F5F3EE] dark:text-[#161514]'
@@ -814,7 +831,10 @@ function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setLang('zh')}
+                onClick={() => {
+                  setLang('zh');
+                  handleTrackEvent('lang_switch', { label: 'zh' });
+                }}
                 className={`px-2 py-1 rounded-md transition-colors cursor-pointer ${
                   lang === 'zh'
                     ? 'bg-stone-900 text-[#FAF9F6] dark:bg-[#F5F3EE] dark:text-[#161514]'
@@ -827,7 +847,10 @@ function App() {
 
             <button
               type="button"
-              onClick={() => setRssModalOpen(true)}
+              onClick={() => {
+                setRssModalOpen(true);
+                handleTrackEvent('rss_open', { label: 'header_btn' });
+              }}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-stone-600 dark:text-stone-300 bg-white dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B] hover:border-stone-400 dark:hover:border-stone-500 hover:text-stone-900 dark:hover:text-white transition-colors cursor-pointer"
               title={t.rssButtonTitle}
             >
@@ -1477,6 +1500,7 @@ function App() {
                     onSelectCompany={handleSelectCompany}
                     onMuteCompany={trackerTab === 'all' ? handleMuteCompany : undefined}
                     onReportClosed={trackerTab === 'all' ? handleReportClosed : undefined}
+                    onTrackEvent={handleTrackEvent}
                   />
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1499,6 +1523,7 @@ function App() {
                         onSelectCompany={handleSelectCompany}
                         onMuteCompany={trackerTab === 'all' ? handleMuteCompany : undefined}
                         onReportClosed={trackerTab === 'all' ? handleReportClosed : undefined}
+                        onTrackEvent={handleTrackEvent}
                       />
                     ))}
                   </div>
@@ -1560,7 +1585,15 @@ function App() {
         )}
 
         {/* 5. Email Subscription & RSS Real-Time Digest Section */}
-        <EmailSubscription apiUrl={API_URL} onOpenRss={() => setRssModalOpen(true)} lang={lang} />
+        <EmailSubscription
+          apiUrl={API_URL}
+          onOpenRss={() => {
+            setRssModalOpen(true);
+            handleTrackEvent('rss_open', { label: 'digest_card_btn' });
+          }}
+          onTrackEvent={handleTrackEvent}
+          lang={lang}
+        />
       </main>
 
       {/* Floating Back-to-Top Button */}
@@ -1583,13 +1616,14 @@ function App() {
         apiUrl={API_URL}
         filters={filters}
         searchQuery={searchQuery}
+        onTrackEvent={handleTrackEvent}
         lang={lang}
       />
 
       {/* Footer */}
       <footer className="mt-auto border-t border-[#E7E5E0] dark:border-[#322F2B] bg-white dark:bg-[#1F1E1C] py-7 text-xs text-stone-500 dark:text-stone-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
             <svg className="w-4 h-4 shrink-0" viewBox="0 0 64 64" fill="none" aria-hidden="true">
               <path d="M 48 32 A 16 16 0 1 1 32 16" className="stroke-stone-800 dark:stroke-stone-200" strokeWidth="7.5" strokeLinecap="round" />
               <circle cx="32" cy="32" r="4" className="fill-stone-800 dark:fill-stone-200" />
@@ -1599,8 +1633,27 @@ function App() {
             <span className="text-stone-400">实习雷达</span>
             <span>{t.footerTagline}</span>
           </div>
-          <div>
-            <span>{t.footerRight}</span>
+          <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-end">
+            <a
+              href={lang === 'zh' ? '/digest/latest?lang=zh' : '/digest/latest'}
+              onClick={() => handleTrackEvent('digest_open', { label: 'footer_link' })}
+              className="font-medium text-stone-700 dark:text-stone-300 hover:text-orange-700 dark:hover:text-orange-400 transition-colors"
+            >
+              {t.footerDigestLink}
+            </a>
+            <span className="text-stone-300 dark:text-stone-600">·</span>
+            <button
+              type="button"
+              onClick={() => {
+                setRssModalOpen(true);
+                handleTrackEvent('rss_open', { label: 'footer_link' });
+              }}
+              className="font-medium text-stone-700 dark:text-stone-300 hover:text-orange-700 dark:hover:text-orange-400 transition-colors cursor-pointer"
+            >
+              {t.footerRssLink}
+            </button>
+            <span className="text-stone-300 dark:text-stone-600 hidden md:inline">·</span>
+            <span className="hidden md:inline">{t.footerRight}</span>
           </div>
         </div>
       </footer>

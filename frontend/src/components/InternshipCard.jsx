@@ -101,6 +101,7 @@ const InternshipCard = ({
   onSelectCompany,
   onMuteCompany,
   onReportClosed,
+  onTrackEvent,
 }) => {
   const t = UI_TEXT[lang] || UI_TEXT.en;
   const stageLabels = STAGE_LABELS[lang] || STAGE_LABELS.en;
@@ -130,6 +131,13 @@ const InternshipCard = ({
     }
     setCopiedShare(true);
     setTimeout(() => setCopiedShare(false), 1800);
+    if (onTrackEvent) {
+      onTrackEvent('share_snippet', {
+        internship_id: internship.id,
+        company: internship.company,
+        label: 'card',
+      });
+    }
   };
 
   const tierKey = internship.source_type || 'community_verified';
@@ -681,6 +689,13 @@ const InternshipCard = ({
             rel="noopener noreferrer"
             onClick={() => {
               if (!isApplied) setJustClickedApply(true);
+              if (onTrackEvent) {
+                onTrackEvent('apply_click', {
+                  internship_id: internship.id,
+                  company: internship.company,
+                  label: internship.role_category || 'card',
+                });
+              }
             }}
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white text-xs font-semibold transition-colors shrink-0"
           >

@@ -77,6 +77,7 @@ const InternshipTable = ({
   onSelectCompany,
   onMuteCompany,
   onReportClosed,
+  onTrackEvent,
 }) => {
   const t = UI_TEXT[lang] || UI_TEXT.en;
   const stageLabels = STAGE_LABELS[lang] || STAGE_LABELS.en;
@@ -101,6 +102,13 @@ const InternshipTable = ({
     }
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 1600);
+    if (onTrackEvent) {
+      onTrackEvent('share_snippet', {
+        internship_id: internship.id,
+        company: internship.company,
+        label: 'table',
+      });
+    }
   };
 
   return (
@@ -394,6 +402,15 @@ const InternshipTable = ({
                         href={internship.url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => {
+                          if (onTrackEvent) {
+                            onTrackEvent('apply_click', {
+                              internship_id: internship.id,
+                              company: internship.company,
+                              label: internship.role_category || 'table',
+                            });
+                          }
+                        }}
                         className="ml-0.5 inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg bg-orange-700 hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500 text-white text-[11px] font-semibold transition-colors shrink-0"
                       >
                         <span>{t.applyBtn}</span>
