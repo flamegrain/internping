@@ -1,0 +1,21 @@
+{
+  "name": "InternPing · 实习雷达",
+  "short_name": "InternPing",
+  "description": "Verified North America Tech, AI & Quant Internships with verbatim JD evidence and USCIS H-1B context.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F6",
+  "theme_color": "#C2410C",
+  "icons": [
+    {
+      "src": "/radar-favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

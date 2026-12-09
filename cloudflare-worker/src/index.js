@@ -1122,6 +1122,85 @@ ${itemsXml}
   return jsonResponse({ detail: "Not Found" }, 404);
 }
 
+async function handleSitemap(env) {
+  const db = env.DB;
+  let lastMod = new Date().toISOString().slice(0, 10);
+  let topCompanies = [];
+  try {
+    const metaRow = await db
+      .prepare("SELECT MAX(COALESCE(last_verified_at, first_seen_at)) AS latest FROM internship WHERE status = 'active'")
+      .first();
+    if (metaRow?.latest) {
+      lastMod = String(metaRow.latest).slice(0, 10);
+    }
+    const compRes = await db
+      .prepare(
+        `SELECT company, COUNT(*) AS cnt
+         FROM internship
+         WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship')
+         GROUP BY company
+         HAVING cnt >= 3
+         ORDER BY cnt DESC
+         LIMIT 25`
+      )
+      .all();
+    topCompanies = (compRes?.results || []).map((r) => r.company).filter(Boolean);
+  } catch {
+    // fallback gracefully with default lastMod
+  }
+
+  const staticEntries = [
+    { loc: `${SITE_URL}/`, priority: "1.0", changefreq: "daily", bilingual: true },
+    { loc: `${SITE_URL}/?lang=zh`, priority: "0.95", changefreq: "daily", bilingual: true },
+    { loc: `${SITE_URL}/?cat=ai_ml`, priority: "0.85", changefreq: "daily" },
+    { loc: `${SITE_URL}/?cat=software_engineering`, priority: "0.85", changefreq: "daily" },
+    { loc: `${SITE_URL}/?cat=data_analytics`, priority: "0.80", changefreq: "daily" },
+    { loc: `${SITE_URL}/?cat=research`, priority: "0.80", changefreq: "daily" },
+    { loc: `${SITE_URL}/?term=summer_2027`, priority: "0.85", changefreq: "daily" },
+    { loc: `${SITE_URL}/?term=winter_spring_2027`, priority: "0.75", changefreq: "daily" },
+    { loc: `${SITE_URL}/?visa=open_to_international`, priority: "0.85", changefreq: "daily" },
+    { loc: `${SITE_URL}/?h1b=active`, priority: "0.85", changefreq: "daily" },
+    { loc: `${SITE_URL}/?sal=1`, priority: "0.80", changefreq: "daily" },
+    { loc: `${SITE_URL}/?location=San+Francisco`, priority: "0.75", changefreq: "daily" },
+    { loc: `${SITE_URL}/?location=New+York`, priority: "0.75", changefreq: "daily" },
+    { loc: `${SITE_URL}/?location=Seattle`, priority: "0.75", changefreq: "daily" },
+    { loc: `${SITE_URL}/?location=Boston`, priority: "0.70", changefreq: "daily" },
+    { loc: `${SITE_URL}/?location=Remote`, priority: "0.80", changefreq: "daily" },
+    { loc: `${SITE_URL}/?location=Canada`, priority: "0.75", changefreq: "daily" },
+    { loc: `${SITE_URL}/?degree=bachelors`, priority: "0.75", changefreq: "daily" },
+    { loc: `${SITE_URL}/?degree=masters`, priority: "0.75", changefreq: "daily" },
+    { loc: `${SITE_URL}/?degree=phd`, priority: "0.75", changefreq: "daily" },
+  ];
+
+  const companyEntries = topCompanies.map((c) => ({
+    loc: `${SITE_URL}/?company=${encodeURIComponent(c)}`,
+    priority: "0.70",
+    changefreq: "daily",
+  }));
+
+  const urlsXml = [...staticEntries, ...companyEntries]
+    .map((entry) => {
+      const hreflang = entry.bilingual
+        ? `\n    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/" />\n    <xhtml:link rel="alternate" hreflang="zh-Hans" href="${SITE_URL}/?lang=zh" />\n    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/" />`
+        : "";
+      return `  <url>\n    <loc>${xmlEscape(entry.loc)}</loc>\n    <lastmod>${xmlEscape(lastMod)}</lastmod>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>${hreflang}\n  </url>`;
+    })
+    .join("\n");
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${urlsXml}
+</urlset>
+`;
+  return new Response(xml, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/xml; charset=utf-8",
+      "Cache-Control": "public, max-age=1800, s-maxage=3600",
+    },
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1131,6 +1210,10 @@ export default {
       url.hostname = "internping.com";
       url.protocol = "https:";
       return Response.redirect(url.toString(), 301);
+    }
+
+    if (url.pathname === "/sitemap.xml" && request.method === "GET") {
+      return handleSitemap(env);
     }
 
     if (url.pathname.startsWith("/api/") || url.pathname === "/api") {

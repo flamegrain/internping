@@ -2,28 +2,124 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/radar-favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>InternPing · 实习雷达 — Verified North America Tech Internships</title>
+    <link rel="icon" type="image/svg+xml" href="/radar-favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#FAF9F6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#161514" media="(prefers-color-scheme: dark)" />
+
+    <title>InternPing · 实习雷达 — Verified North America Tech, AI &amp; Quant Internships</title>
     <meta
       name="description"
-      content="Auditable, evidence-backed North America Tech, AI/ML, Quant & Research internships. Transparent pay, degree filters, and USCIS H-1B context — zero ads, zero login walls."
+      content="Auditable, evidence-backed North America Tech, AI/ML, Quant &amp; Research internships (2027 &amp; 2026). Transparent hourly pay, degree filters, F-1 visa quotes, and USCIS H-1B context — zero ads, zero login walls."
     />
+    <meta
+      name="keywords"
+      content="tech internships 2027, software engineering intern, AI ML internship, quant internship, F-1 friendly internships, H-1B sponsor internships, 北美实习, 科技实习雷达, 留学生实习"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+
+    <!-- Canonical & Bilingual hreflang -->
     <link rel="canonical" href="https://internping.com/" />
+    <link rel="alternate" hreflang="en" href="https://internping.com/" />
+    <link rel="alternate" hreflang="zh-Hans" href="https://internping.com/?lang=zh" />
+    <link rel="alternate" hreflang="x-default" href="https://internping.com/" />
+
+    <!-- Real-Time RSS 2.0 Discovery -->
+    <link rel="alternate" type="application/rss+xml" title="InternPing — Verified Tech Internships (EN)" href="https://internping.com/api/rss" />
+    <link rel="alternate" type="application/rss+xml" title="InternPing 实习雷达 — 北美科技实习 (中文)" href="https://internping.com/api/rss?lang=zh" />
+
+    <!-- OpenGraph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://internping.com/" />
-    <meta property="og:site_name" content="InternPing" />
-    <meta property="og:title" content="InternPing · 实习雷达 — Verified North America Tech Internships" />
+    <meta property="og:site_name" content="InternPing · 实习雷达" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:title" content="InternPing · 实习雷达 — Verified North America Tech, AI &amp; Quant Internships" />
     <meta
       property="og:description"
-      content="Real-time verified Tech, AI, and Quant internships with verbatim JD evidence, disclosed hourly pay, and USCIS H-1B reference."
+      content="Real-time verified Tech, AI, and Quant internships with verbatim JD evidence, disclosed hourly pay, and USCIS H-1B reference. Zero ads, zero login walls."
     />
+    <meta property="og:image" content="https://internping.com/og-image.png" />
+    <meta property="og:image:secure_url" content="https://internping.com/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="InternPing · 实习雷达 — Verified North America Tech, AI &amp; Quant Internships" />
+
+    <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="InternPing · 实习雷达 — Verified North America Tech Internships" />
     <meta
       name="twitter:description"
       content="Direct ATS feeds with verbatim JD evidence, transparent pay, and USCIS H-1B context. Zero ads, zero fabricated scores."
     />
+    <meta name="twitter:image" content="https://internping.com/og-image.png" />
+    <meta name="twitter:image:alt" content="InternPing · 实习雷达 — Verified North America Tech, AI &amp; Quant Internships" />
+
+    <!-- Structured Data (Schema.org JSON-LD) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://internping.com/#organization",
+            "name": "InternPing",
+            "alternateName": "InternPing 实习雷达",
+            "url": "https://internping.com/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://internping.com/apple-touch-icon.png",
+              "width": 180,
+              "height": 180
+            },
+            "sameAs": [
+              "https://github.com/flamegrain/internping"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://internping.com/#website",
+            "url": "https://internping.com/",
+            "name": "InternPing · 实习雷达",
+            "description": "Auditable real-time radar for North America Tech, AI/ML, Quant & Research internships with verbatim JD evidence.",
+            "inLanguage": ["en", "zh-CN"],
+            "publisher": {
+              "@id": "https://internping.com/#organization"
+            },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": {
+                "@type": "EntryPoint",
+                "urlTemplate": "https://internping.com/?q={search_term_string}"
+              },
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "Dataset",
+            "@id": "https://internping.com/#dataset",
+            "name": "InternPing Verified North America Tech, AI & Quant Internships",
+            "description": "Daily verified dataset of active student internships, co-ops, and fellowships across North America with disclosed compensation, degree requirements, verbatim work-authorization quotes, and USCIS H-1B employer context.",
+            "url": "https://internping.com/",
+            "creator": {
+              "@id": "https://internping.com/#organization"
+            },
+            "isAccessibleForFree": true,
+            "inLanguage": ["en", "zh-CN"],
+            "keywords": [
+              "Software Engineering Internships",
+              "AI ML Internships",
+              "Quant Internships",
+              "F-1 Visa Internships",
+              "USCIS H-1B Sponsors"
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

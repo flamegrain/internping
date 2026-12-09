@@ -14,7 +14,7 @@ export default defineConfig({
     directory: "./frontend/dist",
     binding: "ASSETS",
     notFoundHandling: "single-page-application",
-    runWorkerFirst: ["/api/*"],
+    runWorkerFirst: ["/api/*", "/sitemap.xml"],
   },
   d1Databases: [
     {

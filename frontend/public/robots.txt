@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/subscribe
+Disallow: /api/internships/*/report-closed
+
+Sitemap: https://internping.com/sitemap.xml
