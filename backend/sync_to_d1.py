@@ -1,24 +1,38 @@
 """
-Syncs verified SQLite internship data, USCIS H-1B tiers, audit report, and
-data sources metadata to Cloudflare D1 (internping-db).
+Diff-only incremental sync of verified SQLite internship data, USCIS H-1B tiers,
+audit report, data sources, and precomputed aggregate snapshots to Cloudflare D1
+(internping-db).
+
+Designed to minimize D1 rows_written & rows_read:
+  - Never runs full `DELETE FROM internship;` on normal daily syncs.
+  - Compares canonical content hashes (excluding heartbeat `last_verified_at` and `id`)
+    against `app_metadata['sync_row_hashes']` (1 single D1 read).
+  - Upserts ONLY new or substantively modified rows via `ON CONFLICT(url) DO UPDATE`
+    and deletes ONLY removed URLs.
+  - Precomputes `/api/stats`, `/api/companies/featured`, `/api/insights`, and
+    `/digest/latest` + `/sitemap.xml` metadata into `app_metadata` (1 row read per API hit).
 
 Usage:
-  1) Push directly to Cloudflare D1 via REST API (used in GitHub Actions):
+  1) Incremental diff sync to Cloudflare D1 (default in GitHub Actions):
      CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... D1_DATABASE_ID=... \
        python backend/sync_to_d1.py
 
-  2) Export chunked JSON batches for MCP or offline import:
+  2) Force full reset + sync (rarely needed):
+     python backend/sync_to_d1.py --full
+
+  3) Export chunked SQL batches offline:
      python backend/sync_to_d1.py --export-dir /tmp/d1_export
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import os
 import sqlite3
 import sys
 from datetime import datetime, timezone
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
@@ -36,6 +50,14 @@ SCHEMA_PATH = os.path.join(ROOT_DIR, "cloudflare-worker", "schema.sql")
 
 DEFAULT_ACCOUNT_ID = "f33817303826ddd8786fca8dbe9e43ae"
 DEFAULT_D1_ID = "80302f0f-c16c-4e4e-9f98-0ac5b335e3e1"
+
+ACTIVE_STUDENT_TYPES = {"internship", "co-op", "fellowship"}
+
+H1B_SHORT_LABELS = {
+    "high_volume": "H-1B High Vol",
+    "active": "H-1B Active",
+    "rare_or_restricted": "H-1B Rare",
+}
 
 INTERNSHIP_COLUMNS = [
     "id",
@@ -88,6 +110,10 @@ INTERNSHIP_COLUMNS = [
     "extraction_evidence_zh",
 ]
 
+# Columns included in content-change detection (exclude id & daily heartbeat last_verified_at)
+HASH_COLUMNS = [c for c in INTERNSHIP_COLUMNS if c not in ("id", "last_verified_at")]
+UPSERT_UPDATE_COLUMNS = [c for c in INTERNSHIP_COLUMNS if c not in ("id", "url")]
+
 
 def sql_literal(val: Any) -> str:
     if val is None:
@@ -98,6 +124,30 @@ def sql_literal(val: Any) -> str:
         return str(val)
     s = str(val).replace("'", "''")
     return f"'{s}'"
+
+
+def normalize_row_value(col: str, val: Any) -> Any:
+    if val is None:
+        return None
+    if col == "ai_label":
+        return 1 if val else 0
+    if col in ("salary_min", "salary_max"):
+        try:
+            return round(float(val), 4)
+        except (TypeError, ValueError):
+            return None
+    if col == "international_score":
+        try:
+            return int(val)
+        except (TypeError, ValueError):
+            return None
+    return str(val) if not isinstance(val, (int, float)) else val
+
+
+def compute_row_hash(row: Dict[str, Any]) -> str:
+    payload = [normalize_row_value(c, row.get(c)) for c in HASH_COLUMNS]
+    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()[:16]
 
 
 def load_rows_from_sqlite() -> List[Dict[str, Any]]:
@@ -118,42 +168,381 @@ def load_rows_from_sqlite() -> List[Dict[str, Any]]:
     return enriched
 
 
-def build_sql_batches(rows: List[Dict[str, Any]], batch_size: int = 80) -> List[str]:
-    batches: List[str] = []
+def _parse_iso_ms(ts: Optional[str]) -> Optional[float]:
+    if not ts:
+        return None
+    s = str(ts).strip()
+    if not s:
+        return None
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    elif "+" not in s[10:] and "-" not in s[10:]:
+        s = s + "+00:00"
+    try:
+        return datetime.fromisoformat(s).timestamp() * 1000.0
+    except ValueError:
+        return None
+
+
+def _summarize_pay(vals: List[float]) -> Dict[str, Any]:
+    if not vals:
+        return {
+            "count": 0,
+            "median_hourly": None,
+            "p25_hourly": None,
+            "p75_hourly": None,
+            "max_hourly": None,
+        }
+    s = sorted(vals)
+    n = len(s)
+    mid = s[(n - 1) // 2] if n % 2 == 1 else (s[n // 2 - 1] + s[n // 2]) / 2.0
+    p25 = s[max(0, int(0.25 * (n - 1)))]
+    p75 = s[min(n - 1, int(0.75 * (n - 1)))]
+    return {
+        "count": n,
+        "median_hourly": round(mid, 1),
+        "p25_hourly": round(p25, 1),
+        "p75_hourly": round(p75, 1),
+        "max_hourly": round(s[-1], 1),
+    }
+
+
+def build_precomputed_metadata(
+    rows: List[Dict[str, Any]],
+    audit_report: Dict[str, Any],
+    now_iso: str,
+) -> Dict[str, Any]:
+    active_rows = [
+        r for r in rows if r.get("status") == "active" and (r.get("job_type") or "") in ACTIVE_STUDENT_TYPES
+    ]
+    closed_or_expired = sum(1 for r in rows if r.get("status") != "active")
+
+    now_ms = datetime.now(timezone.utc).timestamp() * 1000.0
+    companies_map: Dict[str, Dict[str, Any]] = {}
+    latest_verified = ""
+    latest_first_seen = ""
+    ai_roles = 0
+    swe_roles = 0
+    official_ats = 0
+    verified_salary = 0
+    degree_tagged = 0
+    visa_supported = 0
+    visa_restricted = 0
+    visa_unstated = 0
+    unstated_active_h1b = 0
+    h1b_active_postings = 0
+
+    fresh_24h = 0
+    fresh_7d = 0
+    fresh_30d = 0
+    first_seen_7d = 0
+    category_counts: Dict[str, int] = {}
+    degree_counts: Dict[str, int] = {}
+    season_counts: Dict[str, int] = {}
+    skill_counts: Dict[str, int] = {}
+    source_tier_counts: Dict[str, int] = {}
+    hourly_by_cat: Dict[str, List[float]] = {}
+    all_hourly: List[float] = []
+    digest_hourly: List[float] = []
+
+    for j in active_rows:
+        lv = str(j.get("last_verified_at") or "")
+        fs = str(j.get("first_seen_at") or "")
+        if lv > latest_verified:
+            latest_verified = lv
+        if fs > latest_first_seen:
+            latest_first_seen = fs
+
+        comp = j.get("company") or ""
+        if comp:
+            entry = companies_map.get(comp)
+            if not entry:
+                entry = {"company": comp, "count": 0, "logo_url": None, "h1b_tier": None}
+                companies_map[comp] = entry
+            entry["count"] += 1
+            if j.get("logo_url") and (not entry["logo_url"] or str(j["logo_url"]) > str(entry["logo_url"])):
+                entry["logo_url"] = j["logo_url"]
+            if j.get("h1b_tier"):
+                entry["h1b_tier"] = j["h1b_tier"]
+
+        cat = j.get("role_category") or "unclassified"
+        category_counts[cat] = category_counts.get(cat, 0) + 1
+        if cat == "ai_ml":
+            ai_roles += 1
+        elif cat == "software_engineering":
+            swe_roles += 1
+
+        st = j.get("source_type") or "community_verified"
+        source_tier_counts[st] = source_tier_counts.get(st, 0) + 1
+        if st in ("official_api", "public_ats", "official_portal"):
+            official_ats += 1
+
+        deg = j.get("degree_level")
+        if deg:
+            degree_tagged += 1
+            degree_counts[deg] = degree_counts.get(deg, 0) + 1
+        else:
+            degree_counts["unspecified"] = degree_counts.get("unspecified", 0) + 1
+
+        sterm = j.get("season_term") or "rolling"
+        season_counts[sterm] = season_counts.get(sterm, 0) + 1
+
+        req_skills = j.get("required_skills") or ""
+        if req_skills:
+            for raw_sk in str(req_skills).split(","):
+                sk = raw_sk.strip()
+                if sk:
+                    skill_counts[sk] = skill_counts.get(sk, 0) + 1
+
+        ts_ms = _parse_iso_ms(j.get("posted_at") or j.get("first_seen_at"))
+        if ts_ms is not None:
+            diff_h = (now_ms - ts_ms) / 3600000.0
+            if diff_h <= 24:
+                fresh_24h += 1
+            if diff_h <= 24 * 7:
+                fresh_7d += 1
+            if diff_h <= 24 * 30:
+                fresh_30d += 1
+
+        fs_ms = _parse_iso_ms(j.get("first_seen_at"))
+        if fs_ms is not None and (now_ms - fs_ms) <= 7 * 86400000.0:
+            first_seen_7d += 1
+
+        smin = j.get("salary_min")
+        smax = j.get("salary_max")
+        sper = j.get("salary_period")
+        if smin is not None:
+            verified_salary += 1
+            if smax is not None and sper:
+                mid = (float(smin) + float(smax)) / 2.0
+                hv = None
+                if sper == "hour":
+                    hv = mid
+                elif sper == "month":
+                    hv = mid / 160.0
+                elif sper == "year":
+                    hv = mid / 2080.0
+                if hv is not None:
+                    if 15.0 <= hv <= 250.0:
+                        rounded = round(hv, 2)
+                        hourly_by_cat.setdefault(cat, []).append(rounded)
+                        all_hourly.append(rounded)
+                    if 10.0 <= hv <= 250.0:
+                        digest_hourly.append(hv)
+
+        is_h1b_active = j.get("h1b_tier") in ("high_volume", "active")
+        if is_h1b_active:
+            h1b_active_postings += 1
+
+        vs = j.get("visa_status") or "not_specified"
+        if vs == "sponsorship_explicitly_supported":
+            visa_supported += 1
+        elif vs == "explicitly_restricted":
+            visa_restricted += 1
+        else:
+            visa_unstated += 1
+            if is_h1b_active:
+                unstated_active_h1b += 1
+
+    total = len(active_rows)
+    audit_passed = bool(audit_report.get("passed_all_targets"))
+    audit_sample_size = int(audit_report.get("sample_size") or 0)
+    latest_update = latest_verified or latest_first_seen or now_iso
+
+    precomputed_stats = {
+        "total_internships": total,
+        "latest_update": latest_update,
+        "companies_count": len(companies_map),
+        "ai_roles_count": ai_roles,
+        "swe_roles_count": swe_roles,
+        "official_and_ats_count": official_ats,
+        "verified_salary_count": verified_salary,
+        "degree_tagged_count": degree_tagged,
+        "visa_supported_count": visa_supported,
+        "visa_restricted_count": visa_restricted,
+        "international_friendly_count": max(0, total - visa_restricted),
+        "closed_or_expired_count": closed_or_expired,
+        "audit_passed": audit_passed,
+        "audit_sample_size": audit_sample_size,
+        "audit_summary": {
+            "passed_all_targets": audit_passed,
+            "sample_size": audit_sample_size,
+        },
+        "audit_metrics": audit_report.get("metrics") or {},
+    }
+
+    sorted_companies = sorted(companies_map.values(), key=lambda x: (-x["count"], x["company"]))
+    precomputed_featured_companies = sorted_companies[:40]
+
+    comp_by_cat = {
+        cat: _summarize_pay(vals)
+        for cat, vals in sorted(hourly_by_cat.items(), key=lambda kv: -len(kv[1]))
+        if vals
+    }
+    top_companies_10 = [
+        {
+            "company": c["company"],
+            "count": c["count"],
+            "h1b_tier": c["h1b_tier"],
+            "h1b_label": H1B_SHORT_LABELS.get(c["h1b_tier"]) if c["h1b_tier"] else None,
+        }
+        for c in sorted_companies[:10]
+    ]
+    top_skills_12 = [
+        {"skill": sk, "count": cnt}
+        for sk, cnt in sorted(skill_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:12]
+    ]
+    precomputed_insights = {
+        "generated_at": now_iso,
+        "total_active": total,
+        "freshness": {"last_24h": fresh_24h, "last_7d": fresh_7d, "last_30d": fresh_30d},
+        "role_categories": category_counts,
+        "degree_distribution": degree_counts,
+        "season_distribution": season_counts,
+        "top_skills": top_skills_12,
+        "source_tiers": source_tier_counts,
+        "compensation_overall": _summarize_pay(all_hourly),
+        "compensation_by_category": comp_by_cat,
+        "visa_and_h1b_landscape": {
+            "explicitly_supported": visa_supported,
+            "explicitly_restricted": visa_restricted,
+            "unstated": visa_unstated,
+            "unstated_with_active_h1b_history": unstated_active_h1b,
+            "total_active_h1b_company_postings": h1b_active_postings,
+        },
+        "top_companies": top_companies_10,
+    }
+
+    digest_hourly.sort()
+    median_hourly = round(digest_hourly[len(digest_hourly) // 2]) if digest_hourly else 47
+    precomputed_digest_meta = {
+        "total_active": total,
+        "total_companies": len(companies_map),
+        "new_7d": first_seen_7d,
+        "active_h1b": h1b_active_postings,
+        "median_hourly": median_hourly,
+        "latest_date": latest_update[:10],
+    }
+
+    return {
+        "precomputed_stats": precomputed_stats,
+        "precomputed_featured_companies": precomputed_featured_companies,
+        "precomputed_insights": precomputed_insights,
+        "precomputed_digest_meta": precomputed_digest_meta,
+    }
+
+
+def build_upsert_statement(row: Dict[str, Any]) -> str:
     cols_sql = ", ".join(INTERNSHIP_COLUMNS)
+    vals_sql = ", ".join(sql_literal(row.get(c)) for c in INTERNSHIP_COLUMNS)
+    updates_sql = ", ".join(f"{c} = excluded.{c}" for c in UPSERT_UPDATE_COLUMNS)
+    return (
+        f"INSERT INTO internship ({cols_sql}) VALUES ({vals_sql}) "
+        f"ON CONFLICT(url) DO UPDATE SET {updates_sql};"
+    )
 
-    # 1. Clear stale internships and re-insert current verified snapshot cleanly
-    batches.append("DELETE FROM internship;")
 
+def build_metadata_statements(
+    rows: List[Dict[str, Any]],
+    local_hashes: Dict[str, str],
+    now_iso: str,
+) -> List[str]:
+    audit_report: Dict[str, Any] = {}
+    meta_entries: Dict[str, str] = {}
+
+    if os.path.exists(AUDIT_PATH):
+        with open(AUDIT_PATH, "r", encoding="utf-8") as f:
+            audit_json = f.read()
+        meta_entries["data_quality_audit"] = audit_json
+        try:
+            audit_report = json.loads(audit_json)
+        except json.JSONDecodeError:
+            audit_report = {}
+
+    if os.path.exists(SOURCES_PATH):
+        with open(SOURCES_PATH, "r", encoding="utf-8") as f:
+            meta_entries["data_sources"] = f.read()
+
+    precomputed = build_precomputed_metadata(rows, audit_report, now_iso)
+    for k, v in precomputed.items():
+        meta_entries[k] = json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+
+    meta_entries["sync_row_hashes"] = json.dumps(local_hashes, ensure_ascii=False, separators=(",", ":"))
+
+    stmts = []
+    for k, val_str in meta_entries.items():
+        stmts.append(
+            f"INSERT INTO app_metadata (key, value, updated_at) VALUES "
+            f"({sql_literal(k)}, {sql_literal(val_str)}, {sql_literal(now_iso)}) "
+            f"ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;"
+        )
+    return stmts
+
+
+def build_full_sql_batches(rows: List[Dict[str, Any]], batch_size: int = 80) -> List[str]:
+    batches: List[str] = ["DELETE FROM internship;"]
+    cols_sql = ", ".join(INTERNSHIP_COLUMNS)
     for i in range(0, len(rows), batch_size):
         chunk = rows[i : i + batch_size]
         stmts = []
         for row in chunk:
             vals = ", ".join(sql_literal(row.get(c)) for c in INTERNSHIP_COLUMNS)
-            stmts.append(f"INSERT OR REPLACE INTO internship ({cols_sql}) VALUES ({vals});")
+            stmts.append(f"INSERT INTO internship ({cols_sql}) VALUES ({vals});")
         batches.append("\n".join(stmts))
 
-    # 2. Metadata (audit report & data sources)
     now_iso = datetime.now(timezone.utc).isoformat()
-    meta_stmts = []
-    if os.path.exists(AUDIT_PATH):
-        with open(AUDIT_PATH, "r", encoding="utf-8") as f:
-            audit_json = f.read()
-        meta_stmts.append(
-            f"INSERT OR REPLACE INTO app_metadata (key, value, updated_at) VALUES "
-            f"('data_quality_audit', {sql_literal(audit_json)}, {sql_literal(now_iso)});"
-        )
-    if os.path.exists(SOURCES_PATH):
-        with open(SOURCES_PATH, "r", encoding="utf-8") as f:
-            sources_json = f.read()
-        meta_stmts.append(
-            f"INSERT OR REPLACE INTO app_metadata (key, value, updated_at) VALUES "
-            f"('data_sources', {sql_literal(sources_json)}, {sql_literal(now_iso)});"
-        )
+    local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
+    meta_stmts = build_metadata_statements(rows, local_hashes, now_iso)
+    if meta_stmts:
+        batches.append("\n".join(meta_stmts))
+    return batches
+
+
+def build_incremental_sql_batches(
+    rows: List[Dict[str, Any]],
+    remote_hashes: Dict[str, str],
+    batch_size: int = 50,
+) -> Tuple[List[str], Dict[str, int]]:
+    local_hashes: Dict[str, str] = {}
+    to_upsert: List[Dict[str, Any]] = []
+
+    for row in rows:
+        url = row.get("url")
+        if not url:
+            continue
+        h = compute_row_hash(row)
+        local_hashes[url] = h
+        if remote_hashes.get(url) != h:
+            to_upsert.append(row)
+
+    to_delete_urls = [u for u in remote_hashes.keys() if u not in local_hashes]
+
+    batches: List[str] = []
+    # 1. Delete ONLY removed URLs
+    for i in range(0, len(to_delete_urls), 40):
+        chunk_urls = to_delete_urls[i : i + 40]
+        in_list = ", ".join(sql_literal(u) for u in chunk_urls)
+        batches.append(f"DELETE FROM internship WHERE url IN ({in_list});")
+
+    # 2. Upsert ONLY new or substantively changed rows
+    for i in range(0, len(to_upsert), batch_size):
+        chunk = to_upsert[i : i + batch_size]
+        batches.append("\n".join(build_upsert_statement(r) for r in chunk))
+
+    # 3. Always refresh precomputed metadata + sync_row_hashes (7 tiny rows)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    meta_stmts = build_metadata_statements(rows, local_hashes, now_iso)
     if meta_stmts:
         batches.append("\n".join(meta_stmts))
 
-    return batches
+    summary = {
+        "total_local": len(local_hashes),
+        "unchanged": len(local_hashes) - len(to_upsert),
+        "upserted": len(to_upsert),
+        "deleted": len(to_delete_urls),
+        "metadata_rows": len(meta_stmts),
+    }
+    return batches, summary
 
 
 def d1_query(account_id: str, database_id: str, api_token: str, sql: str) -> Dict[str, Any]:
@@ -175,19 +564,65 @@ def d1_query(account_id: str, database_id: str, api_token: str, sql: str) -> Dic
     return data
 
 
+def sum_d1_metrics(resp_data: Dict[str, Any]) -> Tuple[int, int]:
+    rows_read = 0
+    rows_written = 0
+    for item in resp_data.get("result") or []:
+        meta = item.get("meta") or {}
+        rows_read += int(meta.get("rows_read") or 0)
+        rows_written += int(meta.get("rows_written") or 0)
+    return rows_read, rows_written
+
+
+def fetch_remote_hashes(account_id: str, database_id: str, api_token: str) -> Tuple[Dict[str, str], int]:
+    # Fast path: 1 single row read from app_metadata
+    res = d1_query(
+        account_id,
+        database_id,
+        api_token,
+        "SELECT value FROM app_metadata WHERE key = 'sync_row_hashes' LIMIT 1;",
+    )
+    rr, _ = sum_d1_metrics(res)
+    results = (res.get("result") or [{}])[0].get("results") or []
+    if results and results[0].get("value"):
+        try:
+            parsed = json.loads(results[0]["value"])
+            if isinstance(parsed, dict) and parsed:
+                logging.info(f"Loaded {len(parsed)} cached remote hashes from app_metadata ({rr} rows_read).")
+                return parsed, rr
+        except json.JSONDecodeError:
+            pass
+
+    # One-time bootstrap fallback: compute hashes from existing D1 rows (0 writes!)
+    logging.info("sync_row_hashes missing on D1; bootstrapping remote hashes from existing internship table...")
+    cols = ", ".join(HASH_COLUMNS)
+    res2 = d1_query(account_id, database_id, api_token, f"SELECT {cols} FROM internship;")
+    rr2, _ = sum_d1_metrics(res2)
+    remote_rows = (res2.get("result") or [{}])[0].get("results") or []
+    hashes = {r["url"]: compute_row_hash(r) for r in remote_rows if r.get("url")}
+    logging.info(f"Bootstrapped {len(hashes)} remote hashes from D1 ({rr2} rows_read).")
+    return hashes, rr + rr2
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
-    parser = argparse.ArgumentParser(description="Sync SQLite internship DB to Cloudflare D1")
+    parser = argparse.ArgumentParser(description="Incremental diff-only sync of SQLite DB to Cloudflare D1")
     parser.add_argument("--export-dir", default="", help="Write SQL batch files to this directory instead of calling API")
-    parser.add_argument("--batch-size", type=int, default=80, help="Rows per SQL batch")
+    parser.add_argument("--batch-size", type=int, default=50, help="Rows per SQL batch")
+    parser.add_argument("--full", action="store_true", help="Force full DELETE + INSERT resync instead of diff-only")
+    parser.add_argument("--metadata-only", action="store_true", help="Only refresh app_metadata snapshots & hashes")
     args = parser.parse_args()
 
     rows = load_rows_from_sqlite()
-    batches = build_sql_batches(rows, batch_size=args.batch_size)
-    logging.info(f"Prepared {len(rows)} internship rows across {len(batches)} SQL batches.")
 
     if args.export_dir:
         os.makedirs(args.export_dir, exist_ok=True)
+        if args.metadata_only:
+            now_iso = datetime.now(timezone.utc).isoformat()
+            local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
+            batches = ["\n".join(build_metadata_statements(rows, local_hashes, now_iso))]
+        else:
+            batches = build_full_sql_batches(rows, batch_size=args.batch_size)
         for idx, sql in enumerate(batches):
             path = os.path.join(args.export_dir, f"batch_{idx:03d}.sql")
             with open(path, "w", encoding="utf-8") as f:
@@ -203,36 +638,52 @@ def main():
         logging.warning("CLOUDFLARE_API_TOKEN is not set; skipping remote Cloudflare D1 sync.")
         return
 
-    # Ensure schema exists
+    total_read = 0
+    total_written = 0
+
+    # Ensure schema & pruned partial indexes exist
     if os.path.exists(SCHEMA_PATH):
         with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
             schema_sql = f.read()
-        d1_query(account_id, database_id, api_token, schema_sql)
-        logging.info("D1 schema verified.")
+        r = d1_query(account_id, database_id, api_token, schema_sql)
+        rr, rw = sum_d1_metrics(r)
+        total_read += rr
+        total_written += rw
+        logging.info(f"D1 schema verified (rows_read={rr}, rows_written={rw}).")
 
-    # Ensure bilingual columns exist on existing D1 tables
-    zh_columns = [
-        "role_zh",
-        "location_zh",
-        "visa_evidence_zh",
-        "degree_evidence_zh",
-        "category_evidence_zh",
-        "extraction_evidence_zh",
-    ]
-    for col in zh_columns:
-        try:
-            d1_query(account_id, database_id, api_token, f"ALTER TABLE internship ADD COLUMN {col} TEXT;")
-            logging.info(f"Added D1 column internship.{col}")
-        except RuntimeError as exc:
-            if "duplicate column" not in str(exc).lower():
-                raise
+    if args.metadata_only:
+        now_iso = datetime.now(timezone.utc).isoformat()
+        local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
+        batches = ["\n".join(build_metadata_statements(rows, local_hashes, now_iso))]
+        logging.info("Running --metadata-only refresh.")
+    elif args.full:
+        batches = build_full_sql_batches(rows, batch_size=args.batch_size)
+        logging.info(f"Running --full resync: {len(rows)} rows across {len(batches)} batches.")
+    else:
+        remote_hashes, hash_reads = fetch_remote_hashes(account_id, database_id, api_token)
+        total_read += hash_reads
+        batches, summary = build_incremental_sql_batches(rows, remote_hashes, batch_size=args.batch_size)
+        logging.info(
+            "Incremental diff summary: local=%d, unchanged=%d (skipped), upserted=%d, deleted=%d, metadata=%d (%d batches)",
+            summary["total_local"],
+            summary["unchanged"],
+            summary["upserted"],
+            summary["deleted"],
+            summary["metadata_rows"],
+            len(batches),
+        )
 
     for idx, sql in enumerate(batches, start=1):
-        d1_query(account_id, database_id, api_token, sql)
+        r = d1_query(account_id, database_id, api_token, sql)
+        rr, rw = sum_d1_metrics(r)
+        total_read += rr
+        total_written += rw
         if idx % 5 == 0 or idx == len(batches):
-            logging.info(f"Synced batch {idx}/{len(batches)} to Cloudflare D1.")
+            logging.info(f"Synced batch {idx}/{len(batches)} (batch rows_written={rw}).")
 
-    logging.info(f"Successfully synced {len(rows)} internships to Cloudflare D1 ({database_id}).")
+    logging.info(
+        f"D1 sync complete ({database_id}): total rows_read={total_read}, total rows_written={total_written}."
+    )
 
 
 if __name__ == "__main__":
