@@ -1122,6 +1122,573 @@ ${itemsXml}
   return jsonResponse({ detail: "Not Found" }, 404);
 }
 
+const CANONICAL_PARAM_ORDER = [
+  "cat",
+  "term",
+  "visa",
+  "h1b",
+  "sal",
+  "location",
+  "degree",
+  "company",
+  "skill",
+  "lang",
+];
+
+const SEO_CATEGORIES = {
+  ai_ml: {
+    enTitle: "AI & Machine Learning Internships (2027 & 2026)",
+    enLabel: "AI / ML Internships",
+    enDesc:
+      "Verified North America AI, Machine Learning, LLM & Deep Learning internships with direct ATS apply links, disclosed hourly pay, degree eligibility, and verbatim F-1 visa quotes.",
+    zhTitle: "北美 AI 与机器学习实习岗位（2027 / 2026）",
+    zhLabel: "AI / 机器学习实习",
+    zhDesc:
+      "实时聚合北美人工智能、机器学习、大模型与深度学习实习岗位，全部直连官方 ATS，披露真实时薪、学历门槛与 F-1 签证原文证据。",
+  },
+  software_engineering: {
+    enTitle: "Software Engineering (SWE) Internships (2027 & 2026)",
+    enLabel: "Software Engineering Internships",
+    enDesc:
+      "Auditable North America Software Engineering (SWE) internships and co-ops across top tech companies — direct official career links, transparent pay ranges, and USCIS H-1B context.",
+    zhTitle: "北美软件工程（SWE）实习岗位（2027 / 2026）",
+    zhLabel: "软件工程实习",
+    zhDesc:
+      "北美一线科技公司软件工程（SWE）实习与 Co-op 实时汇总，100% 直连官方招聘页，附真实时薪、技能标签与 USCIS H-1B 雇主历史参考。",
+  },
+  data_analytics: {
+    enTitle: "Data Science & Analytics Internships (2027 & 2026)",
+    enLabel: "Data Science & Analytics Internships",
+    enDesc:
+      "Verified North America Data Science, Data Engineering & Analytics internships with transparent hourly pay, skill filters, and verbatim JD work-authorization evidence.",
+    zhTitle: "北美数据科学与数据分析实习岗位（2027 / 2026）",
+    zhLabel: "数据科学 / 分析实习",
+    zhDesc:
+      "北美数据科学、数据工程与商业分析实习实时监控，提供官方直投链接、透明时薪区间、学历筛选与 F-1 签证原文引句。",
+  },
+  research: {
+    enTitle: "Research & PhD Internships (2027 & 2026)",
+    enLabel: "Research Internships",
+    enDesc:
+      "Direct-source AI, Systems, Robotics & Science Research internships for PhD, MS, and BS students in North America — verified official portals with zero ads.",
+    zhTitle: "北美科研与博士（Research / PhD）实习岗位（2027 / 2026）",
+    zhLabel: "科研实习",
+    zhDesc:
+      "精选北美 AI、系统、机器人与前沿科学实验室科研实习（覆盖本/硕/博），全部来自官方招聘通道，零广告、零登录墙。",
+  },
+  quant: {
+    enTitle: "Quantitative Trading & Research Internships (2027 & 2026)",
+    enLabel: "Quant Internships",
+    enDesc:
+      "Verified Quantitative Trading, Quant Research & Quant Developer internships in North America with disclosed compensation and direct employer links.",
+    zhTitle: "北美量化交易与量化研究（Quant）实习岗位（2027 / 2026）",
+    zhLabel: "量化实习",
+    zhDesc:
+      "实时追踪北美量化交易、量化研究与量化开发实习岗位，透明披露时薪与官方直投链接，覆盖 F-1 国际生签证信息。",
+  },
+  hardware: {
+    enTitle: "Hardware, Robotics & Embedded Internships (2027 & 2026)",
+    enLabel: "Hardware & Embedded Internships",
+    enDesc:
+      "Verified North America Hardware, ASIC, Silicon, Robotics & Embedded Systems internships with direct official apply links and work-authorization clarity.",
+    zhTitle: "北美硬件、芯片与嵌入式实习岗位（2027 / 2026）",
+    zhLabel: "硬件与嵌入式实习",
+    zhDesc:
+      "北美芯片、半导体、机器人与嵌入式系统实习实时聚合，直连企业官网 ATS，清晰标注公民/ITAR 限制与时薪。",
+  },
+  product_design: {
+    enTitle: "Product Management & UX Design Internships (2027 & 2026)",
+    enLabel: "Product & Design Internships",
+    enDesc:
+      "Verified North America Product Management (PM) and Product Design internships across tech companies with direct ATS links and transparent pay.",
+    zhTitle: "北美产品经理与设计（PM / UX）实习岗位（2027 / 2026）",
+    zhLabel: "产品与设计实习",
+    zhDesc:
+      "北美科技公司产品经理与 UX 设计实习实时监控，全部直连官方招聘页，透明展示时薪与学历要求。",
+  },
+  security: {
+    enTitle: "Cybersecurity & Security Engineering Internships (2027 & 2026)",
+    enLabel: "Security Internships",
+    enDesc:
+      "Verified North America Cybersecurity, Application Security & Infrastructure Security internships with direct ATS links and clearance/visa indicators.",
+    zhTitle: "北美网络安全实习岗位（2027 / 2026）",
+    zhLabel: "网络安全实习",
+    zhDesc:
+      "北美网络安全与安全工程实习实时聚合，清晰标注安全许可/公民限制、透明时薪与官方直投链接。",
+  },
+};
+
+const SEO_TERMS = {
+  summer_2027: {
+    enTitle: "Summer 2027 Tech, AI & Quant Internships",
+    enLabel: "Summer 2027 Internships",
+    enDesc:
+      "Daily verified Summer 2027 internships across North America Tech, AI/ML, Quant & Research — official ATS feeds, disclosed hourly pay, and F-1 visa evidence.",
+    zhTitle: "2027 暑期（Summer 2027）北美科技、AI 与量化实习",
+    zhLabel: "2027 暑期实习",
+    zhDesc:
+      "每日核验的北美 2027 暑期科技、AI 与量化实习清单，直连企业官方招聘页，附真实时薪、学历筛选与 F-1 签证原文。",
+  },
+  winter_spring_2027: {
+    enTitle: "Winter / Spring 2027 Tech Internships & Co-ops",
+    enLabel: "Winter / Spring 2027 Co-ops",
+    enDesc:
+      "Verified Winter & Spring 2027 off-cycle tech internships and co-ops in the US & Canada — direct employer links, transparent hourly pay, and visa context.",
+    zhTitle: "2027 冬春季（Winter / Spring 2027）北美科技实习与 Co-op",
+    zhLabel: "2027 冬春季实习",
+    zhDesc:
+      "北美 2027 冬春季非暑期科技实习与 Co-op 实时监控，支持按美国/加拿大、时薪与签证友好度筛选。",
+  },
+  fall_2026: {
+    enTitle: "Fall 2026 Tech Internships & Co-ops",
+    enLabel: "Fall 2026 Internships",
+    enDesc:
+      "Verified Fall 2026 North America software, AI, and engineering internships & co-ops with direct ATS links and transparent compensation.",
+    zhTitle: "2026 秋季（Fall 2026）北美科技实习与 Co-op",
+    zhLabel: "2026 秋季实习",
+    zhDesc:
+      "北美 2026 秋季科技与工程实习及 Co-op 实时列表，直连官方 ATS，披露真实薪资与签证信息。",
+  },
+  summer_2026: {
+    enTitle: "Summer 2026 Tech, AI & Quant Internships",
+    enLabel: "Summer 2026 Internships",
+    enDesc:
+      "Active Summer 2026 North America tech, AI/ML & quant internships verified daily from official career portals.",
+    zhTitle: "2026 暑期（Summer 2026）北美科技、AI 与量化实习",
+    zhLabel: "2026 暑期实习",
+    zhDesc:
+      "仍在开放申请的北美 2026 暑期科技与 AI 实习岗位，每日自动巡检链接存活状态。",
+  },
+};
+
+const SEO_VISAS = {
+  open_to_international: {
+    enTitle: "F-1 & International Student Friendly Tech Internships",
+    enLabel: "F-1 / International Friendly",
+    enDesc:
+      "North America tech & AI internships excluding explicit U.S. Citizen / clearance restrictions — paired with verbatim JD visa quotes and USCIS H-1B employer history.",
+    zhTitle: "F-1 留学生友好北美科技实习（已剔除公民限制）",
+    zhLabel: "F-1 留学生友好",
+    zhDesc:
+      "自动排除明确要求美国公民或安全许可的岗位，展示 JD 签证原文引句与 USCIS H-1B 历史赞助记录，专为北美国际生打造。",
+  },
+  sponsorship_explicitly_supported: {
+    enTitle: "Visa Sponsorship Explicitly Supported Tech Internships",
+    enLabel: "Explicit Visa Sponsorship",
+    enDesc:
+      "Verified North America internships whose official job descriptions explicitly state CPT/OPT or visa sponsorship support — backed by verbatim JD quotes.",
+    zhTitle: "JD 明确支持签证赞助的北美科技实习",
+    zhLabel: "明确支持签证赞助",
+    zhDesc:
+      "仅收录官方职位描述（JD）中明确提及支持国际生或签证赞助的北美实习岗位，全部提供原文证据可核验。",
+  },
+};
+
+const SEO_H1B = {
+  active: {
+    enTitle: "USCIS Active H-1B Sponsor Employers — Tech Internships",
+    enLabel: "Active H-1B Sponsors",
+    enDesc:
+      "Verified tech & AI internships at employers with active USCIS H-1B sponsorship records (FY2020–FY2025), cleanly separated from posting-level visa quotes.",
+    zhTitle: "USCIS 活跃 H-1B 雇主北美实习岗位汇总",
+    zhLabel: "USCIS 活跃 H-1B 雇主",
+    zhDesc:
+      "聚合近六年（FY2020–FY2025）拥有活跃 USCIS H-1B 获批记录的北美企业实习岗位，企业历史数据与单岗 JD 签证判断严格分离。",
+  },
+  high_volume: {
+    enTitle: "Top High-Volume H-1B Sponsor Employers — Tech Internships",
+    enLabel: "High-Volume H-1B Sponsors",
+    enDesc:
+      "Verified North America internships at high-volume USCIS H-1B sponsoring tech and finance employers, with disclosed pay and direct official apply links.",
+    zhTitle: "USCIS 高频 H-1B 雇主北美科技实习岗位",
+    zhLabel: "高频 H-1B 雇主",
+    zhDesc:
+      "筛选 USCIS 高频 H-1B 赞助大厂与科技企业的北美在招实习，提供官方直投链接与透明薪资信息。",
+  },
+};
+
+const SEO_DEGREES = {
+  bachelors: {
+    enTitle: "Undergraduate (BS / Bachelor's) Tech & AI Internships",
+    enLabel: "BS / Undergrad Internships",
+    enDesc:
+      "Verified North America software, AI, and engineering internships open to Bachelor's / undergraduate students — direct ATS links and transparent hourly pay.",
+    zhTitle: "北美本科生（BS / Undergrad）科技与 AI 实习岗位",
+    zhLabel: "本科生实习",
+    zhDesc:
+      "面向北美本科在读生的软件工程、AI 与量化实习实时列表，直连官方 ATS，展示透明时薪与 F-1 签证证据。",
+  },
+  masters: {
+    enTitle: "Master's (MS / Graduate) Tech, AI & Data Internships",
+    enLabel: "MS / Master's Internships",
+    enDesc:
+      "Verified North America Master's-eligible Tech, AI/ML, Data Science & Quant internships with disclosed compensation, verbatim visa quotes, and H-1B context.",
+    zhTitle: "北美硕士生（MS / Master's）科技、AI 与数据实习岗位",
+    zhLabel: "硕士生实习",
+    zhDesc:
+      "面向北美硕士在读生的 AI/ML、SWE、数据与量化实习汇总，披露真实时薪、JD 学历原句与 USCIS H-1B 雇主参考。",
+  },
+  phd: {
+    enTitle: "PhD Research & Applied Science Internships (2027 & 2026)",
+    enLabel: "PhD Internships",
+    enDesc:
+      "Verified North America PhD internships in AI/ML, Applied Science, Robotics, Systems & Quant Research — direct official links with transparent pay.",
+    zhTitle: "北美博士生（PhD）科研、AI 与应用科学家实习",
+    zhLabel: "博士生实习",
+    zhDesc:
+      "面向北美博士在读生的研究科学家、机器学习、机器人与量化研究实习，直连企业官方实验室招聘页。",
+  },
+  underclassmen: {
+    enTitle: "Freshman & Sophomore Tech Internships (Underclassmen)",
+    enLabel: "Underclassmen Internships",
+    enDesc:
+      "Verified North America internships welcoming Freshmen and Sophomores (underclassmen) across tech and engineering teams.",
+    zhTitle: "北美大一 / 大二（Underclassmen）科技实习岗位",
+    zhLabel: "大一 / 大二实习",
+    zhDesc:
+      "精选面向北美低年级本科生（大一/大二）的科技探索项目与工程实习，全部来自官方招聘渠道。",
+  },
+};
+
+const SEO_LOCATIONS_ZH = {
+  "san francisco": "旧金山湾区",
+  "new york": "纽约都市圈",
+  seattle: "西雅图",
+  boston: "波士顿",
+  austin: "奥斯汀",
+  chicago: "芝加哥",
+  remote: "远程（Remote）",
+  canada: "加拿大",
+};
+
+const COMPANY_EN_TO_ZH = Object.entries(COMPANY_ZH_ALIASES).reduce((acc, [zh, en]) => {
+  const key = en.toLowerCase();
+  if (!acc[key]) acc[key] = zh;
+  return acc;
+}, {});
+
+function cleanParamText(val, maxLen = 60) {
+  return String(val || "")
+    .replace(/[\r\n\t<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
+function buildCanonicalUrl(paramMap) {
+  const sp = new URLSearchParams();
+  for (const key of CANONICAL_PARAM_ORDER) {
+    const val = paramMap[key];
+    if (val !== undefined && val !== null && val !== "") {
+      sp.set(key, String(val));
+    }
+  }
+  const qs = sp.toString();
+  return qs ? `${SITE_URL}/?${qs}` : `${SITE_URL}/`;
+}
+
+function buildSeoMeta(url) {
+  const sp = url.searchParams;
+  const langParam = (sp.get("lang") || "").toLowerCase();
+  const isZh = langParam === "zh" || langParam === "zh-cn";
+
+  const cat = cleanParamText(sp.get("cat"), 40).toLowerCase();
+  const term = cleanParamText(sp.get("term"), 40).toLowerCase();
+  const visa = cleanParamText(sp.get("visa"), 40).toLowerCase();
+  const h1b = cleanParamText(sp.get("h1b"), 40).toLowerCase();
+  const sal = sp.get("sal") === "1" ? "1" : "";
+  const location = cleanParamText(sp.get("location"), 50);
+  const degree = cleanParamText(sp.get("degree"), 30).toLowerCase();
+  const company = cleanParamText(sp.get("company"), 60);
+  const skill = cleanParamText(sp.get("skill"), 40);
+  const q = cleanParamText(sp.get("q"), 60);
+  const pageNum = Math.max(1, parseInt(sp.get("page") || "1", 10) || 1);
+
+  const canonicalParams = {};
+  if (SEO_CATEGORIES[cat]) canonicalParams.cat = cat;
+  if (SEO_TERMS[term]) canonicalParams.term = term;
+  if (SEO_VISAS[visa]) canonicalParams.visa = visa;
+  if (SEO_H1B[h1b]) canonicalParams.h1b = h1b;
+  if (sal) canonicalParams.sal = "1";
+  if (location) canonicalParams.location = location;
+  if (SEO_DEGREES[degree]) canonicalParams.degree = degree;
+  if (company) canonicalParams.company = company;
+  if (skill && !skill.includes(",")) canonicalParams.skill = skill;
+
+  const activeDimCount = Object.keys(canonicalParams).length;
+  const hasEphemeralNoIndex =
+    Boolean(q) ||
+    pageNum > 1 ||
+    activeDimCount > 2 ||
+    Boolean(sp.get("source")) ||
+    Boolean(sp.get("min_hr")) ||
+    Boolean(sp.get("days")) ||
+    Boolean(sp.get("since"));
+
+  const baseParamsForCanonical = hasEphemeralNoIndex ? {} : canonicalParams;
+  const enUrl = buildCanonicalUrl(baseParamsForCanonical);
+  const zhUrl = buildCanonicalUrl({ ...baseParamsForCanonical, lang: "zh" });
+  const canonicalUrl = isZh ? zhUrl : enUrl;
+
+  let title = isZh
+    ? "InternPing · 实习雷达 — 北美科技、AI 与量化实习实时监控（2027/2026）"
+    : "InternPing · 实习雷达 — Verified North America Tech, AI & Quant Internships";
+  let description = isZh
+    ? "面向北美本科/硕士/博士及 F-1 国际生的可审计实时实习雷达：覆盖 SWE、AI/ML、Quant 与科研实习，全部直连官方招聘页，披露真实时薪、JD 签证原句与 USCIS H-1B 历史参考，零广告、零登录墙。"
+    : "Auditable, evidence-backed North America Tech, AI/ML, Quant & Research internships (2027 & 2026). Transparent hourly pay, degree filters, F-1 visa quotes, and USCIS H-1B context — zero ads, zero login walls.";
+  let breadcrumbLabel = null;
+
+  if (q) {
+    title = isZh
+      ? `“${q}” 北美实习搜索结果 — InternPing 实习雷达`
+      : `"${q}" Tech & AI Internships — InternPing`;
+    description = isZh
+      ? `在 InternPing 实习雷达中查看与“${q}”相关的实时核验北美实习岗位、官方直投链接、真实时薪与签证原文。`
+      : `Explore verified North America internships matching "${q}" on InternPing — direct ATS links, disclosed pay, and verbatim visa quotes.`;
+  } else if (company) {
+    const zhAlias = COMPANY_EN_TO_ZH[company.toLowerCase()];
+    const compZhDisplay = zhAlias ? `${zhAlias}（${company}）` : company;
+    title = isZh
+      ? `${compZhDisplay} 北美实习岗位（2027 / 2026）— 官方直投、时薪与签证 | InternPing 实习雷达`
+      : `${company} Internships (2027 & 2026) — Verified Roles, Pay & Visa | InternPing`;
+    description = isZh
+      ? `实时追踪 ${compZhDisplay} 北美在招实习与 Co-op 岗位，100% 直连官方招聘页，附披露时薪、学历要求、JD 签证原句与 USCIS H-1B 历史参考。`
+      : `Daily verified ${company} internships and co-ops in North America — direct official career links, disclosed hourly pay, degree requirements, verbatim visa quotes, and USCIS H-1B context.`;
+    breadcrumbLabel = isZh ? `${compZhDisplay} 实习` : `${company} Internships`;
+  } else if (SEO_CATEGORIES[cat]) {
+    const c = SEO_CATEGORIES[cat];
+    title = isZh ? `${c.zhTitle} — InternPing 实习雷达` : `${c.enTitle} — InternPing`;
+    description = isZh ? c.zhDesc : c.enDesc;
+    breadcrumbLabel = isZh ? c.zhLabel : c.enLabel;
+  } else if (SEO_TERMS[term]) {
+    const t = SEO_TERMS[term];
+    title = isZh ? `${t.zhTitle} — InternPing 实习雷达` : `${t.enTitle} — InternPing`;
+    description = isZh ? t.zhDesc : t.enDesc;
+    breadcrumbLabel = isZh ? t.zhLabel : t.enLabel;
+  } else if (SEO_VISAS[visa]) {
+    const v = SEO_VISAS[visa];
+    title = isZh ? `${v.zhTitle} — InternPing 实习雷达` : `${v.enTitle} — InternPing`;
+    description = isZh ? v.zhDesc : v.enDesc;
+    breadcrumbLabel = isZh ? v.zhLabel : v.enLabel;
+  } else if (SEO_H1B[h1b]) {
+    const h = SEO_H1B[h1b];
+    title = isZh ? `${h.zhTitle} — InternPing 实习雷达` : `${h.enTitle} — InternPing`;
+    description = isZh ? h.zhDesc : h.enDesc;
+    breadcrumbLabel = isZh ? h.zhLabel : h.enLabel;
+  } else if (sal) {
+    title = isZh
+      ? "披露真实时薪的北美科技与 AI 实习岗位（透明薪资）— InternPing 实习雷达"
+      : "Tech & AI Internships with Disclosed Hourly Pay (2027 & 2026) — InternPing";
+    description = isZh
+      ? "仅筛选官方 JD 明确披露薪资区间的北美科技、AI 与量化实习，直接对比时薪、学历要求与官方投递链接。"
+      : "Verified North America tech, AI/ML & quant internships with transparently disclosed hourly compensation — directly from official job postings.";
+    breadcrumbLabel = isZh ? "透明时薪实习" : "Disclosed Salary Internships";
+  } else if (location) {
+    const locZh = SEO_LOCATIONS_ZH[location.toLowerCase()] || location;
+    title = isZh
+      ? `${locZh} 科技与 AI 实习岗位（2027 / 2026）— InternPing 实习雷达`
+      : `${location} Tech, AI & Quant Internships (2027 & 2026) — InternPing`;
+    description = isZh
+      ? `实时聚合位于 ${locZh} 的北美软件工程、AI/ML、数据与量化实习岗位，全部直连官方招聘页并披露真实时薪与签证信息。`
+      : `Daily verified ${location} software engineering, AI/ML, data & quant internships — direct ATS links, disclosed hourly pay, and F-1 visa context.`;
+    breadcrumbLabel = isZh ? `${locZh} 实习` : `${location} Internships`;
+  } else if (SEO_DEGREES[degree]) {
+    const d = SEO_DEGREES[degree];
+    title = isZh ? `${d.zhTitle} — InternPing 实习雷达` : `${d.enTitle} — InternPing`;
+    description = isZh ? d.zhDesc : d.enDesc;
+    breadcrumbLabel = isZh ? d.zhLabel : d.enLabel;
+  } else if (skill) {
+    title = isZh
+      ? `${skill} 相关北美科技实习岗位（2027 / 2026）— InternPing 实习雷达`
+      : `${skill} Tech & AI Internships (2027 & 2026) — InternPing`;
+    description = isZh
+      ? `实时筛选要求或涉及 ${skill} 技术栈的北美核验实习岗位，附官方直投链接、透明时薪与 F-1 签证证据。`
+      : `Verified North America internships featuring ${skill} — direct ATS apply links, disclosed hourly pay, and verbatim JD visa quotes.`;
+    breadcrumbLabel = isZh ? `${skill} 实习` : `${skill} Internships`;
+  }
+
+  // Append secondary qualifier concisely when 2 indexable dimensions are combined
+  if (!q && activeDimCount === 2 && location && !title.includes(location)) {
+    const locZh = SEO_LOCATIONS_ZH[location.toLowerCase()] || location;
+    title = isZh ? `${locZh} · ${title}` : `${location} — ${title}`;
+  }
+
+  const robots = hasEphemeralNoIndex
+    ? "noindex, follow"
+    : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
+
+  let collectionJsonLd = null;
+  if (!hasEphemeralNoIndex && breadcrumbLabel) {
+    collectionJsonLd = {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "CollectionPage",
+          "@id": `${canonicalUrl}#webpage`,
+          url: canonicalUrl,
+          name: title,
+          description,
+          inLanguage: isZh ? "zh-Hans" : "en",
+          isPartOf: { "@id": `${SITE_URL}/#website` },
+        },
+        {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            {
+              "@type": "ListItem",
+              position: 1,
+              name: isZh ? "InternPing 实习雷达" : "InternPing",
+              item: isZh ? `${SITE_URL}/?lang=zh` : `${SITE_URL}/`,
+            },
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: breadcrumbLabel,
+              item: canonicalUrl,
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  return {
+    isZh,
+    htmlLang: isZh ? "zh-Hans" : "en",
+    ogLocale: isZh ? "zh_CN" : "en_US",
+    ogLocaleAlt: isZh ? "en_US" : "zh_CN",
+    title,
+    description,
+    robots,
+    canonicalUrl,
+    enUrl,
+    zhUrl,
+    collectionJsonLd,
+  };
+}
+
+async function handleSeoPage(request, env, url) {
+  if (!env.ASSETS) {
+    return new Response("Not Found", { status: 404 });
+  }
+
+  // Normalize /index.html -> / (301) preserving query string
+  if (url.pathname === "/index.html") {
+    const target = new URL("/", url.origin);
+    target.search = url.search;
+    return Response.redirect(target.toString(), 301);
+  }
+
+  // Fetch canonical index.html cleanly without conditional 304 headers
+  const assetReq = new Request(new URL("/", url.origin), { method: "GET" });
+  const assetResp = await env.ASSETS.fetch(assetReq);
+  const contentType = assetResp.headers.get("Content-Type") || "";
+  if (!assetResp.ok || !contentType.includes("text/html")) {
+    return assetResp;
+  }
+
+  const seo = buildSeoMeta(url);
+  const headers = new Headers(assetResp.headers);
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+  headers.set("X-InternPing-SEO", "edge-rewritten");
+  headers.delete("Content-Length");
+  headers.delete("ETag");
+
+  const rewriter = new HTMLRewriter()
+    .on("html", {
+      element(el) {
+        el.setAttribute("lang", seo.htmlLang);
+      },
+    })
+    .on("title", {
+      element(el) {
+        el.setInnerContent(seo.title);
+      },
+    })
+    .on('meta[name="description"]', {
+      element(el) {
+        el.setAttribute("content", seo.description);
+      },
+    })
+    .on('meta[name="robots"]', {
+      element(el) {
+        el.setAttribute("content", seo.robots);
+      },
+    })
+    .on('link[rel="canonical"]', {
+      element(el) {
+        el.setAttribute("href", seo.canonicalUrl);
+      },
+    })
+    .on('link[rel="alternate"][hreflang="en"]', {
+      element(el) {
+        el.setAttribute("href", seo.enUrl);
+      },
+    })
+    .on('link[rel="alternate"][hreflang="zh-Hans"]', {
+      element(el) {
+        el.setAttribute("href", seo.zhUrl);
+      },
+    })
+    .on('link[rel="alternate"][hreflang="x-default"]', {
+      element(el) {
+        el.setAttribute("href", seo.enUrl);
+      },
+    })
+    .on('meta[property="og:url"]', {
+      element(el) {
+        el.setAttribute("content", seo.canonicalUrl);
+      },
+    })
+    .on('meta[property="og:locale"]', {
+      element(el) {
+        el.setAttribute("content", seo.ogLocale);
+      },
+    })
+    .on('meta[property="og:locale:alternate"]', {
+      element(el) {
+        el.setAttribute("content", seo.ogLocaleAlt);
+      },
+    })
+    .on('meta[property="og:title"]', {
+      element(el) {
+        el.setAttribute("content", seo.title);
+      },
+    })
+    .on('meta[property="og:description"]', {
+      element(el) {
+        el.setAttribute("content", seo.description);
+      },
+    })
+    .on('meta[name="twitter:title"]', {
+      element(el) {
+        el.setAttribute("content", seo.title);
+      },
+    })
+    .on('meta[name="twitter:description"]', {
+      element(el) {
+        el.setAttribute("content", seo.description);
+      },
+    });
+
+  if (seo.collectionJsonLd) {
+    const safeJson = JSON.stringify(seo.collectionJsonLd).replace(/</g, "\\u003c");
+    rewriter.on("head", {
+      element(el) {
+        el.append(`<script type="application/ld+json">${safeJson}</script>`, { html: true });
+      },
+    });
+  }
+
+  return rewriter.transform(
+    new Response(assetResp.body, {
+      status: assetResp.status,
+      headers,
+    })
+  );
+}
+
 async function handleSitemap(env) {
   const db = env.DB;
   let lastMod = new Date().toISOString().slice(0, 10);
@@ -1149,41 +1716,45 @@ async function handleSitemap(env) {
     // fallback gracefully with default lastMod
   }
 
-  const staticEntries = [
-    { loc: `${SITE_URL}/`, priority: "1.0", changefreq: "daily", bilingual: true },
-    { loc: `${SITE_URL}/?lang=zh`, priority: "0.95", changefreq: "daily", bilingual: true },
-    { loc: `${SITE_URL}/?cat=ai_ml`, priority: "0.85", changefreq: "daily" },
-    { loc: `${SITE_URL}/?cat=software_engineering`, priority: "0.85", changefreq: "daily" },
-    { loc: `${SITE_URL}/?cat=data_analytics`, priority: "0.80", changefreq: "daily" },
-    { loc: `${SITE_URL}/?cat=research`, priority: "0.80", changefreq: "daily" },
-    { loc: `${SITE_URL}/?term=summer_2027`, priority: "0.85", changefreq: "daily" },
-    { loc: `${SITE_URL}/?term=winter_spring_2027`, priority: "0.75", changefreq: "daily" },
-    { loc: `${SITE_URL}/?visa=open_to_international`, priority: "0.85", changefreq: "daily" },
-    { loc: `${SITE_URL}/?h1b=active`, priority: "0.85", changefreq: "daily" },
-    { loc: `${SITE_URL}/?sal=1`, priority: "0.80", changefreq: "daily" },
-    { loc: `${SITE_URL}/?location=San+Francisco`, priority: "0.75", changefreq: "daily" },
-    { loc: `${SITE_URL}/?location=New+York`, priority: "0.75", changefreq: "daily" },
-    { loc: `${SITE_URL}/?location=Seattle`, priority: "0.75", changefreq: "daily" },
-    { loc: `${SITE_URL}/?location=Boston`, priority: "0.70", changefreq: "daily" },
-    { loc: `${SITE_URL}/?location=Remote`, priority: "0.80", changefreq: "daily" },
-    { loc: `${SITE_URL}/?location=Canada`, priority: "0.75", changefreq: "daily" },
-    { loc: `${SITE_URL}/?degree=bachelors`, priority: "0.75", changefreq: "daily" },
-    { loc: `${SITE_URL}/?degree=masters`, priority: "0.75", changefreq: "daily" },
-    { loc: `${SITE_URL}/?degree=phd`, priority: "0.75", changefreq: "daily" },
+  const staticSpecs = [
+    { params: {}, priority: "1.0", changefreq: "daily", bilingual: true },
+    { params: { lang: "zh" }, priority: "0.95", changefreq: "daily", bilingual: true },
+    { params: { cat: "ai_ml" }, priority: "0.85", changefreq: "daily", bilingual: true },
+    { params: { cat: "software_engineering" }, priority: "0.85", changefreq: "daily", bilingual: true },
+    { params: { cat: "data_analytics" }, priority: "0.80", changefreq: "daily", bilingual: true },
+    { params: { cat: "research" }, priority: "0.80", changefreq: "daily", bilingual: true },
+    { params: { term: "summer_2027" }, priority: "0.85", changefreq: "daily", bilingual: true },
+    { params: { term: "winter_spring_2027" }, priority: "0.75", changefreq: "daily", bilingual: true },
+    { params: { visa: "open_to_international" }, priority: "0.85", changefreq: "daily", bilingual: true },
+    { params: { h1b: "active" }, priority: "0.85", changefreq: "daily", bilingual: true },
+    { params: { sal: "1" }, priority: "0.80", changefreq: "daily", bilingual: true },
+    { params: { location: "San Francisco" }, priority: "0.75", changefreq: "daily", bilingual: true },
+    { params: { location: "New York" }, priority: "0.75", changefreq: "daily", bilingual: true },
+    { params: { location: "Seattle" }, priority: "0.75", changefreq: "daily", bilingual: true },
+    { params: { location: "Boston" }, priority: "0.70", changefreq: "daily", bilingual: true },
+    { params: { location: "Remote" }, priority: "0.80", changefreq: "daily", bilingual: true },
+    { params: { location: "Canada" }, priority: "0.75", changefreq: "daily", bilingual: true },
+    { params: { degree: "bachelors" }, priority: "0.75", changefreq: "daily", bilingual: true },
+    { params: { degree: "masters" }, priority: "0.75", changefreq: "daily", bilingual: true },
+    { params: { degree: "phd" }, priority: "0.75", changefreq: "daily", bilingual: true },
   ];
 
-  const companyEntries = topCompanies.map((c) => ({
-    loc: `${SITE_URL}/?company=${encodeURIComponent(c)}`,
+  const companySpecs = topCompanies.map((c) => ({
+    params: { company: c },
     priority: "0.70",
     changefreq: "daily",
+    bilingual: true,
   }));
 
-  const urlsXml = [...staticEntries, ...companyEntries]
+  const urlsXml = [...staticSpecs, ...companySpecs]
     .map((entry) => {
+      const loc = buildCanonicalUrl(entry.params);
+      const baseEn = buildCanonicalUrl({ ...entry.params, lang: null });
+      const baseZh = buildCanonicalUrl({ ...entry.params, lang: "zh" });
       const hreflang = entry.bilingual
-        ? `\n    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/" />\n    <xhtml:link rel="alternate" hreflang="zh-Hans" href="${SITE_URL}/?lang=zh" />\n    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/" />`
+        ? `\n    <xhtml:link rel="alternate" hreflang="en" href="${xmlEscape(baseEn)}" />\n    <xhtml:link rel="alternate" hreflang="zh-Hans" href="${xmlEscape(baseZh)}" />\n    <xhtml:link rel="alternate" hreflang="x-default" href="${xmlEscape(baseEn)}" />`
         : "";
-      return `  <url>\n    <loc>${xmlEscape(entry.loc)}</loc>\n    <lastmod>${xmlEscape(lastMod)}</lastmod>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>${hreflang}\n  </url>`;
+      return `  <url>\n    <loc>${xmlEscape(loc)}</loc>\n    <lastmod>${xmlEscape(lastMod)}</lastmod>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>${hreflang}\n  </url>`;
     })
     .join("\n");
 
@@ -1218,6 +1789,13 @@ export default {
 
     if (url.pathname.startsWith("/api/") || url.pathname === "/api") {
       return handleApi(request, env, url);
+    }
+
+    if (
+      (url.pathname === "/" || url.pathname === "/index.html") &&
+      (request.method === "GET" || request.method === "HEAD")
+    ) {
+      return handleSeoPage(request, env, url);
     }
 
     // Delegate static assets & SPA routing to Workers Static Assets

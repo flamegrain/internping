@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 export const LANG_STORAGE_KEY = 'ia_lang_v1';
 
@@ -34,13 +34,37 @@ export function useLanguage() {
     setLang(lang === 'zh' ? 'en' : 'zh');
   }, [lang, setLang]);
 
+  const hasMountedRef = useRef(false);
+
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-    document.title =
-      lang === 'zh'
-        ? 'InternPing · 实习雷达 — 北美科技 / AI / 量化实习实时雷达'
-        : 'InternPing · Verified North America Tech, AI & Quant Internships';
+    const targetHtmlLang = lang === 'zh' ? 'zh-Hans' : 'en';
+    const isInitial = !hasMountedRef.current;
+    hasMountedRef.current = true;
+    const sp = new URLSearchParams(window.location.search);
+    const hasFilterQuery = [
+      'cat',
+      'term',
+      'visa',
+      'h1b',
+      'sal',
+      'location',
+      'degree',
+      'company',
+      'skill',
+      'q',
+    ].some((k) => sp.has(k));
+    const prevLang = document.documentElement.lang;
+    document.documentElement.lang = targetHtmlLang;
+    if (isInitial && (hasFilterQuery || prevLang === targetHtmlLang)) {
+      return;
+    }
+    if (!hasFilterQuery) {
+      document.title =
+        lang === 'zh'
+          ? 'InternPing · 实习雷达 — 北美科技、AI 与量化实习实时监控（2027/2026）'
+          : 'InternPing · 实习雷达 — Verified North America Tech, AI & Quant Internships';
+    }
   }, [lang]);
 
   return [lang, setLang, toggleLang];
