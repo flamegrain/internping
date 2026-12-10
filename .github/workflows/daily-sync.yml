@@ -43,11 +43,23 @@ jobs:
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
         run: python backend/sync_to_d1.py
 
+      - name: Publish daily high-signal drop to X & Discord (optional if secrets configured)
+        env:
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python backend/publish_social_alerts.py --mode daily --max-posts 1
+
       - name: Commit and push updated database
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add backend/database.db backend/data_quality_audit.json backend/translation_cache_zh.json
+          if [ -f backend/social_posted_cache.json ]; then
+            git add backend/social_posted_cache.json
+          fi
           if git diff --staged --quiet; then
             echo "No database changes to commit."
           else
