@@ -112,7 +112,15 @@ INTERNSHIP_COLUMNS = [
 
 # Columns included in content-change detection (exclude id & daily heartbeat last_verified_at)
 HASH_COLUMNS = [c for c in INTERNSHIP_COLUMNS if c not in ("id", "last_verified_at")]
+# Omit `id` on incremental upserts so D1 owns auto-assigned INTEGER PRIMARY KEY
+# and URL-keyed upserts can never fail with `UNIQUE constraint failed: internship.id`.
+UPSERT_INSERT_COLUMNS = [c for c in INTERNSHIP_COLUMNS if c != "id"]
 UPSERT_UPDATE_COLUMNS = [c for c in INTERNSHIP_COLUMNS if c not in ("id", "url")]
+
+# Cloudflare D1 caps SQL statement/payload size at 100 KB; keep generous headroom.
+MAX_SQL_BATCH_BYTES = 65_000
+MAX_HASH_SHARD_BYTES = 45_000
+HASH_SHARD_PREFIX = "sync_row_hashes_"
 
 
 def sql_literal(val: Any) -> str:
@@ -433,8 +441,8 @@ def build_precomputed_metadata(
 
 
 def build_upsert_statement(row: Dict[str, Any]) -> str:
-    cols_sql = ", ".join(INTERNSHIP_COLUMNS)
-    vals_sql = ", ".join(sql_literal(row.get(c)) for c in INTERNSHIP_COLUMNS)
+    cols_sql = ", ".join(UPSERT_INSERT_COLUMNS)
+    vals_sql = ", ".join(sql_literal(row.get(c)) for c in UPSERT_INSERT_COLUMNS)
     updates_sql = ", ".join(f"{c} = excluded.{c}" for c in UPSERT_UPDATE_COLUMNS)
     return (
         f"INSERT INTO internship ({cols_sql}) VALUES ({vals_sql}) "
@@ -442,11 +450,59 @@ def build_upsert_statement(row: Dict[str, Any]) -> str:
     )
 
 
-def build_metadata_statements(
+def chunk_statements_by_bytes(
+    stmts: List[str],
+    max_items: int = 20,
+    max_bytes: int = MAX_SQL_BATCH_BYTES,
+) -> List[str]:
+    batches: List[str] = []
+    cur: List[str] = []
+    cur_bytes = 0
+    for st in stmts:
+        st_bytes = len(st.encode("utf-8")) + 1
+        if cur and (len(cur) >= max_items or cur_bytes + st_bytes > max_bytes):
+            batches.append("\n".join(cur))
+            cur = []
+            cur_bytes = 0
+        cur.append(st)
+        cur_bytes += st_bytes
+    if cur:
+        batches.append("\n".join(cur))
+    return batches
+
+
+def shard_row_hashes(
+    local_hashes: Dict[str, str],
+    max_shard_bytes: int = MAX_HASH_SHARD_BYTES,
+) -> List[Tuple[str, str]]:
+    """Split URL->hash map into compact JSON shards safely below D1 100 KB statement limit."""
+    shards: List[Dict[str, str]] = []
+    cur: Dict[str, str] = {}
+    cur_bytes = 2  # "{}"
+
+    for url in sorted(local_hashes.keys()):
+        h = local_hashes[url]
+        entry_bytes = len(json.dumps(url, ensure_ascii=False).encode("utf-8")) + len(h) + 4
+        if cur and cur_bytes + entry_bytes > max_shard_bytes:
+            shards.append(cur)
+            cur = {}
+            cur_bytes = 2
+        cur[url] = h
+        cur_bytes += entry_bytes
+
+    if cur or not shards:
+        shards.append(cur)
+
+    return [
+        (f"{HASH_SHARD_PREFIX}{idx}", json.dumps(shard, ensure_ascii=False, separators=(",", ":")))
+        for idx, shard in enumerate(shards)
+    ]
+
+
+def build_metadata_entries(
     rows: List[Dict[str, Any]],
     local_hashes: Dict[str, str],
-    now_iso: str,
-) -> List[str]:
+) -> Tuple[Dict[str, str], List[str]]:
     audit_report: Dict[str, Any] = {}
     meta_entries: Dict[str, str] = {}
 
@@ -463,12 +519,25 @@ def build_metadata_statements(
         with open(SOURCES_PATH, "r", encoding="utf-8") as f:
             meta_entries["data_sources"] = f.read()
 
+    now_iso = datetime.now(timezone.utc).isoformat()
     precomputed = build_precomputed_metadata(rows, audit_report, now_iso)
     for k, v in precomputed.items():
         meta_entries[k] = json.dumps(v, ensure_ascii=False, separators=(",", ":"))
 
-    meta_entries["sync_row_hashes"] = json.dumps(local_hashes, ensure_ascii=False, separators=(",", ":"))
+    shard_keys: List[str] = []
+    for shard_key, shard_json in shard_row_hashes(local_hashes):
+        meta_entries[shard_key] = shard_json
+        shard_keys.append(shard_key)
 
+    return meta_entries, shard_keys
+
+
+def build_metadata_statements(
+    rows: List[Dict[str, Any]],
+    local_hashes: Dict[str, str],
+    now_iso: str,
+) -> List[str]:
+    meta_entries, shard_keys = build_metadata_entries(rows, local_hashes)
     stmts = []
     for k, val_str in meta_entries.items():
         stmts.append(
@@ -476,33 +545,35 @@ def build_metadata_statements(
             f"({sql_literal(k)}, {sql_literal(val_str)}, {sql_literal(now_iso)}) "
             f"ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;"
         )
+    keep_list = ", ".join(sql_literal(k) for k in shard_keys)
+    stmts.append(
+        f"DELETE FROM app_metadata WHERE key = 'sync_row_hashes' "
+        f"OR (key LIKE '{HASH_SHARD_PREFIX}%' AND key NOT IN ({keep_list}));"
+    )
     return stmts
 
 
-def build_full_sql_batches(rows: List[Dict[str, Any]], batch_size: int = 80) -> List[str]:
+def build_full_sql_batches(rows: List[Dict[str, Any]], batch_size: int = 20) -> List[str]:
     batches: List[str] = ["DELETE FROM internship;"]
     cols_sql = ", ".join(INTERNSHIP_COLUMNS)
-    for i in range(0, len(rows), batch_size):
-        chunk = rows[i : i + batch_size]
-        stmts = []
-        for row in chunk:
-            vals = ", ".join(sql_literal(row.get(c)) for c in INTERNSHIP_COLUMNS)
-            stmts.append(f"INSERT INTO internship ({cols_sql}) VALUES ({vals});")
-        batches.append("\n".join(stmts))
+    insert_stmts = []
+    for row in rows:
+        vals = ", ".join(sql_literal(row.get(c)) for c in INTERNSHIP_COLUMNS)
+        insert_stmts.append(f"INSERT INTO internship ({cols_sql}) VALUES ({vals});")
+    batches.extend(chunk_statements_by_bytes(insert_stmts, max_items=batch_size))
 
     now_iso = datetime.now(timezone.utc).isoformat()
     local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
     meta_stmts = build_metadata_statements(rows, local_hashes, now_iso)
-    if meta_stmts:
-        batches.append("\n".join(meta_stmts))
+    batches.extend(chunk_statements_by_bytes(meta_stmts, max_items=4))
     return batches
 
 
 def build_incremental_sql_batches(
     rows: List[Dict[str, Any]],
     remote_hashes: Dict[str, str],
-    batch_size: int = 50,
-) -> Tuple[List[str], Dict[str, int]]:
+    batch_size: int = 20,
+) -> Tuple[List[str], Dict[str, str], Dict[str, int]]:
     local_hashes: Dict[str, str] = {}
     to_upsert: List[Dict[str, Any]] = []
 
@@ -518,50 +589,92 @@ def build_incremental_sql_batches(
     to_delete_urls = [u for u in remote_hashes.keys() if u not in local_hashes]
 
     batches: List[str] = []
-    # 1. Delete ONLY removed URLs
-    for i in range(0, len(to_delete_urls), 40):
-        chunk_urls = to_delete_urls[i : i + 40]
+    # 1. Delete ONLY removed URLs (byte-bounded)
+    delete_stmts: List[str] = []
+    for i in range(0, len(to_delete_urls), 25):
+        chunk_urls = to_delete_urls[i : i + 25]
         in_list = ", ".join(sql_literal(u) for u in chunk_urls)
-        batches.append(f"DELETE FROM internship WHERE url IN ({in_list});")
+        delete_stmts.append(f"DELETE FROM internship WHERE url IN ({in_list});")
+    batches.extend(chunk_statements_by_bytes(delete_stmts, max_items=5))
 
-    # 2. Upsert ONLY new or substantively changed rows
-    for i in range(0, len(to_upsert), batch_size):
-        chunk = to_upsert[i : i + batch_size]
-        batches.append("\n".join(build_upsert_statement(r) for r in chunk))
-
-    # 3. Always refresh precomputed metadata + sync_row_hashes (7 tiny rows)
-    now_iso = datetime.now(timezone.utc).isoformat()
-    meta_stmts = build_metadata_statements(rows, local_hashes, now_iso)
-    if meta_stmts:
-        batches.append("\n".join(meta_stmts))
+    # 2. Upsert ONLY new or substantively changed rows (byte-bounded < 65 KB)
+    upsert_stmts = [build_upsert_statement(r) for r in to_upsert]
+    batches.extend(chunk_statements_by_bytes(upsert_stmts, max_items=batch_size))
 
     summary = {
         "total_local": len(local_hashes),
         "unchanged": len(local_hashes) - len(to_upsert),
         "upserted": len(to_upsert),
         "deleted": len(to_delete_urls),
-        "metadata_rows": len(meta_stmts),
     }
-    return batches, summary
+    return batches, local_hashes, summary
 
 
-def d1_query(account_id: str, database_id: str, api_token: str, sql: str) -> Dict[str, Any]:
+def d1_query(
+    account_id: str,
+    database_id: str,
+    api_token: str,
+    sql: str,
+    params: Optional[List[Any]] = None,
+) -> Dict[str, Any]:
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/d1/database/{database_id}/query"
+    payload: Dict[str, Any] = {"sql": sql}
+    if params is not None:
+        payload["params"] = params
     resp = requests.post(
         url,
         headers={
             "Authorization": f"Bearer {api_token}",
             "Content-Type": "application/json",
         },
-        json={"sql": sql},
+        json=payload,
         timeout=60,
     )
     if resp.status_code >= 400:
-        raise RuntimeError(f"D1 API HTTP {resp.status_code}: {resp.text[:400]}")
+        raise RuntimeError(
+            f"D1 API HTTP {resp.status_code} (sql_bytes={len(sql.encode('utf-8'))}): {resp.text[:500]}"
+        )
     data = resp.json()
     if not data.get("success"):
-        raise RuntimeError(f"D1 query error: {data.get('errors')}")
+        raise RuntimeError(
+            f"D1 query error (sql_bytes={len(sql.encode('utf-8'))}): {data.get('errors')}"
+        )
     return data
+
+
+def sync_metadata_to_d1(
+    account_id: str,
+    database_id: str,
+    api_token: str,
+    rows: List[Dict[str, Any]],
+    local_hashes: Dict[str, str],
+) -> Tuple[int, int, int]:
+    """Write metadata & sharded row hashes via parameterized single-row queries (avoids D1 100 KB SQL limit)."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    meta_entries, shard_keys = build_metadata_entries(rows, local_hashes)
+    upsert_sql = (
+        "INSERT INTO app_metadata (key, value, updated_at) VALUES (?, ?, ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;"
+    )
+    total_rr = 0
+    total_rw = 0
+    for key, val_str in meta_entries.items():
+        r = d1_query(account_id, database_id, api_token, upsert_sql, params=[key, val_str, now_iso])
+        rr, rw = sum_d1_metrics(r)
+        total_rr += rr
+        total_rw += rw
+
+    keep_list = ", ".join(sql_literal(k) for k in shard_keys)
+    cleanup_sql = (
+        f"DELETE FROM app_metadata WHERE key = 'sync_row_hashes' "
+        f"OR (key LIKE '{HASH_SHARD_PREFIX}%' AND key NOT IN ({keep_list}));"
+    )
+    r_clean = d1_query(account_id, database_id, api_token, cleanup_sql)
+    rr, rw = sum_d1_metrics(r_clean)
+    total_rr += rr
+    total_rw += rw
+
+    return len(meta_entries), total_rr, total_rw
 
 
 def sum_d1_metrics(resp_data: Dict[str, Any]) -> Tuple[int, int]:
@@ -575,23 +688,33 @@ def sum_d1_metrics(resp_data: Dict[str, Any]) -> Tuple[int, int]:
 
 
 def fetch_remote_hashes(account_id: str, database_id: str, api_token: str) -> Tuple[Dict[str, str], int]:
-    # Fast path: 1 single row read from app_metadata
+    # Fast path: read sharded (or legacy single) sync_row_hashes from app_metadata (~4 rows read)
     res = d1_query(
         account_id,
         database_id,
         api_token,
-        "SELECT value FROM app_metadata WHERE key = 'sync_row_hashes' LIMIT 1;",
+        f"SELECT key, value FROM app_metadata WHERE key = 'sync_row_hashes' OR key LIKE '{HASH_SHARD_PREFIX}%' ORDER BY key ASC;",
     )
     rr, _ = sum_d1_metrics(res)
     results = (res.get("result") or [{}])[0].get("results") or []
-    if results and results[0].get("value"):
+    merged: Dict[str, str] = {}
+    shard_count = 0
+    for row in results:
+        val = row.get("value")
+        if not val:
+            continue
         try:
-            parsed = json.loads(results[0]["value"])
+            parsed = json.loads(val)
             if isinstance(parsed, dict) and parsed:
-                logging.info(f"Loaded {len(parsed)} cached remote hashes from app_metadata ({rr} rows_read).")
-                return parsed, rr
+                merged.update(parsed)
+                shard_count += 1
         except json.JSONDecodeError:
             pass
+    if merged:
+        logging.info(
+            f"Loaded {len(merged)} cached remote hashes from {shard_count} app_metadata shard(s) ({rr} rows_read)."
+        )
+        return merged, rr
 
     # One-time bootstrap fallback: compute hashes from existing D1 rows (0 writes!)
     logging.info("sync_row_hashes missing on D1; bootstrapping remote hashes from existing internship table...")
@@ -608,7 +731,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
     parser = argparse.ArgumentParser(description="Incremental diff-only sync of SQLite DB to Cloudflare D1")
     parser.add_argument("--export-dir", default="", help="Write SQL batch files to this directory instead of calling API")
-    parser.add_argument("--batch-size", type=int, default=50, help="Rows per SQL batch")
+    parser.add_argument("--batch-size", type=int, default=20, help="Max rows per SQL batch (also byte-capped at 65 KB)")
     parser.add_argument("--full", action="store_true", help="Force full DELETE + INSERT resync instead of diff-only")
     parser.add_argument("--metadata-only", action="store_true", help="Only refresh app_metadata snapshots & hashes")
     args = parser.parse_args()
@@ -620,7 +743,7 @@ def main():
         if args.metadata_only:
             now_iso = datetime.now(timezone.utc).isoformat()
             local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
-            batches = ["\n".join(build_metadata_statements(rows, local_hashes, now_iso))]
+            batches = chunk_statements_by_bytes(build_metadata_statements(rows, local_hashes, now_iso), max_items=4)
         else:
             batches = build_full_sql_batches(rows, batch_size=args.batch_size)
         for idx, sql in enumerate(batches):
@@ -651,10 +774,10 @@ def main():
         total_written += rw
         logging.info(f"D1 schema verified (rows_read={rr}, rows_written={rw}).")
 
+    local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
+
     if args.metadata_only:
-        now_iso = datetime.now(timezone.utc).isoformat()
-        local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
-        batches = ["\n".join(build_metadata_statements(rows, local_hashes, now_iso))]
+        batches: List[str] = []
         logging.info("Running --metadata-only refresh.")
     elif args.full:
         batches = build_full_sql_batches(rows, batch_size=args.batch_size)
@@ -662,14 +785,13 @@ def main():
     else:
         remote_hashes, hash_reads = fetch_remote_hashes(account_id, database_id, api_token)
         total_read += hash_reads
-        batches, summary = build_incremental_sql_batches(rows, remote_hashes, batch_size=args.batch_size)
+        batches, local_hashes, summary = build_incremental_sql_batches(rows, remote_hashes, batch_size=args.batch_size)
         logging.info(
-            "Incremental diff summary: local=%d, unchanged=%d (skipped), upserted=%d, deleted=%d, metadata=%d (%d batches)",
+            "Incremental diff summary: local=%d, unchanged=%d (skipped), upserted=%d, deleted=%d (%d row batches)",
             summary["total_local"],
             summary["unchanged"],
             summary["upserted"],
             summary["deleted"],
-            summary["metadata_rows"],
             len(batches),
         )
 
@@ -679,7 +801,15 @@ def main():
         total_read += rr
         total_written += rw
         if idx % 5 == 0 or idx == len(batches):
-            logging.info(f"Synced batch {idx}/{len(batches)} (batch rows_written={rw}).")
+            logging.info(
+                f"Synced batch {idx}/{len(batches)} (bytes={len(sql.encode('utf-8'))}, batch rows_written={rw})."
+            )
+
+    if not args.full:
+        meta_count, meta_rr, meta_rw = sync_metadata_to_d1(account_id, database_id, api_token, rows, local_hashes)
+        total_read += meta_rr
+        total_written += meta_rw
+        logging.info(f"Synced {meta_count} app_metadata entries via parameterized queries (rows_written={meta_rw}).")
 
     logging.info(
         f"D1 sync complete ({database_id}): total rows_read={total_read}, total rows_written={total_written}."
