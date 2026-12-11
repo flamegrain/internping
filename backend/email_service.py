@@ -32,7 +32,13 @@ def generate_digest_html(internships: list, recipient_email: str = "") -> str:
             ai_badge = '<span style="background-color: #f3e8ff; color: #7e22ce; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 700; margin-left: 6px;">🤖 GenAI / ML</span>'
 
         salary_text = f"💰 {item.salary}" if item.salary else "💰 Competitive Pay"
-        company_logo = item.logo_url or f"https://ui-avatars.com/api/?name={item.company}&background=6366f1&color=fff"
+        raw_logo = (item.logo_url or "").strip()
+        if raw_logo.startswith("/api/logo/"):
+            company_logo = f"https://internping.com{raw_logo}"
+        elif raw_logo:
+            company_logo = raw_logo
+        else:
+            company_logo = "https://internping.com/apple-touch-icon.png"
 
         rows_html += f"""
         <tr style="border-bottom: 1px solid #e2e8f0;">

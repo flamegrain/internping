@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CompanyLogo } from './CompanyLogo';
 import {
   MapPin,
   Building,
@@ -222,26 +223,11 @@ const InternshipCard = ({
         {/* Top Row: Company Logo + Company/Meta + Bold Tabular Salary */}
         <div className="flex items-start justify-between gap-3 mb-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            {internship.logo_url ? (
-              <div className="w-9 h-9 rounded-xl bg-white border border-[#E7E5E0] dark:border-[#322F2B] p-1.5 flex items-center justify-center shrink-0">
-                <img
-                  src={internship.logo_url}
-                  alt={`${internship.company} logo`}
-                  className="w-full h-full object-contain"
-                  onError={(e) => {
-                    e.target.onerror = null;
-                    e.target.src =
-                      'https://ui-avatars.com/api/?name=' +
-                      encodeURIComponent(internship.company) +
-                      '&background=57534e&color=faf9f6';
-                  }}
-                />
-              </div>
-            ) : (
-              <div className="w-9 h-9 rounded-xl bg-[#F5F3EE] dark:bg-[#282623] border border-[#E7E5E0] dark:border-[#322F2B] flex items-center justify-center text-stone-500 shrink-0">
-                <Building className="w-4 h-4" />
-              </div>
-            )}
+            <CompanyLogo
+              company={internship.company}
+              logoUrl={internship.logo_url}
+              size="md"
+            />
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">

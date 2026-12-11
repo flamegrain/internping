@@ -289,7 +289,7 @@ def upsert_sqlite_row(cur, item: dict, source_id: str, source_type: str) -> str:
     visa_verified_val = item.get("visa_verified_at")
     visa_verified_iso = visa_verified_val.isoformat() if isinstance(visa_verified_val, datetime) else now_iso
 
-    clean_logo = dq.resolve_logo_url(company, item.get("logo_url"))
+    clean_logo = dq.resolve_logo_url(company, item.get("logo_url"), job_url=clean_url)
     industry = item.get("industry") or infer_industry(company, role)
 
     ex = cur.execute(
@@ -544,7 +544,7 @@ def crawl_simplify_readme(source: dict, cur):
                 "visa_evidence": visa_info["visa_evidence"],
                 "visa_source_url": visa_info["visa_source_url"],
                 "visa_verified_at": visa_info["visa_verified_at"],
-                "logo_url": dq.resolve_logo_url(company_name),
+                "logo_url": dq.resolve_logo_url(company_name, job_url=job_url),
                 "status": "active",
             }
             action = upsert_sqlite_row(cur, item, source["id"], "community_verified")

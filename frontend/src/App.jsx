@@ -8,6 +8,7 @@ import QuickFilterNav from './components/QuickFilterNav';
 import EmailSubscription from './components/EmailSubscription';
 import RssFeedModal from './components/RssFeedModal';
 import MarketInsightsPanel from './components/MarketInsightsPanel';
+import { CompanyLogo } from './components/CompanyLogo';
 import useDarkMode from './hooks/useDarkMode';
 import { trackEvent, trackLandingOnce } from './utils/analytics';
 import {
@@ -950,7 +951,7 @@ function App() {
                     aria-hidden={dupIdx === 1}
                     className="flex items-center gap-3 pr-3 shrink-0"
                   >
-                    {featuredCompanies.map((emp) => {
+                    {featuredCompanies.map((emp, empIdx) => {
                       const isSelected = filters.company.toLowerCase() === emp.company.toLowerCase();
                       const shortEmpName =
                         lang === 'zh'
@@ -967,25 +968,18 @@ function App() {
                           }`}
                           title={`${getCompanyFullTitle(emp.company, lang)} — ${emp.count} ${t.activeOpeningsSuffix}`}
                         >
-                          <div
-                            className={`w-13 h-13 sm:w-14 sm:h-14 rounded-xl bg-white border flex items-center justify-center p-2.5 transition-all relative ${
+                          <CompanyLogo
+                            company={emp.company}
+                            logoUrl={emp.logo_url}
+                            size="lg"
+                            eager={dupIdx === 0 && empIdx < 8}
+                            className={`transition-all ${
                               isSelected
-                                ? 'border-orange-700 ring-2 ring-orange-700/20'
-                                : 'border-[#E7E5E0] dark:border-[#322F2B] group-hover:border-stone-400 dark:group-hover:border-stone-500'
+                                ? '!border-orange-700 ring-2 ring-orange-700/20'
+                                : 'group-hover:border-stone-400 dark:group-hover:border-stone-500'
                             }`}
+                            imgClassName="transition-transform group-hover:scale-105"
                           >
-                            <img
-                              src={emp.logo_url}
-                              alt={emp.company}
-                              className="max-w-full max-h-full object-contain transition-transform group-hover:scale-105"
-                              onError={(e) => {
-                                e.target.onerror = null;
-                                e.target.src =
-                                  'https://ui-avatars.com/api/?name=' +
-                                  encodeURIComponent(emp.company) +
-                                  '&background=57534e&color=faf9f6';
-                              }}
-                            />
                             <span
                               className={`absolute -top-1.5 -right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold font-mono tabular-nums leading-none ${
                                 isSelected
@@ -995,7 +989,7 @@ function App() {
                             >
                               {emp.count}
                             </span>
-                          </div>
+                          </CompanyLogo>
                           <span
                             className={`text-[11px] font-medium whitespace-nowrap max-w-[72px] truncate transition-colors ${
                               isSelected ? 'text-orange-700 dark:text-orange-400 font-semibold' : 'text-stone-600 dark:text-stone-400'

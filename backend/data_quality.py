@@ -62,70 +62,393 @@ DEFAULT_INTERNSHIP_JOB_TYPES: Set[str] = {
     "fellowship",
 }
 
-# Known company domain mapping for accurate favicon/logo resolution
+# Known company domain mapping for accurate logo resolution (exact & word-boundary matched, never raw substring)
 COMPANY_DOMAIN_MAP: Dict[str, str] = {
+    # Big Tech & AI Labs
     "google": "google.com",
     "alphabet": "abc.xyz",
     "waymo": "waymo.com",
     "meta": "meta.com",
+    "meta platforms": "meta.com",
     "apple": "apple.com",
     "amazon": "amazon.com",
+    "aws": "aws.amazon.com",
     "microsoft": "microsoft.com",
-    "goldman sachs": "goldmansachs.com",
-    "jpmorgan chase": "jpmorganchase.com",
-    "jpmorgan": "jpmorganchase.com",
-    "morgan stanley": "morganstanley.com",
-    "nasa": "nasa.gov",
-    "stripe": "stripe.com",
-    "databricks": "databricks.com",
-    "cloudflare": "cloudflare.com",
-    "scale ai": "scale.com",
-    "robinhood": "robinhood.com",
-    "figma": "figma.com",
-    "coinbase": "coinbase.com",
-    "anthropic": "anthropic.com",
-    "openai": "openai.com",
-    "spacex": "spacex.com",
-    "jane street": "janestreet.com",
-    "citadel": "citadel.com",
-    "optiver": "optiver.com",
-    "american express": "americanexpress.com",
-    "oracle": "oracle.com",
-    "amd": "amd.com",
     "nvidia": "nvidia.com",
-    "tiktok": "tiktok.com",
+    "openai": "openai.com",
+    "anthropic": "anthropic.com",
+    "xai": "x.ai",
+    "perplexity": "perplexity.ai",
+    "cohere": "cohere.com",
+    "scale ai": "scale.com",
+    "mistral": "mistral.ai",
+    "hugging face": "huggingface.co",
+    "huggingface": "huggingface.co",
+    "together ai": "together.ai",
+    "databricks": "databricks.com",
+    "snowflake": "snowflake.com",
+    "palantir": "palantir.com",
     "bytedance": "bytedance.com",
-    "t-mobile": "t-mobile.com",
-    "electronic arts": "ea.com",
-    "expedia group": "expediagroup.com",
+    "tiktok": "tiktok.com",
+    "tesla": "tesla.com",
+    "spacex": "spacex.com",
+    "netflix": "netflix.com",
+    "spotify": "spotify.com",
+    "uber": "uber.com",
+    "airbnb": "airbnb.com",
+    "lyft": "lyft.com",
+    "doordash": "doordash.com",
+    "instacart": "instacart.com",
+    "pinterest": "pinterest.com",
+    "snap": "snap.com",
+    "snapchat": "snap.com",
+    "reddit": "reddit.com",
+    "discord": "discord.com",
+    "roblox": "roblox.com",
+    "linkedin": "linkedin.com",
+    "adobe": "adobe.com",
+    "salesforce": "salesforce.com",
+    "oracle": "oracle.com",
+    "ibm": "ibm.com",
+    "sap": "sap.com",
+    "cisco": "cisco.com",
     "servicenow": "servicenow.com",
-    "lseg": "lseg.com",
+    "workday": "workday.com",
+    "intuit": "intuit.com",
+    "atlassian": "atlassian.com",
+    "autodesk": "autodesk.com",
+    "cloudflare": "cloudflare.com",
+    "figma": "figma.com",
+    "notion": "notion.so",
+    "linear": "linear.app",
+    "cursor": "cursor.com",
+    "vercel": "vercel.com",
+    "supabase": "supabase.com",
+    "stripe": "stripe.com",
+    "shopify": "shopify.com",
+    "dropbox": "dropbox.com",
+    "zoom": "zoom.us",
+    "twilio": "twilio.com",
+    "datadog": "datadoghq.com",
+    "mongodb": "mongodb.com",
+    "elastic": "elastic.co",
+    "confluent": "confluent.io",
+    "crowdstrike": "crowdstrike.com",
+    "palo alto networks": "paloaltonetworks.com",
+    "zscaler": "zscaler.com",
+    "okta": "okta.com",
+    "vanta": "vanta.com",
+    "duolingo": "duolingo.com",
+    "expedia": "expedia.com",
+    "expedia group": "expedia.com",
+    "electronic arts": "ea.com",
+    "blizzard entertainment": "blizzard.com",
+    "riot games": "riotgames.com",
+    "obsidian entertainment": "obsidian.net",
+    "epic games": "epicgames.com",
+    "nintendo": "nintendo.com",
+    # Semiconductors, Hardware & Robotics
+    "amd": "amd.com",
+    "intel": "intel.com",
+    "qualcomm": "qualcomm.com",
+    "broadcom": "broadcom.com",
+    "marvell": "marvell.com",
+    "arm": "arm.com",
+    "asml": "asml.com",
+    "tsmc": "tsmc.com",
+    "applied materials": "appliedmaterials.com",
+    "lam research": "lamresearch.com",
+    "kla": "kla.com",
+    "kla corporation": "kla.com",
+    "synopsys": "synopsys.com",
     "cadence design systems": "cadence.com",
+    "texas instruments": "ti.com",
+    "analog devices": "analog.com",
+    "microchip technology": "microchip.com",
+    "micron": "micron.com",
+    "western digital": "westerndigital.com",
+    "globalfoundries": "gf.com",
+    "skyworks": "skyworksinc.com",
+    "renesas electronics": "renesas.com",
+    "onsemi": "onsemi.com",
+    "infineon": "infineon.com",
+    "samsung": "samsung.com",
+    "samsung research america": "samsung.com",
+    "hp": "hp.com",
+    "hp inc": "hp.com",
+    "hp iq": "hp.com",
+    "hewlett packard enterprise": "hpe.com",
+    "dell": "dell.com",
+    "lenovo": "lenovo.com",
+    "sony": "sony.com",
+    "bosch": "bosch.com",
+    "robert bosch venture capital": "bosch.com",
+    "bosch home comfort": "bosch.com",
+    "siemens": "siemens.com",
+    "philips": "philips.com",
+    "schneider electric": "se.com",
+    "honeywell": "honeywell.com",
+    "honeywell aerospace": "honeywell.com",
+    "rockwell automation": "rockwellautomation.com",
+    "keysight technologies": "keysight.com",
+    "te connectivity": "te.com",
+    "zebra technologies": "zebra.com",
+    "motorola solutions": "motorolasolutions.com",
+    "garmin": "garmin.com",
+    "bose": "bose.com",
+    "nokia": "nokia.com",
+    "lightmatter": "lightmatter.co",
+    "sambanova systems": "sambanova.ai",
+    "cerebras": "cerebras.ai",
+    "crusoe": "crusoe.ai",
+    "coherent": "coherent.com",
+    "metalenz": "metalenz.com",
+    "ttm technologies": "ttm.com",
+    "lowrisc cic": "lowrisc.org",
+    "boston dynamics": "bostondynamics.com",
+    "skydio": "skydio.com",
+    "zoox": "zoox.com",
+    "waabi": "waabi.ai",
+    "wayve": "wayve.ai",
+    "shield ai": "shield.ai",
+    "persona ai": "persona.ai",
+    "upscale ai": "upscaleai.com",
+    "physicsx": "physicsx.ai",
+    "boson ai": "boson.ai",
+    "basis research institute": "basis.ai",
+    "the allen institute for ai": "allenai.org",
+    "allen institute for ai": "allenai.org",
+    "toyota research institute": "tri.global",
+    # Automotive, Aerospace & Defense
+    "general motors": "gm.com",
+    "gm financial": "gmfinancial.com",
+    "ford": "ford.com",
+    "toyota": "toyota.com",
+    "honda": "honda.com",
+    "nissan": "nissanusa.com",
+    "nissan global": "nissanusa.com",
+    "hyundai motor company": "hyundai.com",
+    "rivian": "rivian.com",
+    "rivian and volkswagen group technologies": "rivian.com",
+    "lucid motors": "lucidmotors.com",
+    "boeing": "boeing.com",
+    "lockheed martin": "lockheedmartin.com",
+    "northrop grumman": "northropgrumman.com",
+    "rtx": "rtx.com",
+    "raytheon": "rtx.com",
     "general dynamics": "gd.com",
     "general dynamics mission systems": "gdmissionsystems.com",
     "general dynamics information technology": "gdit.com",
-    "rtx": "rtx.com",
-    "boeing": "boeing.com",
-    "lockheed martin": "lockheedmartin.com",
-    "pinterest": "pinterest.com",
-    "duolingo": "duolingo.com",
-    "palantir": "palantir.com",
-    "adobe": "adobe.com",
-    "salesforce": "salesforce.com",
-    "intel": "intel.com",
+    "anduril": "anduril.com",
+    "blue origin": "blueorigin.com",
+    "ge aerospace": "geaerospace.com",
+    "ge vernova": "gevernova.com",
+    "nasa": "nasa.gov",
+    "the aerospace corporation": "aerospace.org",
+    "johns hopkins applied physics laboratory": "jhuapl.edu",
+    "lawrence livermore national laboratory llnl": "llnl.gov",
+    "lawrence livermore national laboratory": "llnl.gov",
+    "university corporation for atmospheric research": "ucar.edu",
+    "mbda": "mbda-systems.com",
+    "regent": "regentcraft.com",
+    "v2x": "gov2x.com",
+    "noblis": "noblis.org",
+    # Finance, Banks, Quant & Fintech
+    "goldman sachs": "goldmansachs.com",
+    "jpmorgan chase": "jpmorganchase.com",
+    "jp morgan chase": "jpmorganchase.com",
+    "jpmorgan": "jpmorganchase.com",
+    "morgan stanley": "morganstanley.com",
+    "bank of america": "bankofamerica.com",
+    "citi": "citi.com",
+    "citigroup": "citi.com",
+    "wells fargo": "wellsfargo.com",
     "capital one": "capitalone.com",
-    "rockwell automation": "rockwellautomation.com",
-    "western digital": "westerndigital.com",
-    "bosch": "bosch.com",
-    "hp": "hp.com",
+    "american express": "americanexpress.com",
+    "visa": "visa.com",
+    "mastercard": "mastercard.com",
+    "paypal": "paypal.com",
+    "robinhood": "robinhood.com",
+    "coinbase": "coinbase.com",
     "ramp": "ramp.com",
-    "perplexity": "perplexity.ai",
-    "cohere": "cohere.com",
-    "notion": "notion.so",
-    "vanta": "vanta.com",
-    "cursor": "cursor.com",
-    "linear": "linear.app",
+    "plaid": "plaid.com",
+    "brex": "brex.com",
+    "block": "block.xyz",
+    "affirm": "affirm.com",
+    "blackrock": "blackrock.com",
+    "bloomberg": "bloomberg.com",
+    "fidelity": "fidelity.com",
+    "vanguard": "vanguard.com",
+    "charles schwab": "schwab.com",
+    "state street": "statestreet.com",
+    "bny": "bny.com",
+    "barclays": "barclays.com",
+    "deutsche bank": "db.com",
+    "royal bank of canada": "rbc.com",
+    "bank of montreal": "bmo.com",
+    "cibc": "cibc.com",
+    "pnc financial services": "pnc.com",
+    "m&t bank": "mtb.com",
+    "first citizens bancshares": "firstcitizens.com",
+    "intercontinental exchange": "ice.com",
+    "nasdaq": "nasdaq.com",
+    "lseg": "lseg.com",
+    "s&p global": "spglobal.com",
+    "icapital network": "icapital.com",
+    "jane street": "janestreet.com",
+    "citadel": "citadel.com",
+    "two sigma": "twosigma.com",
+    "de shaw": "deshaw.com",
+    "hudson river trading": "hudsonrivertrading.com",
+    "optiver": "optiver.com",
+    "imc trading": "imc.com",
+    "jump trading": "jumptrading.com",
+    "drw": "drw.com",
+    "susquehanna": "sig.com",
+    "point72": "point72.com",
+    "schonfeld": "schonfeld.com",
+    "qube research & technologies": "qube-rt.com",
+    "teza technologies": "teza.com",
+    "dimensional fund advisors": "dimensional.com",
+    "garda capital partners": "gardacp.com",
+    "georgian partners growth": "georgian.io",
+    "kroll bond rating agency": "kbra.com",
+    "federal home loan bank of indianapolis": "fhlbi.com",
+    "federal home loan bank of dallas": "fhlb.com",
+    "great american insurance company": "greatamericaninsurancegroup.com",
+    "jewelers mutual group": "jewelersmutual.com",
+    "american family insurance group": "amfam.com",
+    "arch capital group": "archgroup.com",
+    "blue cross blue shield of massachusetts": "bluecrossma.org",
+    "csaa insurance group": "csaa-insurance.aaa.com",
+    "unum group": "unum.com",
+    # Consulting, Healthcare, Enterprise & Research
+    "pricewaterhousecoopers pwc": "pwc.com",
+    "pwc": "pwc.com",
+    "deloitte": "deloitte.com",
+    "ey": "ey.com",
+    "kpmg": "kpmg.com",
+    "mckinsey": "mckinsey.com",
+    "boston consulting group": "bcg.com",
+    "bain": "bain.com",
+    "accenture": "accenture.com",
+    "booz allen": "boozallen.com",
+    "johnson & johnson": "jnj.com",
+    "bristol myers squibb": "bms.com",
+    "baxter international": "baxter.com",
+    "regeneron pharmaceuticals": "regeneron.com",
+    "vertex pharmaceuticals": "vrtx.com",
+    "intuitive surgical": "intuitive.com",
+    "mayo clinic": "mayoclinic.org",
+    "cigna group": "cigna.com",
+    "cvs health": "cvshealth.com",
+    "genentech": "gene.com",
+    "roche": "roche.com",
+    "abbvie": "abbvie.com",
+    "amgen": "amgen.com",
+    "astrazeneca": "astrazeneca.com",
+    "sanofi": "sanofi.com",
+    "universal health services": "uhs.com",
+    "atlantic health system": "atlantichealth.org",
+    "trilogy health services": "trilogyhs.com",
+    "biohub": "czbiohub.org",
+    "veeva systems": "veeva.com",
+    "t-mobile": "t-mobile.com",
+    "walmart": "walmart.com",
+    "united parcel service": "ups.com",
+    "total quality logistics": "tql.com",
+    "w.w. grainger": "grainger.com",
+    "michaels stores": "michaels.com",
+    "shamrock foods company": "shamrockfoods.com",
+    "jones lang lasalle": "jll.com",
+    "revantage corporate services": "revantage.com",
+    "healthpeak properties": "healthpeak.com",
+    "creative artists agency": "caa.com",
+    "illinois tool works": "itw.com",
+    "stanley black & decker": "stanleyblackanddecker.com",
+    "the toro company": "toro.com",
+    "koch industries": "kochinc.com",
+    "marmon holdings": "marmon.com",
+    "eversource energy": "eversource.com",
+    "constellation energy": "constellationenergy.com",
+    "commonwealth fusion systems": "cfs.energy",
+    "gti energy": "gti.energy",
+    "southwest power pool": "spp.org",
+    "iso new england": "iso-ne.com",
+    "eqt corporation": "eqt.com",
+    "hunt oil company": "huntoil.com",
+    "plains all american pipeline": "plains.com",
+    "ppl": "pplweb.com",
+    "westinghouse electric company": "westinghousenuclear.com",
+    "zurn elkay water solutions": "zurnelkay.com",
+    "langan engineering & environmental services": "langan.com",
+    "atkinsréalis": "atkinsrealis.com",
+    "tyler technologies": "tylertech.com",
+    "underwriters laboratories": "ul.org",
+    "jmp statistical discovery": "jmp.com",
+    "lexisnexis risk solutions": "risk.lexisnexis.com",
+    "horizon3.ai": "horizon3.ai",
+    "id.me": "id.me",
+    "oclc": "oclc.org",
+    "futo": "futo.org",
+    "cas": "cas.org",
+    "splc": "splcenter.org",
+    "simons foundation": "simonsfoundation.org",
+    "environmental defense fund": "edf.org",
+    "strada education foundation": "stradaeducation.org",
+    "pennsylvania state university": "psu.edu",
+    "carnegie mellon university": "cmu.edu",
+    "university of phoenix": "phoenix.edu",
+    "state of north carolina": "nc.gov",
+    "port authority ny nj": "panynj.gov",
+    "pason systems": "pason.com",
+    "systems planning and analysis": "spa.com",
+    "tria federal": "triafed.com",
+    "divergent technologies": "divergent3d.com",
+    "blackhawk network holdings": "blackhawknetwork.com",
+    "compassion international": "compassion.com",
+    "ep wealth advisors": "epwealth.com",
+    "washington nationals": "mlb.com",
 }
+
+_ATS_HOST_SUFFIXES = (
+    "myworkdayjobs.com",
+    "myworkdaysite.com",
+    "greenhouse.io",
+    "lever.co",
+    "ashbyhq.com",
+    "icims.com",
+    "smartrecruiters.com",
+    "oraclecloud.com",
+    "ultipro.com",
+    "ultipro.ca",
+    "bamboohr.com",
+    "workable.com",
+    "jobvite.com",
+    "avature.net",
+    "rippling.com",
+    "paylocity.com",
+    "jibeapply.com",
+    "applytojob.com",
+    "eightfold.ai",
+    "pinpointhq.com",
+    "hibob.com",
+    "ukg.net",
+    "recsolu.com",
+    "tal.net",
+    "successfactors.com",
+    "taleo.net",
+    "dayforcehcm.com",
+    "adp.com",
+)
+
+_COMPANY_SUFFIX_RE = re.compile(
+    r"\b(?:inc\.?|llc\.?|l\.l\.c\.?|ltd\.?|corp\.?|corporation|company|co\.?|holdings?|group|limited|plc|sa|gmbh|ag|n\.v\.|lp)\b",
+    re.IGNORECASE,
+)
+
+# Pre-sort keys longest-first for safe word-boundary matching
+_SORTED_DOMAIN_KEYS = sorted(COMPANY_DOMAIN_MAP.keys(), key=len, reverse=True)
 
 TRACKING_QUERY_PARAMS: Set[str] = {
     "utm_source",
@@ -1100,23 +1423,111 @@ def extract_requisition_id(url: Optional[str]) -> Optional[str]:
     return None
 
 
-def resolve_logo_url(company: str, existing_logo_url: Optional[str] = None) -> str:
-    """
-    Resolves a valid company logo URL, fixing broken '.com' favicons.
-    """
-    if existing_logo_url and "domain=.com" not in existing_logo_url and existing_logo_url.strip():
-        return existing_logo_url.strip()
+def _extract_root_domain_from_url(url: Optional[str]) -> Optional[str]:
+    """Extract a company's own root domain from a direct career URL (ignoring shared ATS hosts)."""
+    if not url:
+        return None
+    try:
+        host = (urlparse(url.strip()).hostname or "").lower().strip(".")
+    except Exception:
+        return None
+    if not host or "." not in host:
+        return None
+    if any(host == ats or host.endswith("." + ats) for ats in _ATS_HOST_SUFFIXES):
+        return None
+    parts = host.split(".")
+    # Strip common career subdomains (careers., jobs., apply., www., explore., etc.)
+    while len(parts) > 2 and parts[0] in {
+        "www",
+        "jobs",
+        "careers",
+        "career",
+        "apply",
+        "explore",
+        "hire",
+        "hiring",
+        "talent",
+        "recruiting",
+        "jobdetails",
+        "higher",
+        "lifeat",
+        "uscareers",
+    }:
+        parts.pop(0)
+    # Preserve two-part country TLDs like .co.uk / .com.au
+    if len(parts) >= 3 and parts[-2] in {"co", "com", "org", "gov", "edu", "ac"} and len(parts[-1]) == 2:
+        root = ".".join(parts[-3:])
+    else:
+        root = ".".join(parts[-2:])
+    # Skip obviously careers-specific domains like amazon.jobs or pinterestcareers.com
+    if root.endswith(".jobs") or "careers" in root or root in {"lifeattiktok.com", "withwaymo.com"}:
+        return None
+    return root
 
-    company_clean = (company or "").strip().lower()
-    for key, domain in COMPANY_DOMAIN_MAP.items():
-        if key == company_clean or key in company_clean:
-            return f"https://www.google.com/s2/favicons?domain={domain}&sz=128"
 
-    slug = re.sub(r"[^a-z0-9]", "", company_clean)
+def resolve_company_domain(
+    company: str,
+    existing_logo_url: Optional[str] = None,
+    job_url: Optional[str] = None,
+) -> Optional[str]:
+    """
+    Resolves the canonical root domain for a company using:
+    1) Exact match in curated COMPANY_DOMAIN_MAP (always takes precedence over stale guesses)
+    2) Safe word-boundary match in COMPANY_DOMAIN_MAP (prevents 'hp'->'healthpeak', 'meta'->'metalenz')
+    3) Direct company career-page domain extracted from job_url (ignoring shared ATS hosts)
+    4) Existing valid domain from /api/logo/<domain> or google s2/favicons
+    5) Clean fallback slug (stripping Inc./LLC/Corp./Company suffixes) + '.com'
+    """
+    company_clean = re.sub(r"\s+", " ", (company or "").strip().lower())
+    company_no_punct = re.sub(r"[.,]+$", "", company_clean).strip()
+
+    # 1. Exact curated match
+    if company_clean in COMPANY_DOMAIN_MAP:
+        return COMPANY_DOMAIN_MAP[company_clean]
+    if company_no_punct in COMPANY_DOMAIN_MAP:
+        return COMPANY_DOMAIN_MAP[company_no_punct]
+
+    # 2. Word-boundary curated match (longest key first, skip very short 2-3 char keys for partial match)
+    for key in _SORTED_DOMAIN_KEYS:
+        if len(key) < 4:
+            continue
+        if re.search(rf"(?<![a-z0-9]){re.escape(key)}(?![a-z0-9])", company_clean):
+            return COMPANY_DOMAIN_MAP[key]
+
+    # 3. Direct company career URL domain hint
+    url_domain = _extract_root_domain_from_url(job_url)
+    if url_domain:
+        return url_domain
+
+    # 4. Existing explicit domain if not a broken/wikimedia/ui-avatars URL
+    if existing_logo_url:
+        raw = existing_logo_url.strip()
+        m_local = re.match(r"^(?:https?://[^/]+)?/api/logo/([a-z0-9.-]+\.[a-z]{2,})$", raw, re.IGNORECASE)
+        if m_local:
+            return m_local.group(1).lower()
+
+    # 5. Smart slug fallback (strip corporate suffixes so e.g. 'Shamrock Foods Company' -> 'shamrockfoods.com')
+    stripped = _COMPANY_SUFFIX_RE.sub("", company_clean)
+    slug = re.sub(r"[^a-z0-9]", "", stripped) or re.sub(r"[^a-z0-9]", "", company_clean)
     if slug:
-        return f"https://www.google.com/s2/favicons?domain={slug}.com&sz=128"
+        return f"{slug}.com"
 
-    return f"https://ui-avatars.com/api/?name={urlencode({'name': company or 'Job'})}&background=6366f1&color=fff"
+    return None
+
+
+def resolve_logo_url(
+    company: str,
+    existing_logo_url: Optional[str] = None,
+    job_url: Optional[str] = None,
+) -> str:
+    """
+    Resolves a fast, same-origin Cloudflare Edge logo proxy URL (`/api/logo/<domain>`).
+    Eliminates direct browser calls to google.com / wikimedia.org / ui-avatars.com.
+    """
+    domain = resolve_company_domain(company, existing_logo_url=existing_logo_url, job_url=job_url)
+    if domain:
+        return f"/api/logo/{domain}"
+    return ""
 
 
 def parse_sources_list(sources_str: Optional[str], primary_source: Optional[str] = None) -> List[str]:

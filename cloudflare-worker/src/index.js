@@ -1,4 +1,5 @@
 import coreWorker from "./core.js";
+import { handleLogoProxy } from "./logo_proxy.js";
 import {
   handleEvents,
   handleAnalyticsSummary,
@@ -81,6 +82,10 @@ export default {
           })
         );
       }
+    }
+
+    if (url.pathname.startsWith("/api/logo/")) {
+      return handleLogoProxy(request, url, ctx);
     }
 
     if (url.pathname.startsWith("/api/") || url.pathname === "/api") {

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CompanyLogo } from './CompanyLogo';
 import {
   Bookmark,
   Check,
@@ -125,7 +126,7 @@ const InternshipTable = ({
           </tr>
         </thead>
         <tbody className="divide-y divide-[#E7E5E0]/80 dark:divide-[#322F2B] text-xs">
-          {internships.map((internship) => {
+          {internships.map((internship, rowIdx) => {
             const key = getJobKey(internship);
             const saved = isSaved(internship);
             const applied = isApplied(internship);
@@ -174,20 +175,12 @@ const InternshipTable = ({
                   {/* Company */}
                   <td className="py-3 pl-3 sm:pl-4 pr-2 align-middle">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-7 h-7 rounded-lg bg-white border border-[#E7E5E0] dark:border-[#322F2B] p-1 flex items-center justify-center shrink-0">
-                        <img
-                          src={internship.logo_url}
-                          alt={internship.company}
-                          className="w-full h-full object-contain"
-                          onError={(e) => {
-                            e.target.onerror = null;
-                            e.target.src =
-                              'https://ui-avatars.com/api/?name=' +
-                              encodeURIComponent(internship.company) +
-                              '&background=57534e&color=faf9f6';
-                          }}
-                        />
-                      </div>
+                      <CompanyLogo
+                        company={internship.company}
+                        logoUrl={internship.logo_url}
+                        size="sm"
+                        eager={rowIdx < 10}
+                      />
                       <div className="min-w-0 flex-1">
                         <button
                           type="button"
