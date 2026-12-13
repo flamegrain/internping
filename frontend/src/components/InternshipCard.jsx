@@ -290,9 +290,9 @@ const InternshipCard = ({
             />
           )}
           <a
-            href={internship.url}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={internship.id ? `/jobs/${internship.id}${lang === 'zh' ? '?lang=zh' : ''}` : internship.url}
+            target={internship.id ? undefined : '_blank'}
+            rel={internship.id ? undefined : 'noopener noreferrer'}
             className="hover:text-orange-700 dark:hover:text-orange-400 transition-colors break-words"
             title={lang === 'zh' && internship.role_zh ? `${internship.role_zh} (${internship.role})` : internship.role}
           >

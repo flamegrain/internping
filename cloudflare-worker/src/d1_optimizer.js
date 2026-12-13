@@ -362,11 +362,21 @@ export async function tryFastApiResponse(request, env, url, ctx) {
 }
 
 export async function handleOptimizedSitemap(request, env, url, ctx) {
-  return withEdgeCache(request, url, ctx, 1800, async () => {
+  return withEdgeCache(request, url, ctx, 3600, async () => {
     const db = env.DB;
-    const [preDigest, preComps] = await Promise.all([
+    const [preDigest, preComps, jobsRes] = await Promise.all([
       getMetaJson(db, "precomputed_digest_meta"),
       getMetaJson(db, "precomputed_featured_companies"),
+      db
+        .prepare(
+          `SELECT id, substr(COALESCE(last_verified_at, first_seen_at), 1, 10) AS lm
+           FROM internship
+           WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship')
+           ORDER BY first_seen_at DESC, id DESC
+           LIMIT 2500`
+        )
+        .all()
+        .catch(() => ({ results: [] })),
     ]);
 
     if (!preDigest || !Array.isArray(preComps) || preComps.length === 0) {
@@ -378,8 +388,8 @@ export async function handleOptimizedSitemap(request, env, url, ctx) {
       10
     );
     const topCompanies = preComps
-      .filter((c) => c.company && Number(c.count) >= 3)
-      .slice(0, 25)
+      .filter((c) => c.company && Number(c.count) >= 2)
+      .slice(0, 40)
       .map((c) => c.company);
 
     const staticSpecs = [
@@ -407,7 +417,7 @@ export async function handleOptimizedSitemap(request, env, url, ctx) {
 
     const companySpecs = topCompanies.map((c) => ({
       params: { company: c },
-      priority: "0.70",
+      priority: "0.75",
       changefreq: "daily",
     }));
 
@@ -441,12 +451,22 @@ export async function handleOptimizedSitemap(request, env, url, ctx) {
       `  </url>`,
     ].join("\n");
 
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urlsXml}\n${digestBlock}\n</urlset>\n`;
+    const jobRows = jobsRes?.results || [];
+    const jobsBlock = jobRows
+      .map((j) => {
+        const lm = String(j.lm || lastMod).slice(0, 10);
+        const enLoc = `${SITE_URL}/jobs/${j.id}`;
+        const zhLoc = `${SITE_URL}/jobs/${j.id}?lang=zh`;
+        return `  <url>\n    <loc>${enLoc}</loc>\n    <lastmod>${xmlEscape(lm)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.72</priority>\n    <xhtml:link rel="alternate" hreflang="en" href="${enLoc}" />\n    <xhtml:link rel="alternate" hreflang="zh-Hans" href="${zhLoc}" />\n    <xhtml:link rel="alternate" hreflang="x-default" href="${enLoc}" />\n  </url>`;
+      })
+      .join("\n");
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urlsXml}\n${digestBlock}${jobsBlock ? `\n${jobsBlock}` : ""}\n</urlset>\n`;
     return new Response(xml, {
       status: 200,
       headers: {
         "Content-Type": "application/xml; charset=utf-8",
-        "Cache-Control": "public, max-age=600, s-maxage=1800",
+        "Cache-Control": "public, max-age=900, s-maxage=3600",
       },
     });
   });

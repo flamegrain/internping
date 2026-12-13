@@ -66,7 +66,7 @@ const LiveStatsBanner = ({ stats, loading = false, lang = 'en' }) => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           {/* Left: Primary Total + Calm Status Line */}
           <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-500 dark:text-stone-400 min-h-[20px]">
               <span className="inline-flex items-center gap-1.5 font-medium text-stone-700 dark:text-stone-200">
                 <span className="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
                 {t.liveRadar}
@@ -85,11 +85,11 @@ const LiveStatsBanner = ({ stats, loading = false, lang = 'en' }) => {
               </span>
             </div>
 
-            <div className="flex items-baseline gap-2.5 flex-wrap">
+            <div className="flex items-baseline gap-2.5 flex-wrap min-h-[36px] sm:min-h-[40px]">
               {isLoading ? (
-                <span className="inline-block w-24 h-8 rounded-lg bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
+                <span className="inline-block w-24 h-9 sm:h-10 rounded-lg bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
               ) : (
-                <span className="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900 dark:text-[#F5F3EE] tabular-nums">
+                <span className="text-3xl sm:text-4xl leading-9 sm:leading-10 font-bold tracking-tight text-stone-900 dark:text-[#F5F3EE] tabular-nums">
                   {animatedTotal.toLocaleString()}
                 </span>
               )}
@@ -105,9 +105,9 @@ const LiveStatsBanner = ({ stats, loading = false, lang = 'en' }) => {
               <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-0.5 whitespace-nowrap">
                 {t.f1Friendly}
               </div>
-              <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
+              <div className="text-lg sm:text-xl leading-7 min-h-[28px] font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap flex items-center">
                 {isLoading ? (
-                  <span className="inline-block w-12 h-5 rounded bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
+                  <span className="inline-block w-14 h-6 rounded bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
                 ) : (
                   `${animatedVisa.toLocaleString()}+`
                 )}
@@ -119,9 +119,9 @@ const LiveStatsBanner = ({ stats, loading = false, lang = 'en' }) => {
               <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-0.5 whitespace-nowrap">
                 {t.aiAndMl}
               </div>
-              <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
+              <div className="text-lg sm:text-xl leading-7 min-h-[28px] font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap flex items-center">
                 {isLoading ? (
-                  <span className="inline-block w-12 h-5 rounded bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
+                  <span className="inline-block w-12 h-6 rounded bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
                 ) : (
                   `${animatedAi.toLocaleString()}+`
                 )}
@@ -133,9 +133,9 @@ const LiveStatsBanner = ({ stats, loading = false, lang = 'en' }) => {
               <div className="text-xs text-stone-500 dark:text-stone-400 font-medium mb-0.5 whitespace-nowrap">
                 {t.companies}
               </div>
-              <div className="text-lg sm:text-xl font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap">
+              <div className="text-lg sm:text-xl leading-7 min-h-[28px] font-bold text-stone-900 dark:text-[#F5F3EE] tabular-nums whitespace-nowrap flex items-center">
                 {isLoading ? (
-                  <span className="inline-block w-12 h-5 rounded bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
+                  <span className="inline-block w-12 h-6 rounded bg-[#F5F3EE] dark:bg-[#282623] animate-pulse" />
                 ) : (
                   `${animatedCompanies.toLocaleString()}+`
                 )}

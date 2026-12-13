@@ -934,16 +934,16 @@ function App() {
           }}
         />
 
-        {/* 2. Live Top Hiring Employers Row (Smooth Infinite Marquee, Pauses on Hover) */}
-        {featuredCompanies.length > 0 && (
-          <div className="mb-5">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2 px-0.5">
-              {t.topEmployersHeading}
-            </div>
-            <div className="employer-marquee-viewport relative overflow-hidden">
-              <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-14 z-10 bg-gradient-to-r from-[#FAF9F6] dark:from-[#161514] to-transparent" />
-              <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-14 z-10 bg-gradient-to-l from-[#FAF9F6] dark:from-[#161514] to-transparent" />
+        {/* 2. Live Top Hiring Employers Row (Fixed-Height Container Prevents CLS on Async Load) */}
+        <div className="mb-5">
+          <div className="text-[11px] leading-4 h-4 font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500 mb-2 px-0.5">
+            {t.topEmployersHeading}
+          </div>
+          <div className="employer-marquee-viewport relative overflow-hidden h-[92px] sm:h-[96px]">
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-14 z-10 bg-gradient-to-r from-[#FAF9F6] dark:from-[#161514] to-transparent" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-14 z-10 bg-gradient-to-l from-[#FAF9F6] dark:from-[#161514] to-transparent" />
 
+            {featuredCompanies.length > 0 ? (
               <div className="employer-marquee-track py-2">
                 {[0, 1].map((dupIdx) => (
                   <div
@@ -991,7 +991,7 @@ function App() {
                             </span>
                           </CompanyLogo>
                           <span
-                            className={`text-[11px] font-medium whitespace-nowrap max-w-[72px] truncate transition-colors ${
+                            className={`text-[11px] leading-4 font-medium whitespace-nowrap max-w-[72px] truncate transition-colors ${
                               isSelected ? 'text-orange-700 dark:text-orange-400 font-semibold' : 'text-stone-600 dark:text-stone-400'
                             }`}
                           >
@@ -1003,9 +1003,18 @@ function App() {
                   </div>
                 ))}
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center gap-3 py-2 animate-pulse" aria-hidden="true">
+                {[...Array(14)].map((_, idx) => (
+                  <div key={idx} className="flex flex-col items-center gap-1.5 shrink-0">
+                    <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-xl bg-[#F5F3EE] dark:bg-[#1F1E1C] border border-[#E7E5E0] dark:border-[#322F2B]" />
+                    <div className="w-11 h-3 rounded bg-[#F5F3EE] dark:bg-[#1F1E1C]" />
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
         {/* 3. Search Bar */}
         <SearchBar
@@ -1339,7 +1348,8 @@ function App() {
           </div>
         )}
 
-        {/* Results Section */}
+        {/* Results Section (Reserved min-height & matching skeleton prevent CLS) */}
+        <div className="min-h-[680px]">
         {error ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="bg-white dark:bg-[#1F1E1C] p-3 rounded-full mb-4 border border-[#E7E5E0] dark:border-[#322F2B]">
@@ -1359,13 +1369,33 @@ function App() {
         ) : (
           <>
             {loading && trackerTab === 'all' ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
-                {[...Array(6)].map((_, i) => (
-                  <div
-                    key={i}
-                    className="bg-white dark:bg-[#1F1E1C] rounded-2xl h-56 border border-[#E7E5E0] dark:border-[#322F2B]"
-                  ></div>
-                ))}
+              <div className="animate-pulse">
+                <div className="mb-3.5 h-5 w-56 rounded bg-[#F5F3EE] dark:bg-[#1F1E1C]" />
+                {viewMode === 'table' ? (
+                  <div className="bg-white dark:bg-[#1F1E1C] rounded-2xl border border-[#E7E5E0] dark:border-[#322F2B] overflow-hidden">
+                    <div className="h-10 bg-[#FAF9F6] dark:bg-[#1A1917] border-b border-[#E7E5E0] dark:border-[#322F2B]" />
+                    <div className="divide-y divide-[#E7E5E0]/80 dark:divide-[#322F2B]">
+                      {[...Array(10)].map((_, i) => (
+                        <div key={i} className="h-[60px] px-4 flex items-center gap-4">
+                          <div className="w-7 h-7 rounded-lg bg-[#F5F3EE] dark:bg-[#282623] shrink-0" />
+                          <div className="w-28 h-4 rounded bg-[#F5F3EE] dark:bg-[#282623] shrink-0" />
+                          <div className="flex-1 h-4 rounded bg-[#F5F3EE] dark:bg-[#282623]" />
+                          <div className="hidden sm:block w-24 h-4 rounded bg-[#F5F3EE] dark:bg-[#282623] shrink-0" />
+                          <div className="w-20 h-7 rounded-lg bg-[#F5F3EE] dark:bg-[#282623] shrink-0" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {[...Array(6)].map((_, i) => (
+                      <div
+                        key={i}
+                        className="bg-white dark:bg-[#1F1E1C] rounded-2xl h-56 border border-[#E7E5E0] dark:border-[#322F2B]"
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             ) : displayedInternships.length === 0 ? (
               <div className="text-center py-20 bg-white dark:bg-[#1F1E1C] rounded-2xl border border-[#E7E5E0] dark:border-[#322F2B] p-8">
@@ -1577,6 +1607,7 @@ function App() {
             )}
           </>
         )}
+        </div>
 
         {/* 5. Email Subscription & RSS Real-Time Digest Section */}
         <EmailSubscription

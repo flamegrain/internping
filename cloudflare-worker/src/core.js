@@ -1677,8 +1677,8 @@ async function handleSeoPage(request, env, url) {
     return Response.redirect(target.toString(), 301);
   }
 
-  // Fetch canonical index.html cleanly without conditional 304 headers
-  const assetReq = new Request(new URL("/", url.origin), { method: "GET" });
+  // Fetch canonical /index.html directly (safe under html_handling: "none")
+  const assetReq = new Request(new URL("/index.html", url.origin), { method: "GET" });
   const assetResp = await env.ASSETS.fetch(assetReq);
   const contentType = assetResp.headers.get("Content-Type") || "";
   if (!assetResp.ok || !contentType.includes("text/html")) {

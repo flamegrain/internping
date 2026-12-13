@@ -13,8 +13,20 @@ export default defineConfig({
   assets: {
     directory: "./frontend/dist",
     binding: "ASSETS",
+    htmlHandling: "none",
     notFoundHandling: "single-page-application",
-    runWorkerFirst: ["/", "/index.html", "/api/*", "/sitemap.xml", "/digest", "/digest/*"],
+    runWorkerFirst: [
+      "/",
+      "/index.html",
+      "/index",
+      "/index/",
+      "/jobs/*",
+      "/job/*",
+      "/api/*",
+      "/sitemap.xml",
+      "/digest",
+      "/digest/*",
+    ],
   },
   d1Databases: [
     {

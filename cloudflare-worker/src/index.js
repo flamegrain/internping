@@ -1,5 +1,6 @@
 import coreWorker from "./core.js";
 import { handleLogoProxy } from "./logo_proxy.js";
+import { handleJobDetailPage } from "./job_pages.js";
 import {
   handleEvents,
   handleAnalyticsSummary,
@@ -33,6 +34,18 @@ export default {
       url.hostname = "internping.com";
       url.protocol = "https:";
       return Response.redirect(url.toString(), 301);
+    }
+
+    // Normalize /index, /index/, /index.html in a single clean 301 (no double 307 chain)
+    if (url.pathname === "/index" || url.pathname === "/index/") {
+      const target = new URL("/", url.origin);
+      target.search = url.search;
+      return Response.redirect(target.toString(), 301);
+    }
+
+    // Edge SSR Job Detail Pages (/jobs/:id and /job/:id -> 301)
+    if (url.pathname.startsWith("/jobs/") || url.pathname.startsWith("/job/")) {
+      return handleJobDetailPage(request, env, url, ctx);
     }
 
     if (

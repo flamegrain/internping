@@ -212,9 +212,9 @@ const InternshipTable = ({
                         />
                       )}
                       <a
-                        href={internship.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        href={internship.id ? `/jobs/${internship.id}${lang === 'zh' ? '?lang=zh' : ''}` : internship.url}
+                        target={internship.id ? undefined : '_blank'}
+                        rel={internship.id ? undefined : 'noopener noreferrer'}
                         className="font-semibold text-stone-900 dark:text-[#F5F3EE] hover:text-orange-700 dark:hover:text-orange-400 truncate block min-w-0"
                         title={lang === 'zh' && internship.role_zh ? `${internship.role_zh} (${internship.role})` : internship.role}
                       >

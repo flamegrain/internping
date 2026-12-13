@@ -106,6 +106,21 @@ export function trackEvent(apiUrl, eventName, payload = {}) {
   const endpoint = resolveEventsEndpoint(apiUrl);
   const serialized = JSON.stringify(body);
 
+  // Forward custom events to Google Analytics 4 (gtag.js) when configured
+  try {
+    if (typeof window.gtag === 'function' && body.event_name !== 'page_landing') {
+      window.gtag('event', body.event_name, {
+        company: body.company || undefined,
+        internship_id: body.internship_id ?? undefined,
+        event_label: body.label || undefined,
+        language: body.lang || undefined,
+        page_path: body.page_path || undefined,
+      });
+    }
+  } catch {
+    // non-fatal
+  }
+
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
       const blob = new Blob([serialized], { type: 'application/json' });
