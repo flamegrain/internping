@@ -1660,6 +1660,34 @@ function App() {
           </div>
           <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-end">
             <a
+              href={lang === 'zh' ? '/categories/swe-intern?lang=zh' : '/categories/swe-intern'}
+              className="font-medium text-stone-700 dark:text-stone-300 hover:text-orange-700 dark:hover:text-orange-400 transition-colors"
+            >
+              {lang === 'zh' ? 'SWE 实习' : 'SWE Intern'}
+            </a>
+            <span className="text-stone-300 dark:text-stone-600">·</span>
+            <a
+              href={lang === 'zh' ? '/categories/ai-intern?lang=zh' : '/categories/ai-intern'}
+              className="font-medium text-stone-700 dark:text-stone-300 hover:text-orange-700 dark:hover:text-orange-400 transition-colors"
+            >
+              {lang === 'zh' ? 'AI 实习' : 'AI Intern'}
+            </a>
+            <span className="text-stone-300 dark:text-stone-600">·</span>
+            <a
+              href={lang === 'zh' ? '/categories/quant-intern?lang=zh' : '/categories/quant-intern'}
+              className="font-medium text-stone-700 dark:text-stone-300 hover:text-orange-700 dark:hover:text-orange-400 transition-colors"
+            >
+              {lang === 'zh' ? 'Quant 量化' : 'Quant Intern'}
+            </a>
+            <span className="text-stone-300 dark:text-stone-600">·</span>
+            <a
+              href={lang === 'zh' ? '/companies?lang=zh' : '/companies'}
+              className="font-medium text-stone-700 dark:text-stone-300 hover:text-orange-700 dark:hover:text-orange-400 transition-colors"
+            >
+              {lang === 'zh' ? '核心名企' : 'Top Companies'}
+            </a>
+            <span className="text-stone-300 dark:text-stone-600">·</span>
+            <a
               href={lang === 'zh' ? '/digest/latest?lang=zh' : '/digest/latest'}
               onClick={() => handleTrackEvent('digest_open', { label: 'footer_link' })}
               className="font-medium text-stone-700 dark:text-stone-300 hover:text-orange-700 dark:hover:text-orange-400 transition-colors"

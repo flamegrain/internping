@@ -615,6 +615,8 @@ a{color:inherit}
 .footer a{color:var(--accent);text-decoration:none;font-weight:600}
 @media(max-width:720px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.job-row{flex-direction:column;gap:8px}.job-rank{display:none}.job-cta{align-self:flex-start}}
 </style>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-0SRGG1J8JX"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-0SRGG1J8JX');</script>
 </head>
 <body>
 <header class="topbar"><div class="topbar-inner"><a class="brand" href="${homeHref}"><span class="brand-badge"><svg width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M 48 32 A 16 16 0 1 1 32 16" stroke="#FAF9F6" stroke-width="6.5" stroke-linecap="round"/><circle cx="32" cy="32" r="3.6" fill="#FAF9F6"/><circle cx="45.5" cy="18.5" r="4.8" fill="#FAF9F6"/></svg></span><span>InternPing</span><span class="brand-zh">实习雷达</span></a><div class="nav-actions"><div class="lang-switch"><a href="/digest/latest" class="${!isZh ? "active" : ""}">EN</a><a href="/digest/latest?lang=zh" class="${isZh ? "active" : ""}">中文</a></div><a class="btn-outline" href="${homeHref}">${isZh ? `浏览全部 ${totalActive.toLocaleString()} 个岗位 →` : `Explore All ${totalActive.toLocaleString()} Roles →`}</a></div></div></header>

@@ -10,11 +10,16 @@
  */
 
 import { withEdgeCache } from "./d1_optimizer.js";
+import {
+  SITE_URL,
+  CF_BEACON_TOKEN,
+  GA4_MEASUREMENT_ID,
+  CATEGORY_CONFIGS,
+  slugifyCompany,
+  categoryToSlug,
+} from "./seo_catalog.js";
 
-const SITE_URL = "https://internping.com";
-const CF_BEACON_TOKEN = "cccd289ffe33481a9f6ad17e76a2a4e6";
-// Optional GA4 Measurement ID (set once user provides G-XXXXXXXXXX)
-export const GA4_MEASUREMENT_ID = "";
+export { GA4_MEASUREMENT_ID };
 
 const CATEGORY_LABELS = {
   ai_ml: { en: "AI & Machine Learning", zh: "AI 与机器学习" },
@@ -131,32 +136,55 @@ function parseLocationForSchema(locRaw, region) {
   return { place, isRemote, country };
 }
 
+function extractDomainFromLogo(rawLogo) {
+  const p = normalizeLogoPath(rawLogo);
+  const m = p.match(/^\/api\/logo\/([a-z0-9.-]+\.[a-z]{2,})$/i);
+  return m ? m[1].toLowerCase() : "";
+}
+
 function buildJobPostingJsonLd(job, canonicalUrl) {
   const datePosted = String(job.posted_at || job.first_seen_at || new Date().toISOString()).slice(0, 10);
-  const baseDateMs = Date.parse(job.last_verified_at || job.first_seen_at || new Date().toISOString()) || Date.now();
-  const validThrough = job.deadline
+  const baseDateMs = Math.max(
+    Date.parse(job.last_verified_at || job.first_seen_at || new Date().toISOString()) || Date.now(),
+    Date.parse(datePosted) || Date.now()
+  );
+  let validThrough = job.deadline
     ? String(job.deadline).slice(0, 10)
     : new Date(baseDateMs + 60 * 86400 * 1000).toISOString().slice(0, 10);
+  if (validThrough < datePosted) {
+    validThrough = new Date(baseDateMs + 45 * 86400 * 1000).toISOString().slice(0, 10);
+  }
 
   const logoPath = normalizeLogoPath(job.logo_url);
+  const companyDomain = extractDomainFromLogo(job.logo_url);
   const { place, isRemote, country } = parseLocationForSchema(job.location, job.region);
+  const catSlug = categoryToSlug(job.role_category, job);
+  const catCfg = CATEGORY_CONFIGS[catSlug];
 
-  const descParts = [
-    `${job.company} is hiring for ${job.role} (${job.location || "North America"}).`,
-    job.season_term ? `Term: ${formatSeason(job.season_term, false)}.` : "",
-    job.degree_level && DEGREE_LABELS[job.degree_level] ? `Degree eligibility: ${DEGREE_LABELS[job.degree_level].en}.` : "",
-    job.salary ? `Disclosed compensation: ${job.salary}.` : "",
-    job.required_skills ? `Key skills: ${job.required_skills}.` : "",
-    job.visa_evidence ? `Work authorization note from JD: "${job.visa_evidence}".` : "",
-    job.summary ? job.summary : "",
-    "Verified daily by InternPing directly from employer ATS / official career feeds.",
+  const descBullets = [
+    job.season_term ? `<li><strong>Season / Term:</strong> ${esc(formatSeason(job.season_term, false))}</li>` : "",
+    job.degree_level && DEGREE_LABELS[job.degree_level]
+      ? `<li><strong>Degree Eligibility:</strong> ${esc(DEGREE_LABELS[job.degree_level].en)}</li>`
+      : "",
+    job.salary ? `<li><strong>Disclosed Compensation:</strong> ${esc(job.salary)}</li>` : "",
+    job.required_skills ? `<li><strong>Key Skills:</strong> ${esc(job.required_skills)}</li>` : "",
+    job.visa_evidence ? `<li><strong>Work Authorization Note from JD:</strong> &ldquo;${esc(job.visa_evidence)}&rdquo;</li>` : "",
   ].filter(Boolean);
+
+  const descriptionHtml = [
+    `<p>${esc(job.company)} is hiring for <strong>${esc(job.role)}</strong> in ${esc(job.location || "North America")}.</p>`,
+    job.summary ? `<p>${esc(job.summary)}</p>` : "",
+    descBullets.length ? `<ul>${descBullets.join("")}</ul>` : "",
+    `<p>Verified daily by InternPing directly from the employer&apos;s official ATS / career feed.</p>`,
+  ]
+    .filter(Boolean)
+    .join("");
 
   const posting = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
     title: job.role,
-    description: descParts.join(" "),
+    description: descriptionHtml,
     identifier: {
       "@type": "PropertyValue",
       name: "InternPing",
@@ -165,14 +193,18 @@ function buildJobPostingJsonLd(job, canonicalUrl) {
     datePosted,
     validThrough,
     employmentType: "INTERN",
-    directApply: true,
+    directApply: false,
     url: canonicalUrl,
     hiringOrganization: {
       "@type": "Organization",
       name: job.company,
+      ...(companyDomain ? { sameAs: `https://${companyDomain}` } : {}),
       ...(logoPath ? { logo: `${SITE_URL}${logoPath}` } : {}),
     },
     jobLocation: place,
+    ...(catCfg ? { occupationalCategory: catCfg.shortEn } : {}),
+    ...(job.industry ? { industry: job.industry } : {}),
+    ...(job.required_skills ? { skills: job.required_skills } : {}),
   };
 
   if (isRemote) {
@@ -204,9 +236,11 @@ function buildJobPostingJsonLd(job, canonicalUrl) {
 }
 
 function buildBreadcrumbJsonLd(job, isZh, canonicalUrl) {
-  const cat = job.role_category || "software_engineering";
-  const catLabel = CATEGORY_LABELS[cat]?.[isZh ? "zh" : "en"] || "Internships";
-  const langSuffix = isZh ? "&lang=zh" : "";
+  const catSlug = categoryToSlug(job.role_category, job);
+  const catCfg = CATEGORY_CONFIGS[catSlug];
+  const catLabel = catCfg ? (isZh ? catCfg.shortZh : catCfg.shortEn) : "Internships";
+  const coSlug = slugifyCompany(job.company);
+  const q = isZh ? "?lang=zh" : "";
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -221,13 +255,13 @@ function buildBreadcrumbJsonLd(job, isZh, canonicalUrl) {
         "@type": "ListItem",
         position: 2,
         name: catLabel,
-        item: `${SITE_URL}/?cat=${encodeURIComponent(cat)}${langSuffix}`,
+        item: `${SITE_URL}/categories/${catSlug}${q}`,
       },
       {
         "@type": "ListItem",
         position: 3,
         name: job.company,
-        item: `${SITE_URL}/?company=${encodeURIComponent(job.company)}${langSuffix}`,
+        item: `${SITE_URL}/companies/${coSlug}${q}`,
       },
       {
         "@type": "ListItem",
@@ -253,7 +287,10 @@ function renderJobHtml(job, relatedJobs, isZh) {
   const displayRole = isZh && job.role_zh ? job.role_zh : job.role;
   const displayLoc = isZh && job.location_zh ? job.location_zh : job.location || "North America";
   const catKey = job.role_category || "unclassified";
-  const catLabel = CATEGORY_LABELS[catKey]?.[isZh ? "zh" : "en"] || catKey;
+  const catSlug = categoryToSlug(catKey, job);
+  const coSlug = slugifyCompany(job.company);
+  const langQ = isZh ? "?lang=zh" : "";
+  const catLabel = CATEGORY_CONFIGS[catSlug]?.[isZh ? "shortZh" : "shortEn"] || CATEGORY_LABELS[catKey]?.[isZh ? "zh" : "en"] || catKey;
   const degLabel = job.degree_level && DEGREE_LABELS[job.degree_level] ? DEGREE_LABELS[job.degree_level][isZh ? "zh" : "en"] : null;
   const seasonLabel = formatSeason(job.season_term, isZh);
   const visaInfo = VISA_META[job.visa_status] || VISA_META.not_specified;
@@ -406,9 +443,9 @@ function renderJobHtml(job, relatedJobs, isZh) {
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="${isZh ? "/?lang=zh" : "/"}">${isZh ? "首页" : "Home"}</a>
       <span>/</span>
-      <a href="/?cat=${encodeURIComponent(catKey)}${isZh ? "&lang=zh" : ""}">${esc(catLabel)}</a>
+      <a href="/categories/${esc(catSlug)}${langQ}">${esc(catLabel)}</a>
       <span>/</span>
-      <a href="/?company=${encodeURIComponent(job.company)}${isZh ? "&lang=zh" : ""}">${esc(job.company)}</a>
+      <a href="/companies/${esc(coSlug)}${langQ}">${esc(job.company)}</a>
     </nav>
 
     ${isClosed ? `<div class="closed-banner">${isZh ? "该岗位已在官方 ATS 标记为关闭或过期，以下为历史核验档案，建议浏览下方同公司或其他在招岗位。" : "This posting has been marked closed or expired on the employer ATS. Browse active openings below."}</div>` : ""}
@@ -420,7 +457,7 @@ function renderJobHtml(job, relatedJobs, isZh) {
           <span style="position:absolute">${esc(initials)}</span>
         </div>
         <div style="min-width:0;flex:1">
-          <a class="co-name" href="/?company=${encodeURIComponent(job.company)}${isZh ? "&lang=zh" : ""}">${esc(job.company)}</a>
+          <a class="co-name" href="/companies/${esc(coSlug)}${langQ}">${esc(job.company)}</a>
           <h1>${esc(displayRole)}</h1>
           ${isZh && job.role_zh && job.role_zh !== job.role ? `<div class="sub-role">${esc(job.role)}</div>` : ""}
           <div class="meta-chips">
@@ -458,8 +495,11 @@ function renderJobHtml(job, relatedJobs, isZh) {
         <a id="apply-direct-btn" class="btn-primary" href="${esc(job.url)}" target="_blank" rel="noopener noreferrer">
           ${isZh ? "前往官方 ATS 直接投递 →" : "Apply Direct on Official ATS →"}
         </a>
-        <a class="btn-secondary" href="/?company=${encodeURIComponent(job.company)}${isZh ? "&lang=zh" : ""}">
+        <a class="btn-secondary" href="/companies/${esc(coSlug)}${langQ}">
           ${isZh ? `查看 ${esc(job.company)} 全部在招岗位` : `All ${esc(job.company)} Internships`}
+        </a>
+        <a class="btn-secondary" href="/categories/${esc(catSlug)}${langQ}">
+          ${isZh ? `更多 ${esc(catLabel)} 岗位` : `More ${esc(catLabel)}`}
         </a>
         <a class="btn-secondary" href="${isZh ? "/digest/latest?lang=zh" : "/digest/latest"}">
           ${isZh ? "本周实习周报" : "Weekly Digest"}

@@ -10,7 +10,15 @@
  *  4) RSS consumer write throttling (2h per poller) & crawler filtering for /api/events.
  */
 
-const SITE_URL = "https://internping.com";
+import {
+  SITE_URL,
+  ACTIVE_WHERE,
+  CATEGORY_ORDER,
+  CATEGORY_CONFIGS,
+  FLAGSHIP_COMPANIES,
+  slugifyCompany,
+} from "./seo_catalog.js";
+
 const BOT_UA_RE =
   /(bot|crawler|spider|slurp|headless|lighthouse|pingdom|uptime|curl|wget|python-requests|go-http-client|scrapy)/i;
 
@@ -361,44 +369,54 @@ export async function tryFastApiResponse(request, env, url, ctx) {
   return null;
 }
 
+function renderSitemapUrlEntry({ loc, enLoc, zhLoc, lastMod, changefreq, priority }) {
+  return `  <url>\n    <loc>${xmlEscape(loc)}</loc>\n    <lastmod>${xmlEscape(lastMod)}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n    <xhtml:link rel="alternate" hreflang="en" href="${xmlEscape(enLoc)}" />\n    <xhtml:link rel="alternate" hreflang="zh-Hans" href="${xmlEscape(zhLoc)}" />\n    <xhtml:link rel="alternate" hreflang="x-default" href="${xmlEscape(enLoc)}" />\n  </url>`;
+}
+
 export async function handleOptimizedSitemap(request, env, url, ctx) {
-  return withEdgeCache(request, url, ctx, 3600, async () => {
+  const compute = async () => {
     const db = env.DB;
-    const [preDigest, preComps, jobsRes] = await Promise.all([
+    const [preDigest, compRes, jobsRes] = await Promise.all([
       getMetaJson(db, "precomputed_digest_meta"),
-      getMetaJson(db, "precomputed_featured_companies"),
+      db
+        .prepare(
+          `SELECT company, COUNT(*) AS cnt, MAX(substr(COALESCE(last_verified_at, first_seen_at), 1, 10)) AS lm
+           FROM internship
+           WHERE ${ACTIVE_WHERE}
+           GROUP BY company
+           ORDER BY cnt DESC, company ASC
+           LIMIT 220`
+        )
+        .all()
+        .catch(() => ({ results: [] })),
       db
         .prepare(
           `SELECT id, substr(COALESCE(last_verified_at, first_seen_at), 1, 10) AS lm
            FROM internship
-           WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship')
+           WHERE ${ACTIVE_WHERE}
            ORDER BY first_seen_at DESC, id DESC
-           LIMIT 2500`
+           LIMIT 5000`
         )
         .all()
         .catch(() => ({ results: [] })),
     ]);
 
-    if (!preDigest || !Array.isArray(preComps) || preComps.length === 0) {
+    const jobRows = jobsRes?.results || [];
+    const compRows = compRes?.results || [];
+    if (jobRows.length === 0 && compRows.length === 0) {
       return null;
     }
 
-    const lastMod = String(preDigest.latest_date || new Date().toISOString().slice(0, 10)).slice(
-      0,
-      10
-    );
-    const topCompanies = preComps
-      .filter((c) => c.company && Number(c.count) >= 2)
-      .slice(0, 40)
-      .map((c) => c.company);
+    const lastMod = String(
+      preDigest?.latest_date || jobRows[0]?.lm || new Date().toISOString().slice(0, 10)
+    ).slice(0, 10);
 
+    const blocks = [];
+
+    // 1. Homepage & High-Intent Filter Landing Pages (non-overlapping with SSR category/company routes)
     const staticSpecs = [
       { params: {}, priority: "1.0", changefreq: "daily" },
       { params: { lang: "zh" }, priority: "0.95", changefreq: "daily" },
-      { params: { cat: "ai_ml" }, priority: "0.85", changefreq: "daily" },
-      { params: { cat: "software_engineering" }, priority: "0.85", changefreq: "daily" },
-      { params: { cat: "data_analytics" }, priority: "0.80", changefreq: "daily" },
-      { params: { cat: "research" }, priority: "0.80", changefreq: "daily" },
       { params: { term: "summer_2027" }, priority: "0.85", changefreq: "daily" },
       { params: { term: "winter_spring_2027" }, priority: "0.75", changefreq: "daily" },
       { params: { visa: "open_to_international" }, priority: "0.85", changefreq: "daily" },
@@ -414,62 +432,141 @@ export async function handleOptimizedSitemap(request, env, url, ctx) {
       { params: { degree: "masters" }, priority: "0.75", changefreq: "daily" },
       { params: { degree: "phd" }, priority: "0.75", changefreq: "daily" },
     ];
+    for (const entry of staticSpecs) {
+      const loc = buildCanonicalUrl(entry.params);
+      const enLoc = buildCanonicalUrl({ ...entry.params, lang: null });
+      const zhLoc = buildCanonicalUrl({ ...entry.params, lang: "zh" });
+      blocks.push(
+        renderSitemapUrlEntry({
+          loc,
+          enLoc,
+          zhLoc,
+          lastMod,
+          changefreq: entry.changefreq,
+          priority: entry.priority,
+        })
+      );
+    }
 
-    const companySpecs = topCompanies.map((c) => ({
-      params: { company: c },
-      priority: "0.75",
-      changefreq: "daily",
-    }));
+    // 2. SSR Hubs & Weekly Digest
+    for (const hub of [
+      { path: "/categories", priority: "0.90", changefreq: "daily" },
+      { path: "/companies", priority: "0.90", changefreq: "daily" },
+      { path: "/digest/latest", priority: "0.90", changefreq: "weekly" },
+    ]) {
+      const enLoc = `${SITE_URL}${hub.path}`;
+      const zhLoc = `${SITE_URL}${hub.path}?lang=zh`;
+      blocks.push(
+        renderSitemapUrlEntry({
+          loc: enLoc,
+          enLoc,
+          zhLoc,
+          lastMod,
+          changefreq: hub.changefreq,
+          priority: hub.priority,
+        })
+      );
+      if (hub.path === "/digest/latest") {
+        blocks.push(
+          renderSitemapUrlEntry({
+            loc: zhLoc,
+            enLoc,
+            zhLoc,
+            lastMod,
+            changefreq: hub.changefreq,
+            priority: "0.85",
+          })
+        );
+      }
+    }
 
-    const urlsXml = [...staticSpecs, ...companySpecs]
-      .map((entry) => {
-        const loc = buildCanonicalUrl(entry.params);
-        const baseEn = buildCanonicalUrl({ ...entry.params, lang: null });
-        const baseZh = buildCanonicalUrl({ ...entry.params, lang: "zh" });
-        return `  <url>\n    <loc>${xmlEscape(loc)}</loc>\n    <lastmod>${xmlEscape(lastMod)}</lastmod>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n    <xhtml:link rel="alternate" hreflang="en" href="${xmlEscape(baseEn)}" />\n    <xhtml:link rel="alternate" hreflang="zh-Hans" href="${xmlEscape(baseZh)}" />\n    <xhtml:link rel="alternate" hreflang="x-default" href="${xmlEscape(baseEn)}" />\n  </url>`;
-      })
-      .join("\n");
+    // 3. Standalone SSR Category Landing Pages (SWE / AI / Quant / Data / Research)
+    for (const slug of CATEGORY_ORDER) {
+      const cfg = CATEGORY_CONFIGS[slug];
+      const enLoc = `${SITE_URL}/categories/${slug}`;
+      const zhLoc = `${SITE_URL}/categories/${slug}?lang=zh`;
+      blocks.push(
+        renderSitemapUrlEntry({
+          loc: enLoc,
+          enLoc,
+          zhLoc,
+          lastMod,
+          changefreq: "daily",
+          priority: cfg.priority || "0.90",
+        })
+      );
+      blocks.push(
+        renderSitemapUrlEntry({
+          loc: zhLoc,
+          enLoc,
+          zhLoc,
+          lastMod,
+          changefreq: "daily",
+          priority: "0.85",
+        })
+      );
+    }
 
-    const digestBlock = [
-      `  <url>`,
-      `    <loc>${SITE_URL}/digest/latest</loc>`,
-      `    <lastmod>${xmlEscape(lastMod)}</lastmod>`,
-      `    <changefreq>weekly</changefreq>`,
-      `    <priority>0.90</priority>`,
-      `    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/digest/latest" />`,
-      `    <xhtml:link rel="alternate" hreflang="zh-Hans" href="${SITE_URL}/digest/latest?lang=zh" />`,
-      `    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/digest/latest" />`,
-      `  </url>`,
-      `  <url>`,
-      `    <loc>${SITE_URL}/digest/latest?lang=zh</loc>`,
-      `    <lastmod>${xmlEscape(lastMod)}</lastmod>`,
-      `    <changefreq>weekly</changefreq>`,
-      `    <priority>0.85</priority>`,
-      `    <xhtml:link rel="alternate" hreflang="en" href="${SITE_URL}/digest/latest" />`,
-      `    <xhtml:link rel="alternate" hreflang="zh-Hans" href="${SITE_URL}/digest/latest?lang=zh" />`,
-      `    <xhtml:link rel="alternate" hreflang="x-default" href="${SITE_URL}/digest/latest" />`,
-      `  </url>`,
-    ].join("\n");
+    // 4. Standalone SSR Core & Top Active Company Landing Pages (/companies/:slug)
+    const seenCompanySlugs = new Set();
+    for (const c of compRows) {
+      if (!c.company) continue;
+      const slug = slugifyCompany(c.company);
+      if (!slug || seenCompanySlugs.has(slug)) continue;
+      const isFlagship = Boolean(FLAGSHIP_COMPANIES[slug]);
+      const cnt = Number(c.cnt || 0);
+      if (!isFlagship && cnt < 2) continue;
+      if (seenCompanySlugs.size >= 150) break;
+      seenCompanySlugs.add(slug);
 
-    const jobRows = jobsRes?.results || [];
-    const jobsBlock = jobRows
-      .map((j) => {
-        const lm = String(j.lm || lastMod).slice(0, 10);
-        const enLoc = `${SITE_URL}/jobs/${j.id}`;
-        const zhLoc = `${SITE_URL}/jobs/${j.id}?lang=zh`;
-        return `  <url>\n    <loc>${enLoc}</loc>\n    <lastmod>${xmlEscape(lm)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.72</priority>\n    <xhtml:link rel="alternate" hreflang="en" href="${enLoc}" />\n    <xhtml:link rel="alternate" hreflang="zh-Hans" href="${zhLoc}" />\n    <xhtml:link rel="alternate" hreflang="x-default" href="${enLoc}" />\n  </url>`;
-      })
-      .join("\n");
+      const enLoc = `${SITE_URL}/companies/${slug}`;
+      const zhLoc = `${SITE_URL}/companies/${slug}?lang=zh`;
+      blocks.push(
+        renderSitemapUrlEntry({
+          loc: enLoc,
+          enLoc,
+          zhLoc,
+          lastMod: String(c.lm || lastMod).slice(0, 10),
+          changefreq: "daily",
+          priority: isFlagship || cnt >= 10 ? "0.85" : "0.80",
+        })
+      );
+    }
 
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urlsXml}\n${digestBlock}${jobsBlock ? `\n${jobsBlock}` : ""}\n</urlset>\n`;
+    // 5. All Active Individual Job Detail SSR Pages (/jobs/:id with JobPosting JSON-LD)
+    for (const j of jobRows) {
+      const lm = String(j.lm || lastMod).slice(0, 10);
+      const enLoc = `${SITE_URL}/jobs/${j.id}`;
+      const zhLoc = `${SITE_URL}/jobs/${j.id}?lang=zh`;
+      blocks.push(
+        renderSitemapUrlEntry({
+          loc: enLoc,
+          enLoc,
+          zhLoc,
+          lastMod: lm,
+          changefreq: "weekly",
+          priority: "0.72",
+        })
+      );
+    }
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${blocks.join("\n")}\n</urlset>\n`;
     return new Response(xml, {
       status: 200,
       headers: {
         "Content-Type": "application/xml; charset=utf-8",
         "Cache-Control": "public, max-age=900, s-maxage=3600",
+        "X-InternPing-Sitemap-Urls": String(blocks.length),
       },
     });
-  });
+  };
+
+  if (request.method === "HEAD") {
+    const resp = await compute();
+    if (!resp) return null;
+    return new Response(null, { status: resp.status, headers: resp.headers });
+  }
+  return withEdgeCache(request, url, ctx, 3600, compute);
 }
 
 export async function invalidatePrecomputedMetadata(db) {

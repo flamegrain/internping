@@ -20,8 +20,9 @@ dist/
 .vscode/
 .idea/
 
-# Vercel
+# Vercel / Cloudflare local cache
 .vercel
+.wrangler/
 
 # Handoff docs
 .handoff.md

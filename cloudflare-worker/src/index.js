@@ -1,6 +1,7 @@
 import coreWorker from "./core.js";
 import { handleLogoProxy } from "./logo_proxy.js";
 import { handleJobDetailPage } from "./job_pages.js";
+import { handleCategoryPage, handleCompanyPage } from "./landing_pages.js";
 import {
   handleEvents,
   handleAnalyticsSummary,
@@ -48,6 +49,26 @@ export default {
       return handleJobDetailPage(request, env, url, ctx);
     }
 
+    // Edge SSR Category Landing Pages (/categories, /categories/:slug, /category/* -> 301)
+    if (
+      url.pathname === "/categories" ||
+      url.pathname === "/category" ||
+      url.pathname.startsWith("/categories/") ||
+      url.pathname.startsWith("/category/")
+    ) {
+      return handleCategoryPage(request, env, url, ctx);
+    }
+
+    // Edge SSR Core Company Landing Pages (/companies, /companies/:slug, /company/* -> 301)
+    if (
+      url.pathname === "/companies" ||
+      url.pathname === "/company" ||
+      url.pathname.startsWith("/companies/") ||
+      url.pathname.startsWith("/company/")
+    ) {
+      return handleCompanyPage(request, env, url, ctx);
+    }
+
     if (
       (url.pathname === "/digest" || url.pathname === "/digest/" || url.pathname === "/digest/latest") &&
       (request.method === "GET" || request.method === "HEAD")
@@ -58,7 +79,7 @@ export default {
       return handlePublicDigest(request, env, url, ctx);
     }
 
-    if (url.pathname === "/sitemap.xml" && request.method === "GET") {
+    if (url.pathname === "/sitemap.xml" && (request.method === "GET" || request.method === "HEAD")) {
       const fastSitemap = await handleOptimizedSitemap(request, env, url, ctx);
       if (fastSitemap) return fastSitemap;
       return withEdgeCache(request, url, ctx, 1800, async () => {
