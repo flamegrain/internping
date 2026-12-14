@@ -26,9 +26,31 @@ const EDGE_CACHED_API_TTLS = {
   "/subscribe/preview": 300,
 };
 
-export default {
-  async fetch(request, env, ctx) {
-    const url = new URL(request.url);
+const SAMEORIGIN_IFRAME_PATHS = new Set(["/api/subscribe/preview", "/subscribe/preview"]);
+
+function withSecurityHeaders(response, pathname) {
+  if (!response || response.status === 101) return response;
+  const allowSameOriginFrame = SAMEORIGIN_IFRAME_PATHS.has(pathname);
+  const headers = new Headers(response.headers);
+  headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", allowSameOriginFrame ? "SAMEORIGIN" : "DENY");
+  headers.set(
+    "Content-Security-Policy",
+    allowSameOriginFrame
+      ? "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests"
+      : "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests"
+  );
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+async function routeRequest(request, env, ctx, url) {
 
     // Canonicalize www.internping.com -> https://internping.com
     if (url.hostname === "www.internping.com") {
@@ -179,5 +201,12 @@ export default {
     }
 
     return coreWorker.fetch(request, env, ctx);
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const response = await routeRequest(request, env, ctx, url);
+    return withSecurityHeaders(response, url.pathname);
   },
 };
