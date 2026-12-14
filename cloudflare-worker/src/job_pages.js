@@ -9,7 +9,11 @@
  *   - Primary-key lookup (`1 row_read`) + partial-index related jobs (`~6 rows_read`)
  */
 
-import { withEdgeCache } from "./d1_optimizer.js";
+import {
+  withEdgeCache,
+  getRelatedJobsByCompany,
+  getRelatedJobsByCategory,
+} from "./d1_optimizer.js";
 import {
   SITE_URL,
   CF_BEACON_TOKEN,
@@ -588,38 +592,19 @@ export async function handleJobDetailPage(request, env, url, ctx) {
       );
     }
 
-    // Fetch up to 6 related active internships via partial indexes (~7 rows_read)
+    // Fetch up to 6 related active internships from shared memory+edge caches
+    // (filters out current jobId in JS so all job pages at the same company/category share 1 cache entry)
     let related = [];
     try {
-      const sameCo = await db
-        .prepare(
-          `SELECT id, company, role, role_zh, location, location_zh, salary
-           FROM internship
-           WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship')
-             AND company = ? COLLATE NOCASE AND id != ?
-           ORDER BY first_seen_at DESC, id DESC
-           LIMIT 6`
-        )
-        .bind(job.company, jobId)
-        .all();
-      related = sameCo?.results || [];
+      related = await getRelatedJobsByCompany(db, ctx, job.company, jobId, 6);
       if (related.length < 4 && job.role_category) {
-        const sameCat = await db
-          .prepare(
-            `SELECT id, company, role, role_zh, location, location_zh, salary
-             FROM internship
-             WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship')
-               AND role_category = ? AND id != ?
-             ORDER BY first_seen_at DESC, id DESC
-             LIMIT ?`
-          )
-          .bind(job.role_category, jobId, 6 - related.length)
-          .all();
+        const sameCat = await getRelatedJobsByCategory(db, ctx, job.role_category, jobId, 6);
         const seenIds = new Set(related.map((x) => x.id));
-        for (const r of sameCat?.results || []) {
+        for (const r of sameCat) {
           if (!seenIds.has(r.id)) {
             related.push(r);
             seenIds.add(r.id);
+            if (related.length >= 6) break;
           }
         }
       }
@@ -632,15 +617,15 @@ export async function handleJobDetailPage(request, env, url, ctx) {
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=300, s-maxage=3600",
+        "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
         "X-InternPing-SSR": "job-detail",
       },
     });
   };
 
-  if (request.method === "HEAD") {
-    const resp = await compute();
-    return new Response(null, { status: resp.status, headers: resp.headers });
-  }
-  return withEdgeCache(request, url, ctx, 3600, compute);
+  return withEdgeCache(request, url, ctx, 3600, compute, {
+    browserMaxAge: 300,
+    swrSeconds: 86400,
+    stripTrackingParams: true,
+  });
 }

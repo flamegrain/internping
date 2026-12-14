@@ -16,7 +16,13 @@
  *   - Zero fabricated data: all counts, pay ranges, H-1B tiers, and visa badges come strictly from D1
  */
 
-import { withEdgeCache } from "./d1_optimizer.js";
+import {
+  withEdgeCache,
+  getAllCompanyStats,
+  lookupCompanyStatsBySlug,
+  getTopPeerCompanies,
+  getCategorySummaries,
+} from "./d1_optimizer.js";
 import {
   SITE_URL,
   CF_BEACON_TOKEN,
@@ -402,19 +408,31 @@ function wrapHtml({
 </html>`;
 }
 
-async function handleCategoriesIndex(env, isZh) {
+async function handleCategoriesIndex(env, isZh, ctx) {
   const db = env.DB;
+  const summaries = await getCategorySummaries(db, ctx);
   const counts = {};
-  await Promise.all(
-    CATEGORY_ORDER.map(async (slug) => {
-      const cfg = CATEGORY_CONFIGS[slug];
-      const row = await db
-        .prepare(`SELECT COUNT(*) AS cnt, MAX(substr(COALESCE(last_verified_at, first_seen_at), 1, 10)) AS lm FROM internship WHERE ${ACTIVE_WHERE} AND ${cfg.whereSql}`)
-        .first()
-        .catch(() => ({ cnt: 0, lm: null }));
-      counts[slug] = { count: Number(row?.cnt || 0), lastMod: row?.lm || new Date().toISOString().slice(0, 10) };
-    })
-  );
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (summaries) {
+    for (const slug of CATEGORY_ORDER) {
+      const s = summaries[slug];
+      counts[slug] = {
+        count: Number(s?.count || 0),
+        lastMod: String(s?.last_mod || todayIso).slice(0, 10),
+      };
+    }
+  } else {
+    await Promise.all(
+      CATEGORY_ORDER.map(async (slug) => {
+        const cfg = CATEGORY_CONFIGS[slug];
+        const row = await db
+          .prepare(`SELECT COUNT(*) AS cnt, MAX(substr(COALESCE(last_verified_at, first_seen_at), 1, 10)) AS lm FROM internship WHERE ${ACTIVE_WHERE} AND ${cfg.whereSql}`)
+          .first()
+          .catch(() => ({ cnt: 0, lm: null }));
+        counts[slug] = { count: Number(row?.cnt || 0), lastMod: row?.lm || todayIso };
+      })
+    );
+  }
 
   const q = isZh ? "?lang=zh" : "";
   const enUrl = `${SITE_URL}/categories`;
@@ -505,7 +523,7 @@ async function handleCategoriesIndex(env, isZh) {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=300, s-maxage=3600",
+      "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
       "X-InternPing-SSR": "categories-hub",
     },
   });
@@ -524,12 +542,14 @@ export async function handleCategoryPage(request, env, url, ctx) {
     if (url.pathname !== "/categories") {
       return Response.redirect(`${SITE_URL}/categories${q}`, 301);
     }
-    const compute = () => handleCategoriesIndex(env, isZh);
-    if (request.method === "HEAD") {
-      const r = await compute();
-      return new Response(null, { status: r.status, headers: r.headers });
-    }
-    return withEdgeCache(request, url, ctx, 3600, compute);
+    return withEdgeCache(
+      request,
+      url,
+      ctx,
+      3600,
+      () => handleCategoriesIndex(env, isZh, ctx),
+      { browserMaxAge: 300, swrSeconds: 86400, stripTrackingParams: true }
+    );
   }
 
   const m = cleanPath.match(/^\/(?:categories|category)\/([a-z0-9_-]+)$/i);
@@ -549,13 +569,8 @@ export async function handleCategoryPage(request, env, url, ctx) {
 
   const compute = async () => {
     const db = env.DB;
-    const [countRow, jobsRes, allMetaRes] = await Promise.all([
-      db
-        .prepare(
-          `SELECT COUNT(*) AS cnt, COUNT(DISTINCT company) AS companies, MAX(substr(COALESCE(last_verified_at, first_seen_at), 1, 10)) AS lm
-           FROM internship WHERE ${ACTIVE_WHERE} AND ${cfg.whereSql}`
-        )
-        .first(),
+    const [summaries, jobsRes] = await Promise.all([
+      getCategorySummaries(db, ctx),
       db
         .prepare(
           `SELECT id, company, role, role_zh, location, location_zh, salary, salary_min, salary_max, salary_period,
@@ -566,23 +581,40 @@ export async function handleCategoryPage(request, env, url, ctx) {
            LIMIT 80`
         )
         .all(),
-      db
-        .prepare(
-          `SELECT company, COUNT(*) AS cnt
-           FROM internship
-           WHERE ${ACTIVE_WHERE} AND ${cfg.whereSql}
-           GROUP BY company
-           ORDER BY cnt DESC, company ASC
-           LIMIT 16`
-        )
-        .all(),
     ]);
 
-    const totalCount = Number(countRow?.cnt || 0);
-    const totalCompanies = Number(countRow?.companies || 0);
-    const lastMod = String(countRow?.lm || new Date().toISOString().slice(0, 10)).slice(0, 10);
     const jobs = jobsRes?.results || [];
-    const topHiringCos = allMetaRes?.results || [];
+    const catSummary = summaries?.[cfg.slug] || null;
+    let totalCount = Number(catSummary?.count ?? -1);
+    let totalCompanies = Number(catSummary?.companies ?? -1);
+    let lastMod = String(catSummary?.last_mod || "").slice(0, 10);
+    let topHiringCos = Array.isArray(catSummary?.top_companies) ? catSummary.top_companies : null;
+
+    if (totalCount < 0 || !topHiringCos) {
+      const [countRow, allMetaRes] = await Promise.all([
+        db
+          .prepare(
+            `SELECT COUNT(*) AS cnt, COUNT(DISTINCT company) AS companies, MAX(substr(COALESCE(last_verified_at, first_seen_at), 1, 10)) AS lm
+             FROM internship WHERE ${ACTIVE_WHERE} AND ${cfg.whereSql}`
+          )
+          .first(),
+        db
+          .prepare(
+            `SELECT company, COUNT(*) AS cnt
+             FROM internship
+             WHERE ${ACTIVE_WHERE} AND ${cfg.whereSql}
+             GROUP BY company
+             ORDER BY cnt DESC, company ASC
+             LIMIT 16`
+          )
+          .all(),
+      ]);
+      totalCount = Number(countRow?.cnt || 0);
+      totalCompanies = Number(countRow?.companies || 0);
+      lastMod = String(countRow?.lm || new Date().toISOString().slice(0, 10)).slice(0, 10);
+      topHiringCos = allMetaRes?.results || [];
+    }
+    if (!lastMod) lastMod = new Date().toISOString().slice(0, 10);
 
     const payStats = computeHourlyStats(jobs);
     const visaOpenCount = jobs.filter(
@@ -782,39 +814,24 @@ export async function handleCategoryPage(request, env, url, ctx) {
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=300, s-maxage=3600",
+        "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
         "X-InternPing-SSR": `category-${cfg.slug}`,
       },
     });
   };
 
-  if (request.method === "HEAD") {
-    const r = await compute();
-    return new Response(null, { status: r.status, headers: r.headers });
-  }
-  return withEdgeCache(request, url, ctx, 3600, compute);
+  return withEdgeCache(request, url, ctx, 3600, compute, {
+    browserMaxAge: 300,
+    swrSeconds: 86400,
+    stripTrackingParams: true,
+  });
 }
 
-async function handleCompaniesIndex(env, isZh) {
-  const db = env.DB;
-  const res = await db
-    .prepare(
-      `SELECT company, COUNT(*) AS cnt,
-              MAX(logo_url) AS logo_url,
-              MAX(h1b_tier) AS h1b_tier,
-              MAX(substr(COALESCE(last_verified_at, first_seen_at), 1, 10)) AS lm
-       FROM internship
-       WHERE ${ACTIVE_WHERE}
-       GROUP BY company
-       HAVING cnt >= 2
-       ORDER BY cnt DESC, company ASC
-       LIMIT 120`
-    )
-    .all();
-
-  const companies = res?.results || [];
+async function handleCompaniesIndex(env, isZh, ctx) {
+  const allCompanies = await getAllCompanyStats(env.DB, ctx);
+  const companies = allCompanies.filter((c) => Number(c.cnt) >= 2).slice(0, 120);
   const totalShown = companies.length;
-  const lastMod = companies[0]?.lm || new Date().toISOString().slice(0, 10);
+  const lastMod = companies[0]?.last_mod || new Date().toISOString().slice(0, 10);
   const q = isZh ? "?lang=zh" : "";
   const enUrl = `${SITE_URL}/companies`;
   const zhUrl = `${SITE_URL}/companies?lang=zh`;
@@ -924,45 +941,25 @@ async function handleCompaniesIndex(env, isZh) {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=300, s-maxage=3600",
+      "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
       "X-InternPing-SSR": "companies-hub",
     },
   });
 }
 
-async function resolveCompanyBySlug(db, slug) {
-  // 1. Check curated flagship dictionary
+async function resolveCompanyBySlug(db, ctx, slug) {
+  // 1. Check curated flagship dictionary (0 D1 reads)
   const flagship = FLAGSHIP_COMPANIES[slug];
   if (flagship) {
     return { companyName: flagship.name, flagship };
   }
 
-  // 2. Check precomputed_featured_companies in app_metadata (O(1) read)
-  try {
-    const row = await db
-      .prepare("SELECT value FROM app_metadata WHERE key = 'precomputed_featured_companies' LIMIT 1")
-      .first();
-    if (row?.value) {
-      const list = JSON.parse(row.value);
-      if (Array.isArray(list)) {
-        const hit = list.find((c) => slugifyCompany(c.company) === slug);
-        if (hit?.company) return { companyName: hit.company, flagship: null };
-      }
-    }
-  } catch {
-    // fall through
+  // 2. Shared memory + Edge-cached company_stats directory (0 D1 reads when warm, 1 row_read on cold PoP)
+  const hit = await lookupCompanyStatsBySlug(db, ctx, slug);
+  if (hit?.company) {
+    return { companyName: hit.company, flagship: null };
   }
 
-  // 3. Fallback: scan distinct active company names (small cardinality ~540)
-  const distinctRes = await db
-    .prepare(`SELECT DISTINCT company FROM internship WHERE ${ACTIVE_WHERE}`)
-    .all()
-    .catch(() => ({ results: [] }));
-  for (const r of distinctRes?.results || []) {
-    if (slugifyCompany(r.company) === slug) {
-      return { companyName: r.company, flagship: null };
-    }
-  }
   return null;
 }
 
@@ -978,12 +975,14 @@ export async function handleCompanyPage(request, env, url, ctx) {
     if (url.pathname !== "/companies") {
       return Response.redirect(`${SITE_URL}/companies${q}`, 301);
     }
-    const compute = () => handleCompaniesIndex(env, isZh);
-    if (request.method === "HEAD") {
-      const r = await compute();
-      return new Response(null, { status: r.status, headers: r.headers });
-    }
-    return withEdgeCache(request, url, ctx, 3600, compute);
+    return withEdgeCache(
+      request,
+      url,
+      ctx,
+      3600,
+      () => handleCompaniesIndex(env, isZh, ctx),
+      { browserMaxAge: 300, swrSeconds: 86400, stripTrackingParams: true }
+    );
   }
 
   const m = cleanPath.match(/^\/(?:companies|company)\/([a-z0-9-]+)$/i);
@@ -998,7 +997,7 @@ export async function handleCompanyPage(request, env, url, ctx) {
 
   const compute = async () => {
     const db = env.DB;
-    const resolved = await resolveCompanyBySlug(db, canonicalSlug);
+    const resolved = await resolveCompanyBySlug(db, ctx, canonicalSlug);
     if (!resolved) {
       return new Response(
         `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Company Not Found — InternPing</title></head><body style="font-family:sans-serif;padding:48px;text-align:center;background:#FAF9F6;color:#1C1917"><h1>Company Not Found</h1><p>This employer currently has no verified listings in InternPing.</p><p><a href="/companies">Browse All Hiring Companies →</a></p></body></html>`,
@@ -1013,8 +1012,8 @@ export async function handleCompanyPage(request, env, url, ctx) {
     }
 
     const { companyName, flagship } = resolved;
-    // Uses partial index ix_internship_active_company!
-    const [jobsRes, peersRes] = await Promise.all([
+    // Uses partial index ix_internship_active_company + shared cached peer list (0 SQL GROUP BY scans!)
+    const [jobsRes, peers] = await Promise.all([
       db
         .prepare(
           `SELECT id, company, role, role_zh, role_category, location, location_zh, salary, salary_min, salary_max, salary_period,
@@ -1026,22 +1025,10 @@ export async function handleCompanyPage(request, env, url, ctx) {
         )
         .bind(companyName)
         .all(),
-      db
-        .prepare(
-          `SELECT company, COUNT(*) AS cnt
-           FROM internship
-           WHERE ${ACTIVE_WHERE} AND company != ? COLLATE NOCASE
-           GROUP BY company
-           ORDER BY cnt DESC
-           LIMIT 12`
-        )
-        .bind(companyName)
-        .all()
-        .catch(() => ({ results: [] })),
+      getTopPeerCompanies(db, ctx, companyName, 12),
     ]);
 
     const jobs = jobsRes?.results || [];
-    const peers = peersRes?.results || [];
     const displayCompany = jobs[0]?.company || companyName;
     const zhDisplay = flagship?.zh || displayCompany;
     const logoPath = normalizeLogoPath(jobs.find((j) => j.logo_url)?.logo_url);
@@ -1302,15 +1289,15 @@ export async function handleCompanyPage(request, env, url, ctx) {
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=300, s-maxage=3600",
+        "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
         "X-InternPing-SSR": `company-${canonicalSlug}`,
       },
     });
   };
 
-  if (request.method === "HEAD") {
-    const r = await compute();
-    return new Response(null, { status: r.status, headers: r.headers });
-  }
-  return withEdgeCache(request, url, ctx, 3600, compute);
+  return withEdgeCache(request, url, ctx, 3600, compute, {
+    browserMaxAge: 300,
+    swrSeconds: 86400,
+    stripTrackingParams: true,
+  });
 }

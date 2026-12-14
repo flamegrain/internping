@@ -73,9 +73,6 @@ export default {
       (url.pathname === "/digest" || url.pathname === "/digest/" || url.pathname === "/digest/latest") &&
       (request.method === "GET" || request.method === "HEAD")
     ) {
-      if (request.method === "GET" && url.pathname === "/digest/latest") {
-        return withEdgeCache(request, url, ctx, 600, () => handlePublicDigest(request, env, url, ctx));
-      }
       return handlePublicDigest(request, env, url, ctx);
     }
 
@@ -123,24 +120,44 @@ export default {
     }
 
     if (url.pathname.startsWith("/api/") || url.pathname === "/api") {
-      if (request.method === "GET") {
+      if (request.method === "GET" || request.method === "HEAD") {
         const fastResp = await tryFastApiResponse(request, env, url, ctx);
         if (fastResp) return fastResp;
 
         const apiPath = url.pathname.replace(/^\/api(?=\/|$)/, "") || "/";
-        const ttl = EDGE_CACHED_API_TTLS[apiPath] || 0;
+        let ttl = EDGE_CACHED_API_TTLS[apiPath] || 0;
+        if (apiPath === "/internships" && url.searchParams.get("skill")) {
+          ttl = 1800;
+        }
         if (ttl > 0) {
-          return withEdgeCache(request, url, ctx, ttl, () => coreWorker.fetch(request, env, ctx));
+          return withEdgeCache(
+            request,
+            url,
+            ctx,
+            ttl,
+            () => {
+              const reqForOrigin =
+                request.method === "HEAD"
+                  ? new Request(request.url, { method: "GET", headers: request.headers })
+                  : request;
+              return coreWorker.fetch(reqForOrigin, env, ctx);
+            },
+            {
+              browserMaxAge: Math.min(180, ttl),
+              swrSeconds: apiPath === "/internships" && url.searchParams.get("skill") ? 86400 : 3600,
+            }
+          );
         }
       }
 
-      if (request.method === "POST" && /^\/api\/internships\/\d+\/report-closed$/.test(url.pathname)) {
+      const reportMatch = url.pathname.match(/^\/api\/internships\/(\d+)\/report-closed$/);
+      if (request.method === "POST" && reportMatch) {
         const resp = await coreWorker.fetch(request, env, ctx);
         if (resp.ok) {
           try {
             const cloned = await resp.clone().json();
             if (cloned?.closed_in_db) {
-              const p = invalidatePrecomputedMetadata(env.DB);
+              const p = invalidatePrecomputedMetadata(env.DB, Number(reportMatch[1]));
               if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
               else await p;
             }
@@ -150,6 +167,15 @@ export default {
         }
         return resp;
       }
+    }
+
+    // Edge-cache public SSR homepage & filter/skill landing pages (/, /?skill=..., /?cat=..., etc.)
+    if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
+      return withEdgeCache(request, url, ctx, 3600, () => coreWorker.fetch(request, env, ctx), {
+        browserMaxAge: 60,
+        swrSeconds: 86400,
+        stripTrackingParams: true,
+      });
     }
 
     return coreWorker.fetch(request, env, ctx);

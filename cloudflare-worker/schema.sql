@@ -78,6 +78,34 @@ CREATE INDEX IF NOT EXISTS ix_internship_active_company
   ON internship (company COLLATE NOCASE, first_seen_at DESC, id DESC)
   WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship');
 
+-- Materialized active company directory & ranking (rebuilt on daily sync; ~540 rows)
+-- Eliminates full-table GROUP BY / DISTINCT company scans on /companies/* and /sitemap.xml
+CREATE TABLE IF NOT EXISTS company_stats (
+  slug TEXT PRIMARY KEY,
+  company TEXT NOT NULL,
+  cnt INTEGER NOT NULL DEFAULT 0,
+  logo_url TEXT,
+  h1b_tier TEXT,
+  last_mod TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ix_company_stats_cnt
+  ON company_stats (cnt DESC, company ASC);
+
+-- Normalized active skill index (eliminates full-table LIKE scans on required_skills / preferred_skills)
+CREATE TABLE IF NOT EXISTS internship_skills (
+  skill_lower TEXT NOT NULL,
+  internship_id INTEGER NOT NULL,
+  first_seen_at TEXT NOT NULL,
+  PRIMARY KEY (skill_lower, internship_id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_internship_skills_lookup
+  ON internship_skills (skill_lower, first_seen_at DESC, internship_id DESC);
+
+CREATE INDEX IF NOT EXISTS ix_internship_skills_job
+  ON internship_skills (internship_id);
+
 CREATE TABLE IF NOT EXISTS subscription (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   email TEXT NOT NULL UNIQUE,

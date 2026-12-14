@@ -155,7 +155,7 @@ function jsonResponse(data, status = 200, cacheSeconds = 0) {
     "Content-Type": "application/json; charset=utf-8",
   });
   if (cacheSeconds > 0) {
-    headers["Cache-Control"] = `public, max-age=${Math.min(60, cacheSeconds)}, s-maxage=${cacheSeconds}`;
+    headers["Cache-Control"] = `public, max-age=${Math.min(120, cacheSeconds)}, s-maxage=${cacheSeconds}, stale-while-revalidate=3600`;
   } else {
     headers["Cache-Control"] = "no-store";
   }
@@ -222,7 +222,7 @@ export async function withEdgeCache(request, url, ctx, ttlSeconds, producer) {
   const resp = await producer();
   if (resp && resp.status === 200) {
     const storeHeaders = new Headers(resp.headers);
-    storeHeaders.set("Cache-Control", `public, max-age=${Math.min(120, ttlSeconds)}, s-maxage=${ttlSeconds}`);
+    storeHeaders.set("Cache-Control", `public, max-age=${Math.min(120, ttlSeconds)}, s-maxage=${ttlSeconds}, stale-while-revalidate=86400`);
     storeHeaders.set("X-InternPing-Cache", "MISS");
     const finalResp = new Response(resp.body, { status: resp.status, headers: storeHeaders });
     const toStore = finalResp.clone();
@@ -1194,9 +1194,14 @@ ${itemsXml}
       // Invalidate precomputed aggregate snapshots so counts stay accurate immediately
       await db
         .prepare(
-          "DELETE FROM app_metadata WHERE key IN ('precomputed_stats','precomputed_featured_companies','precomputed_insights','precomputed_digest_meta')"
+          "DELETE FROM app_metadata WHERE key IN ('precomputed_stats','precomputed_featured_companies','precomputed_insights','precomputed_digest_meta','precomputed_company_stats','precomputed_skill_counts','precomputed_category_summaries')"
         )
         .run();
+      await db
+        .prepare("DELETE FROM internship_skills WHERE internship_id = ?")
+        .bind(internshipId)
+        .run()
+        .catch(() => {});
     }
 
     const msg =
@@ -1688,7 +1693,7 @@ async function handleSeoPage(request, env, url) {
   const seo = buildSeoMeta(url);
   const headers = new Headers(assetResp.headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
-  headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+  headers.set("Cache-Control", "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400");
   headers.set("X-InternPing-SEO", "edge-rewritten");
   headers.delete("Content-Length");
   headers.delete("ETag");

@@ -1,4 +1,4 @@
-import { withEdgeCache } from "./core.js";
+import { withEdgeCache } from "./d1_optimizer.js";
 
 const SITE_URL = "https://internping.com";
 const BOT_UA_RE = /(bot|crawler|spider|slurp|headless|lighthouse|pingdom|uptime|curl|wget|python-requests|go-http-client|scrapy)/i;
@@ -346,7 +346,12 @@ export async function handlePublicDigest(request, env, url, ctx) {
     return Response.redirect(target.toString(), 301);
   }
 
-  return withEdgeCache(request, url, ctx, 600, async () => {
+  return withEdgeCache(
+    request,
+    url,
+    ctx,
+    3600,
+    async () => {
     const now = new Date();
     const weekLabel = getIsoWeekLabel(now);
     const cutoff7d = new Date(Date.now() - 7 * 86400000).toISOString();
@@ -659,9 +664,9 @@ if(f&&em&&ms)f.addEventListener("submit",function(e){e.preventDefault();var v=(e
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=180, s-maxage=600",
+        "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
         "X-InternPing-Page": "public-digest",
       },
     });
-  });
+  }, { browserMaxAge: 300, swrSeconds: 86400, stripTrackingParams: true });
 }

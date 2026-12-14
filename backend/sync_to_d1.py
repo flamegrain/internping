@@ -29,6 +29,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -58,6 +59,140 @@ H1B_SHORT_LABELS = {
     "active": "H-1B Active",
     "rare_or_restricted": "H-1B Rare",
 }
+
+QUANT_FIRMS_LOWER = {
+    "jane street",
+    "jane street capital",
+    "citadel",
+    "citadel securities",
+    "two sigma",
+    "hudson river trading",
+    "hrt",
+    "jump trading",
+    "optiver",
+    "imc",
+    "imc trading",
+    "akuna capital",
+    "drw",
+    "susquehanna",
+    "susquehanna international group",
+    "sig",
+    "virtu",
+    "virtu financial",
+    "millennium",
+    "point72",
+    "d.e. shaw",
+    "de shaw",
+    "deshaw",
+    "five rings",
+    "belvedere trading",
+    "old mission",
+    "flow traders",
+    "wolverine trading",
+    "maven securities",
+    "bridgewater",
+    "aqr",
+    "tower research",
+    "tower research capital",
+    "worldquant",
+    "schonfeld",
+    "teza technologies",
+    "dymon asia capital",
+    "all options",
+    "graviton",
+    "balyasny",
+    "xtx markets",
+    "headlands technologies",
+    "radix trading",
+    "squarepoint",
+    "squarepoint capital",
+    "qube research & technologies",
+    "qrt",
+    "voleon",
+    "renaissance technologies",
+}
+
+
+def slugify_company(name: str) -> str:
+    s = str(name or "").lower().replace("&", " and ")
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+    return s[:80]
+
+
+def is_quant_job(row: Dict[str, Any]) -> bool:
+    role = str(row.get("role") or "").lower()
+    company = str(row.get("company") or "").lower()
+    if "quantum" in role or "trading card" in role or "ux quant" in role:
+        return False
+    if company in QUANT_FIRMS_LOWER:
+        return True
+    return (
+        "quantitative" in role
+        or "quant " in role
+        or " quant" in role
+        or bool(re.search(r"algo.*trading", role))
+        or bool(re.search(r"systematic.*trading", role))
+        or "trader" in role
+        or "sales & trading" in role
+        or "sales and trading" in role
+    )
+
+
+def extract_row_skills_lower(row: Dict[str, Any]) -> List[str]:
+    seen = set()
+    for col in ("required_skills", "preferred_skills"):
+        raw_val = row.get(col)
+        if not raw_val:
+            continue
+        for token in re.split(r"[,;|]", str(raw_val)):
+            sk = token.strip().lower()
+            if sk:
+                seen.add(sk)
+    return sorted(seen)
+
+
+def build_company_stats_rows(rows: List[Dict[str, Any]], fallback_date: str) -> List[Dict[str, Any]]:
+    active_rows = [
+        r for r in rows if r.get("status") == "active" and (r.get("job_type") or "") in ACTIVE_STUDENT_TYPES
+    ]
+    by_slug: Dict[str, Dict[str, Any]] = {}
+    name_counts: Dict[str, Dict[str, int]] = {}
+
+    for r in active_rows:
+        comp = str(r.get("company") or "").strip()
+        if not comp:
+            continue
+        slug = slugify_company(comp)
+        if not slug:
+            continue
+        lm = str(r.get("last_verified_at") or r.get("first_seen_at") or fallback_date)[:10]
+        entry = by_slug.get(slug)
+        if not entry:
+            entry = {
+                "slug": slug,
+                "company": comp,
+                "cnt": 0,
+                "logo_url": None,
+                "h1b_tier": None,
+                "last_mod": lm or fallback_date,
+            }
+            by_slug[slug] = entry
+            name_counts[slug] = {}
+        entry["cnt"] += 1
+        name_counts[slug][comp] = name_counts[slug].get(comp, 0) + 1
+        if r.get("logo_url") and (not entry["logo_url"] or str(r["logo_url"]) > str(entry["logo_url"])):
+            entry["logo_url"] = r["logo_url"]
+        if r.get("h1b_tier"):
+            entry["h1b_tier"] = r["h1b_tier"]
+        if lm and lm > entry["last_mod"]:
+            entry["last_mod"] = lm
+
+    for slug, entry in by_slug.items():
+        # Pick canonical company display name with highest frequency
+        best_name = sorted(name_counts[slug].items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+        entry["company"] = best_name
+
+    return sorted(by_slug.values(), key=lambda x: (-x["cnt"], x["company"].lower(), x["company"]))
 
 INTERNSHIP_COLUMNS = [
     "id",
@@ -432,11 +567,65 @@ def build_precomputed_metadata(
         "latest_date": latest_update[:10],
     }
 
+    fallback_date = latest_update[:10]
+    company_stats_rows = build_company_stats_rows(rows, fallback_date)
+    precomputed_company_stats = [
+        {
+            "s": c["slug"],
+            "c": c["company"],
+            "n": c["cnt"],
+            "l": c["logo_url"],
+            "h": c["h1b_tier"],
+            "m": c["last_mod"],
+        }
+        for c in company_stats_rows
+    ]
+
+    # Normalized skill counts across required_skills + preferred_skills (deduped per job)
+    precomputed_skill_counts: Dict[str, int] = {}
+    for j in active_rows:
+        for sk_lower in extract_row_skills_lower(j):
+            precomputed_skill_counts[sk_lower] = precomputed_skill_counts.get(sk_lower, 0) + 1
+
+    # Precomputed category hub & track summaries (eliminates GROUP BY + Quant LIKE scans)
+    cat_specs = [
+        ("swe-intern", lambda r: r.get("role_category") == "software_engineering"),
+        ("ai-intern", lambda r: r.get("role_category") == "ai_ml"),
+        ("quant-intern", is_quant_job),
+        ("data-intern", lambda r: r.get("role_category") == "data_analytics"),
+        ("research-intern", lambda r: r.get("role_category") == "research"),
+    ]
+    precomputed_category_summaries: Dict[str, Any] = {}
+    for slug, pred in cat_specs:
+        matched = [r for r in active_rows if pred(r)]
+        co_cnts: Dict[str, int] = {}
+        cat_lm = ""
+        for r in matched:
+            comp = r.get("company") or ""
+            if comp:
+                co_cnts[comp] = co_cnts.get(comp, 0) + 1
+            lm = str(r.get("last_verified_at") or r.get("first_seen_at") or "")[:10]
+            if lm > cat_lm:
+                cat_lm = lm
+        top_cos = [
+            {"company": comp, "cnt": cnt}
+            for comp, cnt in sorted(co_cnts.items(), key=lambda kv: (-kv[1], kv[0]))[:16]
+        ]
+        precomputed_category_summaries[slug] = {
+            "count": len(matched),
+            "companies": len(co_cnts),
+            "last_mod": cat_lm or fallback_date,
+            "top_companies": top_cos,
+        }
+
     return {
         "precomputed_stats": precomputed_stats,
         "precomputed_featured_companies": precomputed_featured_companies,
         "precomputed_insights": precomputed_insights,
         "precomputed_digest_meta": precomputed_digest_meta,
+        "precomputed_company_stats": precomputed_company_stats,
+        "precomputed_skill_counts": precomputed_skill_counts,
+        "precomputed_category_summaries": precomputed_category_summaries,
     }
 
 
@@ -553,6 +742,45 @@ def build_metadata_statements(
     return stmts
 
 
+def build_company_stats_sql_batches(rows: List[Dict[str, Any]], now_iso: str) -> List[str]:
+    comp_rows = build_company_stats_rows(rows, now_iso[:10])
+    stmts = ["DELETE FROM company_stats;"]
+    for c in comp_rows:
+        stmts.append(
+            "INSERT INTO company_stats (slug, company, cnt, logo_url, h1b_tier, last_mod) VALUES "
+            f"({sql_literal(c['slug'])}, {sql_literal(c['company'])}, {int(c['cnt'])}, "
+            f"{sql_literal(c['logo_url'])}, {sql_literal(c['h1b_tier'])}, {sql_literal(c['last_mod'])});"
+        )
+    return chunk_statements_by_bytes(stmts, max_items=60)
+
+
+def build_internship_skills_sql_batches(
+    rows: List[Dict[str, Any]],
+    url_to_remote: Optional[Dict[str, Tuple[int, str]]] = None,
+) -> List[str]:
+    active_rows = [
+        r for r in rows if r.get("status") == "active" and (r.get("job_type") or "") in ACTIVE_STUDENT_TYPES
+    ]
+    stmts = ["DELETE FROM internship_skills;"]
+    for r in active_rows:
+        if url_to_remote is not None:
+            remote_info = url_to_remote.get(r.get("url") or "")
+            if not remote_info:
+                continue
+            job_id, first_seen = remote_info
+        else:
+            job_id = r.get("id")
+            first_seen = str(r.get("first_seen_at") or "")
+        if job_id is None:
+            continue
+        for sk_lower in extract_row_skills_lower(r):
+            stmts.append(
+                "INSERT OR IGNORE INTO internship_skills (skill_lower, internship_id, first_seen_at) VALUES "
+                f"({sql_literal(sk_lower)}, {int(job_id)}, {sql_literal(first_seen)});"
+            )
+    return chunk_statements_by_bytes(stmts, max_items=120)
+
+
 def build_full_sql_batches(rows: List[Dict[str, Any]], batch_size: int = 20) -> List[str]:
     batches: List[str] = ["DELETE FROM internship;"]
     cols_sql = ", ".join(INTERNSHIP_COLUMNS)
@@ -563,6 +791,8 @@ def build_full_sql_batches(rows: List[Dict[str, Any]], batch_size: int = 20) -> 
     batches.extend(chunk_statements_by_bytes(insert_stmts, max_items=batch_size))
 
     now_iso = datetime.now(timezone.utc).isoformat()
+    batches.extend(build_company_stats_sql_batches(rows, now_iso))
+    batches.extend(build_internship_skills_sql_batches(rows))
     local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
     meta_stmts = build_metadata_statements(rows, local_hashes, now_iso)
     batches.extend(chunk_statements_by_bytes(meta_stmts, max_items=4))
@@ -677,6 +907,69 @@ def sync_metadata_to_d1(
     return len(meta_entries), total_rr, total_rw
 
 
+def sync_materialized_tables_to_d1(
+    account_id: str,
+    database_id: str,
+    api_token: str,
+    rows: List[Dict[str, Any]],
+    force: bool = False,
+) -> Tuple[int, int]:
+    """Rebuild materialized company_stats and internship_skills tables on D1."""
+    total_rr = 0
+    total_rw = 0
+
+    if not force:
+        check = d1_query(
+            account_id,
+            database_id,
+            api_token,
+            "SELECT (SELECT COUNT(*) FROM company_stats) AS c_cnt, (SELECT COUNT(*) FROM internship_skills) AS s_cnt;",
+        )
+        rr, rw = sum_d1_metrics(check)
+        total_rr += rr
+        total_rw += rw
+        row0 = ((check.get("result") or [{}])[0].get("results") or [{}])[0]
+        if int(row0.get("c_cnt") or 0) > 0 and int(row0.get("s_cnt") or 0) > 0:
+            logging.info("Materialized tables (company_stats, internship_skills) already populated and no row diff; skipping rebuild.")
+            return total_rr, total_rw
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    comp_batches = build_company_stats_sql_batches(rows, now_iso)
+    for sql in comp_batches:
+        r = d1_query(account_id, database_id, api_token, sql)
+        rr, rw = sum_d1_metrics(r)
+        total_rr += rr
+        total_rw += rw
+    logging.info(f"Rebuilt company_stats across {len(comp_batches)} batch(es).")
+
+    # Fetch live D1 (id, url, first_seen_at) so internship_skills FK matches D1's auto-assigned PK
+    id_res = d1_query(
+        account_id,
+        database_id,
+        api_token,
+        "SELECT id, url, first_seen_at FROM internship WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship');",
+    )
+    rr, rw = sum_d1_metrics(id_res)
+    total_rr += rr
+    total_rw += rw
+    remote_active = (id_res.get("result") or [{}])[0].get("results") or []
+    url_to_remote = {
+        r["url"]: (int(r["id"]), str(r.get("first_seen_at") or ""))
+        for r in remote_active
+        if r.get("url") and r.get("id") is not None
+    }
+
+    skill_batches = build_internship_skills_sql_batches(rows, url_to_remote=url_to_remote)
+    for sql in skill_batches:
+        r = d1_query(account_id, database_id, api_token, sql)
+        rr, rw = sum_d1_metrics(r)
+        total_rr += rr
+        total_rw += rw
+    logging.info(f"Rebuilt internship_skills across {len(skill_batches)} batch(es) for {len(url_to_remote)} active jobs.")
+
+    return total_rr, total_rw
+
+
 def sum_d1_metrics(resp_data: Dict[str, Any]) -> Tuple[int, int]:
     rows_read = 0
     rows_written = 0
@@ -734,6 +1027,7 @@ def main():
     parser.add_argument("--batch-size", type=int, default=20, help="Max rows per SQL batch (also byte-capped at 65 KB)")
     parser.add_argument("--full", action="store_true", help="Force full DELETE + INSERT resync instead of diff-only")
     parser.add_argument("--metadata-only", action="store_true", help="Only refresh app_metadata snapshots & hashes")
+    parser.add_argument("--materialized-only", action="store_true", help="Refresh company_stats, internship_skills, and app_metadata")
     args = parser.parse_args()
 
     rows = load_rows_from_sqlite()
@@ -744,6 +1038,14 @@ def main():
             now_iso = datetime.now(timezone.utc).isoformat()
             local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
             batches = chunk_statements_by_bytes(build_metadata_statements(rows, local_hashes, now_iso), max_items=4)
+        elif args.materialized_only:
+            now_iso = datetime.now(timezone.utc).isoformat()
+            local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
+            batches = (
+                build_company_stats_sql_batches(rows, now_iso)
+                + build_internship_skills_sql_batches(rows)
+                + chunk_statements_by_bytes(build_metadata_statements(rows, local_hashes, now_iso), max_items=4)
+            )
         else:
             batches = build_full_sql_batches(rows, batch_size=args.batch_size)
         for idx, sql in enumerate(batches):
@@ -776,9 +1078,10 @@ def main():
 
     local_hashes = {r["url"]: compute_row_hash(r) for r in rows if r.get("url")}
 
-    if args.metadata_only:
+    row_diff_changed = False
+    if args.metadata_only or args.materialized_only:
         batches: List[str] = []
-        logging.info("Running --metadata-only refresh.")
+        logging.info("Running --%s refresh.", "materialized-only" if args.materialized_only else "metadata-only")
     elif args.full:
         batches = build_full_sql_batches(rows, batch_size=args.batch_size)
         logging.info(f"Running --full resync: {len(rows)} rows across {len(batches)} batches.")
@@ -786,6 +1089,7 @@ def main():
         remote_hashes, hash_reads = fetch_remote_hashes(account_id, database_id, api_token)
         total_read += hash_reads
         batches, local_hashes, summary = build_incremental_sql_batches(rows, remote_hashes, batch_size=args.batch_size)
+        row_diff_changed = (summary["upserted"] > 0 or summary["deleted"] > 0)
         logging.info(
             "Incremental diff summary: local=%d, unchanged=%d (skipped), upserted=%d, deleted=%d (%d row batches)",
             summary["total_local"],
@@ -806,6 +1110,16 @@ def main():
             )
 
     if not args.full:
+        if not args.metadata_only:
+            mat_rr, mat_rw = sync_materialized_tables_to_d1(
+                account_id,
+                database_id,
+                api_token,
+                rows,
+                force=row_diff_changed or args.materialized_only,
+            )
+            total_read += mat_rr
+            total_written += mat_rw
         meta_count, meta_rr, meta_rw = sync_metadata_to_d1(account_id, database_id, api_token, rows, local_hashes)
         total_read += meta_rr
         total_written += meta_rw
