@@ -41,10 +41,12 @@
   6. `https://internping.com/companies/palantir`
 - **Rich Results Test (`JobPosting` validation):** https://search.google.com/test/rich-results?url=https%3A%2F%2Finternping.com%2Fjobs%2F5704
 
-### Bing Webmaster Tools
+### Bing Webmaster Tools & IndexNow
 - **Console URL:** https://www.bing.com/webmasters/sitemaps
-- **Site Setup:** Import directly from Google Search Console (instant verification) or verify `https://internping.com` via Cloudflare DNS TXT / HTML meta tag.
+- **Site Status:** Verified (`internping.com/`)
 - **Sitemap to Submit:** `https://internping.com/sitemap.xml`
+- **IndexNow Verification Key:** `https://internping.com/1387e3c6a73947eae89658f5f74ec17b.txt`
+- **Automation:** `backend/ping_indexnow.py` (`--mode daily --soft-fail`) wired into `.github/workflows/daily-sync.yml` after D1 sync.
 
 ---
 
@@ -54,4 +56,4 @@
 | :--- | ---: | :--- | ---: | ---: | ---: | :--- | ---: | :--- |
 | 2026-12-09 | 45 | Success | 45 | — | 0 (pre-SSR) | Pending | 0 | Initial SPA + HTMLRewriter sitemap verified in GSC |
 | 2026-12-13 | 1,745 | Success (crawled) | — | — | Rich Results Test PASS (0 errors, `/jobs/5704`) | Pending submit | — | Deployed Edge SSR `/categories/*`, `/companies/*`, hardened `/jobs/:id` `JobPosting` JSON-LD (verified eligible for Google Rich Results) & upgraded 1,745-URL `/sitemap.xml` |
-| 2026-12-15 | 1,745 | Crawled (GSC Job Postings live) | — | — | 0 critical errors; 4 non-critical suggestions | — | — | GSC confirmed Job Postings detected site-wide with 0 critical errors; upgraded `parseLocationForSchema` to resolve `NYC`/`SF`/`LA`/`Toronto`/`State - City`/UK regions & pure `TELECOMMUTE` remote schema (96.2% coverage, -73% missing `addressRegion`) |
+| 2026-12-15 | 1,722 | Success (crawled) | 223+ | **192** | 0 critical errors; 4 non-critical suggestions | IndexNow **HTTP 200** (1,722 URLs pushed) | Pending Bing crawl | **86.1% GSC indexation** (192/223). Upgraded `parseLocationForSchema` (96.2% `addressRegion`), fixed RFC 9309 `robots.txt` for `/api/events` & `/api/`, and launched IndexNow (`1,722` URLs pushed HTTP 200 + daily CI hook) |

@@ -43,6 +43,9 @@ jobs:
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
         run: python backend/sync_to_d1.py
 
+      - name: Notify Bing & IndexNow of newly synced SSR URLs
+        run: python backend/ping_indexnow.py --mode daily --soft-fail
+
       - name: Publish daily high-signal drop to X & Discord (optional if secrets configured)
         env:
           X_API_KEY: ${{ secrets.X_API_KEY }}
