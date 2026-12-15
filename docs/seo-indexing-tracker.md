@@ -53,4 +53,5 @@
 | Date (UTC+8) | Sitemap URLs | GSC Sitemap Status | GSC Discovered | GSC Indexed | GSC JobPosting Valid | Bing Sitemap Status | Bing Indexed | Notes |
 | :--- | ---: | :--- | ---: | ---: | ---: | :--- | ---: | :--- |
 | 2026-12-09 | 45 | Success | 45 | — | 0 (pre-SSR) | Pending | 0 | Initial SPA + HTMLRewriter sitemap verified in GSC |
-| 2026-12-13 | 1,745 | Pending resubmit | — | — | Rich Results Test PASS (0 errors, `/jobs/5704`) | Pending submit | — | Deployed Edge SSR `/categories/*`, `/companies/*`, hardened `/jobs/:id` `JobPosting` JSON-LD (verified eligible for Google Rich Results) & upgraded 1,745-URL `/sitemap.xml` |
+| 2026-12-13 | 1,745 | Success (crawled) | — | — | Rich Results Test PASS (0 errors, `/jobs/5704`) | Pending submit | — | Deployed Edge SSR `/categories/*`, `/companies/*`, hardened `/jobs/:id` `JobPosting` JSON-LD (verified eligible for Google Rich Results) & upgraded 1,745-URL `/sitemap.xml` |
+| 2026-12-15 | 1,745 | Crawled (GSC Job Postings live) | — | — | 0 critical errors; 4 non-critical suggestions | — | — | GSC confirmed Job Postings detected site-wide with 0 critical errors; upgraded `parseLocationForSchema` to resolve `NYC`/`SF`/`LA`/`Toronto`/`State - City`/UK regions & pure `TELECOMMUTE` remote schema (96.2% coverage, -73% missing `addressRegion`) |

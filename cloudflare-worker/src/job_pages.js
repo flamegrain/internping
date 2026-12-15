@@ -116,28 +116,195 @@ function normalizeLogoPath(rawLogo) {
   return "";
 }
 
+const US_STATES_MAP = {
+  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA",
+  colorado: "CO", connecticut: "CT", delaware: "DE", florida: "FL", georgia: "GA",
+  hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA",
+  kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD",
+  massachusetts: "MA", michigan: "MI", minnesota: "MN", mississippi: "MS", missouri: "MO",
+  montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ",
+  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH",
+  oklahoma: "OK", oregon: "OR", pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC",
+  "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT", vermont: "VT",
+  virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
+  "district of columbia": "DC",
+};
+
+const CA_PROVINCES_MAP = {
+  ontario: "ON", quebec: "QC", québec: "QC", "british columbia": "BC", alberta: "AB",
+  manitoba: "MB", saskatchewan: "SK", "nova scotia": "NS", "new brunswick": "NB",
+};
+
+const CITY_SHORTHAND_MAP = {
+  nyc: { locality: "New York", state: "NY", country: "US" },
+  "new york city": { locality: "New York", state: "NY", country: "US" },
+  manhattan: { locality: "New York", state: "NY", country: "US" },
+  brooklyn: { locality: "Brooklyn", state: "NY", country: "US" },
+  sf: { locality: "San Francisco", state: "CA", country: "US" },
+  "san francisco": { locality: "San Francisco", state: "CA", country: "US" },
+  "south sf": { locality: "South San Francisco", state: "CA", country: "US" },
+  "south san francisco": { locality: "South San Francisco", state: "CA", country: "US" },
+  la: { locality: "Los Angeles", state: "CA", country: "US" },
+  "los angeles": { locality: "Los Angeles", state: "CA", country: "US" },
+  "san jose": { locality: "San Jose", state: "CA", country: "US" },
+  "palo alto": { locality: "Palo Alto", state: "CA", country: "US" },
+  "mountain view": { locality: "Mountain View", state: "CA", country: "US" },
+  "menlo park": { locality: "Menlo Park", state: "CA", country: "US" },
+  cupertino: { locality: "Cupertino", state: "CA", country: "US" },
+  "santa clara": { locality: "Santa Clara", state: "CA", country: "US" },
+  sunnyvale: { locality: "Sunnyvale", state: "CA", country: "US" },
+  seattle: { locality: "Seattle", state: "WA", country: "US" },
+  bellevue: { locality: "Bellevue", state: "WA", country: "US" },
+  redmond: { locality: "Redmond", state: "WA", country: "US" },
+  boston: { locality: "Boston", state: "MA", country: "US" },
+  chicago: { locality: "Chicago", state: "IL", country: "US" },
+  austin: { locality: "Austin", state: "TX", country: "US" },
+  dallas: { locality: "Dallas", state: "TX", country: "US" },
+  houston: { locality: "Houston", state: "TX", country: "US" },
+  atlanta: { locality: "Atlanta", state: "GA", country: "US" },
+  denver: { locality: "Denver", state: "CO", country: "US" },
+  miami: { locality: "Miami", state: "FL", country: "US" },
+  "washington dc": { locality: "Washington", state: "DC", country: "US" },
+  dc: { locality: "Washington", state: "DC", country: "US" },
+  toronto: { locality: "Toronto", state: "ON", country: "CA" },
+  waterloo: { locality: "Waterloo", state: "ON", country: "CA" },
+  ottawa: { locality: "Ottawa", state: "ON", country: "CA" },
+  vancouver: { locality: "Vancouver", state: "BC", country: "CA" },
+  montreal: { locality: "Montreal", state: "QC", country: "CA" },
+  montréal: { locality: "Montreal", state: "QC", country: "CA" },
+  calgary: { locality: "Calgary", state: "AB", country: "CA" },
+  belgrade: { locality: "Belgrade", state: "Central Serbia", country: "RS" },
+  basel: { locality: "Basel", state: "Basel-Stadt", country: "CH" },
+  bogota: { locality: "Bogotá", state: "Bogotá D.C.", country: "CO" },
+  "bogotá": { locality: "Bogotá", state: "Bogotá D.C.", country: "CO" },
+};
+
+const UK_SCOTLAND_CITIES = new Set(["edinburgh", "glasgow", "aberdeen", "dundee"]);
+const UK_ENGLAND_CITIES = new Set([
+  "london", "cambridge", "oxford", "bristol", "manchester", "greater manchester",
+  "birmingham", "leeds", "liverpool", "newcastle", "newcastle upon tyne", "reading",
+  "darlington", "worcester", "maidenhead", "witney", "basildon", "sheffield", "bath",
+  "york", "brighton", "southampton", "guildford", "milton keynes",
+]);
+
+function isPureRemoteText(str) {
+  const s = String(str || "").trim();
+  return /^(?:(?:remote|virtual)(?:\s+(?:in\s+)?(?:usa?|united states|canada|north america|uk|global))?|(?:usa?|united states|canada)\s*[-,]\s*(?:remote|virtual)(?:\s+in\s+(?:usa?|canada))?|(?:remote|virtual)\s*[-,]\s*(?:usa?|united states|canada))$/i.test(
+    s
+  );
+}
+
 function parseLocationForSchema(locRaw, region) {
   const loc = String(locRaw || "United States").trim();
-  const primary = loc.split(/[;|]/)[0].trim();
-  const isRemote = /\bremote\b/i.test(loc);
-  const parts = primary.split(",").map((p) => p.trim()).filter(Boolean);
-  let locality = parts[0] || "United States";
-  let state = parts.length >= 2 ? parts[1] : "";
-  let country = region === "canada" || /\b(canada|toronto|waterloo|vancouver|montreal|ottawa|calgary)\b/i.test(loc) ? "CA" : "US";
-  if (state.length > 3 && /canada/i.test(state)) {
-    country = "CA";
-    state = "";
+  const segments = loc.split(/[;|]/).map((s) => s.trim()).filter(Boolean);
+  const isRemote = /\b(remote|virtual)\b/i.test(loc);
+  const isPureRemote = segments.length > 0 && segments.every((seg) => isPureRemoteText(seg));
+
+  const countryDefault =
+    region === "canada" || /\b(canada|toronto|waterloo|vancouver|montreal|ottawa|calgary|ontario|quebec)\b/i.test(loc)
+      ? "CA"
+      : /\b(united kingdom|uk|london)\b/i.test(loc)
+      ? "GB"
+      : "US";
+
+  if (isPureRemote) {
+    return { place: null, isRemote: true, isPureRemote: true, country: countryDefault };
   }
+
+  // Pick the first non-remote segment (e.g. "Remote; SF" -> "SF")
+  const primary = segments.find((s) => !isPureRemoteText(s)) || segments[0] || "United States";
+  let locality = primary;
+  let state = "";
+  let country = countryDefault;
+
+  // 1. Direct city shorthand match ("NYC", "SF", "South SF", "LA", "Toronto", "San Jose")
+  const directCity = CITY_SHORTHAND_MAP[primary.toLowerCase()];
+  if (directCity) {
+    locality = directCity.locality;
+    state = directCity.state;
+    country = directCity.country;
+  } else if (primary.includes(" - ")) {
+    // 2. "State - City" or "Country - City" pattern (e.g. "California - San Francisco", "Colombia - Bogota")
+    const [left, right] = primary.split(/\s+-\s+/).map((p) => p.trim());
+    const leftLower = (left || "").toLowerCase();
+    const rightLower = (right || "").toLowerCase();
+    if (US_STATES_MAP[leftLower]) {
+      locality = right || left;
+      state = US_STATES_MAP[leftLower];
+      country = "US";
+    } else if (CA_PROVINCES_MAP[leftLower]) {
+      locality = right || left;
+      state = CA_PROVINCES_MAP[leftLower];
+      country = "CA";
+    } else if (CITY_SHORTHAND_MAP[rightLower]) {
+      locality = CITY_SHORTHAND_MAP[rightLower].locality;
+      state = CITY_SHORTHAND_MAP[rightLower].state;
+      country = CITY_SHORTHAND_MAP[rightLower].country;
+    } else {
+      locality = primary;
+      state = "";
+    }
+  } else {
+    // 3. Standard comma-separated format ("City, ST", "City, Province, Canada", "Ontario, Canada", "North Carolina")
+    const parts = primary.split(",").map((p) => p.trim()).filter(Boolean);
+    locality = parts[0] || "United States";
+    state = parts.length >= 2 ? parts[1] : "";
+
+    const firstLower = locality.toLowerCase();
+    const secondLower = state.toLowerCase();
+
+    if (parts.length === 1) {
+      if (US_STATES_MAP[firstLower]) {
+        state = US_STATES_MAP[firstLower];
+        country = "US";
+      } else if (CA_PROVINCES_MAP[firstLower]) {
+        state = CA_PROVINCES_MAP[firstLower];
+        country = "CA";
+      }
+    } else if (/^canada$/i.test(secondLower)) {
+      country = "CA";
+      if (CA_PROVINCES_MAP[firstLower]) {
+        state = CA_PROVINCES_MAP[firstLower];
+      } else if (CITY_SHORTHAND_MAP[firstLower]) {
+        locality = CITY_SHORTHAND_MAP[firstLower].locality;
+        state = CITY_SHORTHAND_MAP[firstLower].state;
+      } else {
+        state = "";
+      }
+    } else if (/^(usa?|united states)$/i.test(secondLower)) {
+      country = "US";
+      if (US_STATES_MAP[firstLower]) {
+        state = US_STATES_MAP[firstLower];
+      } else if (CITY_SHORTHAND_MAP[firstLower]) {
+        locality = CITY_SHORTHAND_MAP[firstLower].locality;
+        state = CITY_SHORTHAND_MAP[firstLower].state;
+      } else {
+        state = "";
+      }
+    } else if (US_STATES_MAP[secondLower]) {
+      state = US_STATES_MAP[secondLower];
+      country = "US";
+    } else if (CA_PROVINCES_MAP[secondLower]) {
+      state = CA_PROVINCES_MAP[secondLower];
+      country = "CA";
+    } else if (/^uk$/i.test(secondLower) || /united kingdom/i.test(secondLower)) {
+      country = "GB";
+      if (UK_SCOTLAND_CITIES.has(firstLower)) state = "Scotland";
+      else if (UK_ENGLAND_CITIES.has(firstLower)) state = "England";
+      else state = "";
+    }
+  }
+
   const place = {
     "@type": "Place",
     address: {
       "@type": "PostalAddress",
       addressLocality: locality,
-      ...(state && state.length <= 20 ? { addressRegion: state } : {}),
+      ...(state && state.length <= 50 ? { addressRegion: state } : {}),
       addressCountry: country,
     },
   };
-  return { place, isRemote, country };
+  return { place, isRemote, isPureRemote: false, country };
 }
 
 function extractDomainFromLogo(rawLogo) {
@@ -205,7 +372,7 @@ function buildJobPostingJsonLd(job, canonicalUrl) {
       ...(companyDomain ? { sameAs: `https://${companyDomain}` } : {}),
       ...(logoPath ? { logo: `${SITE_URL}${logoPath}` } : {}),
     },
-    jobLocation: place,
+    ...(place ? { jobLocation: place } : {}),
     ...(catCfg ? { occupationalCategory: catCfg.shortEn } : {}),
     ...(job.industry ? { industry: job.industry } : {}),
     ...(job.required_skills ? { skills: job.required_skills } : {}),
@@ -215,7 +382,7 @@ function buildJobPostingJsonLd(job, canonicalUrl) {
     posting.jobLocationType = "TELECOMMUTE";
     posting.applicantLocationRequirements = {
       "@type": "Country",
-      name: country === "CA" ? "Canada" : "United States",
+      name: country === "CA" ? "Canada" : country === "GB" ? "United Kingdom" : "United States",
     };
   }
 
