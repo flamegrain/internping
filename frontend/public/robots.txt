@@ -1,17 +1,21 @@
 # InternPing (internping.com) — Crawler Policy
 # Search engines (Googlebot, Bingbot, DuckDuckBot, Applebot) are welcome.
+# Note (RFC 9309): Specific user-agent groups override `User-agent: *`, so
+# write-only / internal API disallows are declared on search engine groups too
+# while keeping `/api/internships`, `/api/stats`, and `/api/logo/` crawlable
+# for SPA rendering and JobPosting logos.
 
 User-agent: Googlebot
-Allow: /
-
 User-agent: GoogleOther
-Allow: /
-
 User-agent: Bingbot
-Allow: /
-
 User-agent: DuckDuckBot
 Allow: /
+Disallow: /api$
+Disallow: /api/$
+Disallow: /api/events
+Disallow: /api/analytics/
+Disallow: /api/subscribe
+Disallow: /api/internships/*/report-closed
 
 # Block low-value AI training, SEO, and bulk scraping crawlers
 User-agent: Bytespider
@@ -103,6 +107,10 @@ Disallow: /
 
 User-agent: *
 Allow: /
+Disallow: /api$
+Disallow: /api/$
+Disallow: /api/events
+Disallow: /api/analytics/
 Disallow: /api/subscribe
 Disallow: /api/internships/*/report-closed
 
