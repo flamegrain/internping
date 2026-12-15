@@ -784,14 +784,14 @@ export async function handleJobDetailPage(request, env, url, ctx) {
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+        "Cache-Control": "public, max-age=600, s-maxage=14400, stale-while-revalidate=86400",
         "X-InternPing-SSR": "job-detail",
       },
     });
   };
 
-  return withEdgeCache(request, url, ctx, 3600, compute, {
-    browserMaxAge: 300,
+  return withEdgeCache(request, url, ctx, 14400, compute, {
+    browserMaxAge: 600,
     swrSeconds: 86400,
     stripTrackingParams: true,
   });

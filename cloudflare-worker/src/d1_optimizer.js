@@ -977,13 +977,13 @@ export async function handleOptimizedSitemap(request, env, url, ctx) {
       status: 200,
       headers: {
         "Content-Type": "application/xml; charset=utf-8",
-        "Cache-Control": "public, max-age=900, s-maxage=3600, stale-while-revalidate=86400",
+        "Cache-Control": "public, max-age=900, s-maxage=14400, stale-while-revalidate=86400",
         "X-InternPing-Sitemap-Urls": String(blocks.length),
       },
     });
   };
 
-  return withEdgeCache(request, url, ctx, 3600, compute, {
+  return withEdgeCache(request, url, ctx, 14400, compute, {
     browserMaxAge: 900,
     swrSeconds: 86400,
   });

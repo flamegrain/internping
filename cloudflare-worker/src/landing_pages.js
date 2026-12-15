@@ -523,7 +523,7 @@ async function handleCategoriesIndex(env, isZh, ctx) {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+      "Cache-Control": "public, max-age=600, s-maxage=14400, stale-while-revalidate=86400",
       "X-InternPing-SSR": "categories-hub",
     },
   });
@@ -546,9 +546,9 @@ export async function handleCategoryPage(request, env, url, ctx) {
       request,
       url,
       ctx,
-      3600,
+      14400,
       () => handleCategoriesIndex(env, isZh, ctx),
-      { browserMaxAge: 300, swrSeconds: 86400, stripTrackingParams: true }
+      { browserMaxAge: 600, swrSeconds: 86400, stripTrackingParams: true }
     );
   }
 
@@ -814,14 +814,14 @@ export async function handleCategoryPage(request, env, url, ctx) {
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+        "Cache-Control": "public, max-age=600, s-maxage=14400, stale-while-revalidate=86400",
         "X-InternPing-SSR": `category-${cfg.slug}`,
       },
     });
   };
 
-  return withEdgeCache(request, url, ctx, 3600, compute, {
-    browserMaxAge: 300,
+  return withEdgeCache(request, url, ctx, 14400, compute, {
+    browserMaxAge: 600,
     swrSeconds: 86400,
     stripTrackingParams: true,
   });
@@ -941,7 +941,7 @@ async function handleCompaniesIndex(env, isZh, ctx) {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+      "Cache-Control": "public, max-age=600, s-maxage=14400, stale-while-revalidate=86400",
       "X-InternPing-SSR": "companies-hub",
     },
   });
@@ -979,9 +979,9 @@ export async function handleCompanyPage(request, env, url, ctx) {
       request,
       url,
       ctx,
-      3600,
+      14400,
       () => handleCompaniesIndex(env, isZh, ctx),
-      { browserMaxAge: 300, swrSeconds: 86400, stripTrackingParams: true }
+      { browserMaxAge: 600, swrSeconds: 86400, stripTrackingParams: true }
     );
   }
 
@@ -1289,14 +1289,14 @@ export async function handleCompanyPage(request, env, url, ctx) {
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+        "Cache-Control": "public, max-age=600, s-maxage=14400, stale-while-revalidate=86400",
         "X-InternPing-SSR": `company-${canonicalSlug}`,
       },
     });
   };
 
-  return withEdgeCache(request, url, ctx, 3600, compute, {
-    browserMaxAge: 300,
+  return withEdgeCache(request, url, ctx, 14400, compute, {
+    browserMaxAge: 600,
     swrSeconds: 86400,
     stripTrackingParams: true,
   });
