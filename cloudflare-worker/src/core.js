@@ -1670,6 +1670,165 @@ function buildSeoMeta(url) {
   };
 }
 
+function escSsrHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function buildHomepageSsrShell(env, seo) {
+  const isZh = seo.isZh;
+  const q = isZh ? "?lang=zh" : "";
+  let totalActive = 0;
+  let companyCount = 0;
+  let sampleJobs = [];
+  let topCompanies = [];
+
+  try {
+    if (env.DB) {
+      const [statsRow, jobsRes, compsRes] = await Promise.all([
+        env.DB.prepare(
+          "SELECT COUNT(*) AS cnt, COUNT(DISTINCT company) AS comp_cnt FROM internship WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship')"
+        ).first(),
+        env.DB.prepare(
+          `SELECT id, company, role, location, season_term, salary
+           FROM internship
+           WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship')
+           ORDER BY first_seen_at DESC, id DESC
+           LIMIT 10`
+        ).all(),
+        env.DB.prepare(
+          `SELECT company, COUNT(*) AS cnt
+           FROM internship
+           WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship') AND company IS NOT NULL AND TRIM(company) != ''
+           GROUP BY company
+           ORDER BY cnt DESC, company ASC
+           LIMIT 10`
+        ).all(),
+      ]);
+      totalActive = Number(statsRow?.cnt || 0);
+      companyCount = Number(statsRow?.comp_cnt || 0);
+      sampleJobs = jobsRes?.results || [];
+      topCompanies = compsRes?.results || [];
+    }
+  } catch {
+    // Graceful degradation if DB is unavailable
+  }
+
+  const h1Text = isZh
+    ? "InternPing 实习雷达 — 北美科技、AI 与量化实习实时聚合"
+    : "InternPing — Verified North America Tech, AI & Quant Internships (2026 & 2027)";
+  const leadText = isZh
+    ? `实时追踪北美 ${totalActive > 0 ? totalActive.toLocaleString() : "数百"} 个已验证在招实习岗位（覆盖 ${companyCount > 0 ? companyCount.toLocaleString() : "上百"} 家科技与量化名企），直连官方 ATS 招聘源，提供公开时薪、学位筛选、F-1 签证原文摘录与 USCIS H-1B 历史担保记录，零广告、零登录墙。`
+    : `Auditable, evidence-backed radar tracking ${totalActive > 0 ? totalActive.toLocaleString() : "hundreds of"} verified active internships across ${companyCount > 0 ? companyCount.toLocaleString() : "top"} North America Tech, AI/ML, Quant, and Research employers. Direct ATS verification with disclosed hourly pay, degree filters, verbatim F-1/CPT/OPT work-authorization quotes, and USCIS H-1B sponsorship context.`;
+
+  const categories = [
+    { slug: "swe-intern", en: "Software Engineering Internships", zh: "软件工程 (SWE) 实习" },
+    { slug: "ai-intern", en: "AI & Machine Learning Internships", zh: "AI / 机器学习实习" },
+    { slug: "quant-intern", en: "Quant Trading & Research Internships", zh: "量化交易与研究 (Quant) 实习" },
+    { slug: "data-intern", en: "Data Science & Analytics Internships", zh: "数据科学与分析实习" },
+    { slug: "research-intern", en: "Research Internships & Fellowships", zh: "科研实习与 Fellowship" },
+  ];
+
+  const catLinksHtml = categories
+    .map(
+      (c) =>
+        `<li><a href="/categories/${c.slug}${q}">${escSsrHtml(isZh ? c.zh : c.en)}</a></li>`
+    )
+    .join("");
+
+  const compLinksHtml = topCompanies
+    .map((c) => {
+      const name = String(c.company || "").trim();
+      const slug = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      return `<li><a href="/companies/${encodeURIComponent(slug)}${q}">${escSsrHtml(name)} (${Number(c.cnt || 0)})</a></li>`;
+    })
+    .join("");
+
+  const jobsListHtml = sampleJobs
+    .map((j) => {
+      const pay = j.salary ? ` · ${escSsrHtml(j.salary)}` : "";
+      const loc = j.location ? ` · ${escSsrHtml(j.location)}` : "";
+      const term = j.season_term ? ` · ${escSsrHtml(j.season_term)}` : "";
+      return `<li><a href="/jobs/${Number(j.id)}${q}"><strong>${escSsrHtml(j.company)}</strong> — ${escSsrHtml(j.role)}</a>${loc}${term}${pay}</li>`;
+    })
+    .join("");
+
+  const faqItems = isZh
+    ? [
+        {
+          q: "InternPing 的北美科技与 AI 实习数据从哪里来，如何保证有效？",
+          a: "所有岗位直接同步自官方 ATS 招聘系统（Greenhouse、Lever、Ashby、Workday 等）并持续巡检，失效或 404 岗位会自动下架，确保无过期死链。",
+        },
+        {
+          q: "如何筛选支持 F-1 留学生或有 H-1B 担保记录的 2027 暑期实习？",
+          a: "InternPing 逐条提取岗位 JD 中的工作授权原文（F-1/CPT/OPT/US work authorization），并对照官方 USCIS H-1B 历史获批记录标注，不伪造主观评分。",
+        },
+        {
+          q: "是否提供公开薪资、RSS 订阅或分类目录？",
+          a: "是的，公开披露的时薪与月薪会直接展示，同时提供 SWE、AI/ML、Quant、Data、Research 五大分类页、名企目录页、每周精编与实时 RSS 2.0 订阅。",
+        },
+      ]
+    : [
+        {
+          q: "How does InternPing verify 2026 and 2027 North America tech internships?",
+          a: "Every listing is sourced directly from official company ATS portals (Greenhouse, Lever, Ashby, Workday, SmartRecruiters) and continuously audited so closed or 404 postings are pruned automatically.",
+        },
+        {
+          q: "How does InternPing show F-1 visa eligibility and H-1B sponsorship context?",
+          a: "InternPing extracts verbatim work-authorization quotes directly from official job descriptions and pairs each employer with historical USCIS H-1B approval data — with zero fabricated visa scores.",
+        },
+        {
+          q: "Which internship tracks and feeds are available on InternPing?",
+          a: "InternPing covers Software Engineering (SWE), AI/ML, Quant Trading & Research, Data Science, and Research Fellowships across the US and Canada, with dedicated category hubs, company directories, weekly digests, and real-time RSS 2.0 feeds.",
+        },
+      ];
+
+  const faqHtml = faqItems
+    .map((f) => `<dt><strong>${escSsrHtml(f.q)}</strong></dt><dd>${escSsrHtml(f.a)}</dd>`)
+    .join("");
+
+  const faqJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqItems.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
+
+  const ssrHtml = `<main id="internping-ssr-shell" style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:system-ui,-apple-system,sans-serif;color:#1c1917;line-height:1.6">
+<header>
+<h1>${escSsrHtml(h1Text)}</h1>
+<p>${escSsrHtml(leadText)}</p>
+<nav aria-label="Primary directories">
+<a href="/categories${q}">${isZh ? "全部实习分类" : "All Categories"}</a> ·
+<a href="/companies${q}">${isZh ? "核心名企目录" : "Top Hiring Companies"}</a> ·
+<a href="/digest/latest${q}">${isZh ? "每周最新实习精编" : "Weekly Internship Digest"}</a> ·
+<a href="/api/rss${q}">RSS 2.0</a>
+</nav>
+</header>
+<section>
+<h2>${isZh ? "核心实习赛道" : "Internship Tracks"}</h2>
+<ul>${catLinksHtml}</ul>
+</section>
+${compLinksHtml ? `<section><h2>${isZh ? "当前热门在招名企" : "Top Actively Hiring Employers"}</h2><ul>${compLinksHtml}</ul></section>` : ""}
+${jobsListHtml ? `<section><h2>${isZh ? "最新已验证在招实习岗位" : "Latest Verified Active Internships"}</h2><ul>${jobsListHtml}</ul></section>` : ""}
+<section>
+<h2>${isZh ? "常见问题 (FAQ)" : "Frequently Asked Questions"}</h2>
+<dl>${faqHtml}</dl>
+</section>
+</main>`;
+
+  return { ssrHtml, faqJsonLd };
+}
+
 async function handleSeoPage(request, env, url) {
   if (!env.ASSETS) {
     return new Response("Not Found", { status: 404 });
@@ -1691,10 +1850,11 @@ async function handleSeoPage(request, env, url) {
   }
 
   const seo = buildSeoMeta(url);
+  const ssrShell = url.pathname === "/" ? await buildHomepageSsrShell(env, seo) : null;
   const headers = new Headers(assetResp.headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Cache-Control", "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400");
-  headers.set("X-InternPing-SEO", "edge-rewritten");
+  headers.set("X-InternPing-SEO", "edge-rewritten-ssr");
   headers.delete("Content-Length");
   headers.delete("ETag");
 
@@ -1780,6 +1940,20 @@ async function handleSeoPage(request, env, url) {
     rewriter.on("head", {
       element(el) {
         el.append(`<script type="application/ld+json">${safeJson}</script>`, { html: true });
+      },
+    });
+  }
+
+  if (ssrShell) {
+    const safeFaqJson = JSON.stringify(ssrShell.faqJsonLd).replace(/</g, "\\u003c");
+    rewriter.on("head", {
+      element(el) {
+        el.append(`<script type="application/ld+json">${safeFaqJson}</script>`, { html: true });
+      },
+    });
+    rewriter.on("div#root", {
+      element(el) {
+        el.setInnerContent(ssrShell.ssrHtml, { html: true });
       },
     });
   }

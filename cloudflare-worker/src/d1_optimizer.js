@@ -835,24 +835,9 @@ export async function handleOptimizedSitemap(request, env, url, ctx) {
 
     const blocks = [];
 
-    // 1. Homepage & High-Intent Filter Landing Pages (non-overlapping with SSR category/company routes)
+    // 1. Clean Canonical Homepage (focus crawl budget on SSR hubs/categories/companies/jobs instead of thin filter query params)
     const staticSpecs = [
       { params: {}, priority: "1.0", changefreq: "daily" },
-      { params: { lang: "zh" }, priority: "0.95", changefreq: "daily" },
-      { params: { term: "summer_2027" }, priority: "0.85", changefreq: "daily" },
-      { params: { term: "winter_spring_2027" }, priority: "0.75", changefreq: "daily" },
-      { params: { visa: "open_to_international" }, priority: "0.85", changefreq: "daily" },
-      { params: { h1b: "active" }, priority: "0.85", changefreq: "daily" },
-      { params: { sal: "1" }, priority: "0.80", changefreq: "daily" },
-      { params: { location: "San Francisco" }, priority: "0.75", changefreq: "daily" },
-      { params: { location: "New York" }, priority: "0.75", changefreq: "daily" },
-      { params: { location: "Seattle" }, priority: "0.75", changefreq: "daily" },
-      { params: { location: "Boston" }, priority: "0.70", changefreq: "daily" },
-      { params: { location: "Remote" }, priority: "0.80", changefreq: "daily" },
-      { params: { location: "Canada" }, priority: "0.75", changefreq: "daily" },
-      { params: { degree: "bachelors" }, priority: "0.75", changefreq: "daily" },
-      { params: { degree: "masters" }, priority: "0.75", changefreq: "daily" },
-      { params: { degree: "phd" }, priority: "0.75", changefreq: "daily" },
     ];
     for (const entry of staticSpecs) {
       const loc = buildCanonicalUrl(entry.params);

@@ -1,0 +1,26 @@
+# InternPing · 实习雷达 (https://internping.com)
+
+> Auditable, evidence-backed real-time radar for North America Tech, AI/ML, Quant & Research student internships (2026 & 2027). Direct ATS verification with disclosed hourly pay, degree filters, verbatim F-1/CPT/OPT work-authorization quotes, and USCIS H-1B employer context — zero ads, zero login walls.
+
+## Core SSR Directories
+- [InternPing Radar Homepage (EN)](https://internping.com/): Live searchable table of verified North America internships, co-ops, and fellowships.
+- [InternPing 实习雷达首页 (中文)](https://internping.com/?lang=zh): 中文界面北美科技、AI、量化与研究实习聚合雷达。
+- [All Internship Categories](https://internping.com/categories): Structured category index across Software Engineering, AI/ML, Quant, Data Science, and Research.
+- [Software Engineering Internships](https://internping.com/categories/swe-intern): Active North America SWE, backend, frontend, systems, and infrastructure internships.
+- [AI & Machine Learning Internships](https://internping.com/categories/ai-intern): Active LLM, deep learning, robotics, computer vision, and ML engineering internships.
+- [Quant Trading & Quant Research Internships](https://internping.com/categories/quant-intern): Active quantitative trading, quant research, and quant developer internships.
+- [Data Science & Analytics Internships](https://internping.com/categories/data-intern): Active data science, data engineering, and product analytics internships.
+- [Research Internships & Fellowships](https://internping.com/categories/research-intern): Active PhD/MS research scientist internships at AI labs and corporate R&D groups.
+- [Top Hiring Companies Directory](https://internping.com/companies): Company-level hiring hubs with active internship counts, pay transparency, and USCIS H-1B history.
+- [Latest Weekly Internship Digest](https://internping.com/digest/latest): Weekly curated summary of newly opened 2026/2027 internships.
+
+## Machine-Readable Feeds & Endpoints
+- [Active Internships JSON API](https://internping.com/api/internships): Structured JSON feed of verified active roles.
+- [Real-Time RSS 2.0 Feed (EN)](https://internping.com/api/rss): Live RSS updates for newly discovered roles.
+- [Real-Time RSS 2.0 Feed (中文)](https://internping.com/api/rss?lang=zh): 中文实时实习 RSS 订阅源。
+- [XML Sitemap](https://internping.com/sitemap.xml): Full index of SSR category, company, digest, and individual job detail pages (`/jobs/:id`).
+
+## Verification & Methodology
+- **Direct ATS Sourcing**: Roles are harvested directly from official company career portals and ATS feeds (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, etc.) and continuously audited to prune closed/404 postings.
+- **Verbatim Visa Evidence**: International student (F-1 / CPT / OPT) eligibility is extracted with verbatim job-description quotes paired with official USCIS H-1B historical sponsorship records — no fabricated scores.
+- **Disclosed Pay Only**: Hourly/monthly salary ranges are reported strictly when disclosed in official job postings.
