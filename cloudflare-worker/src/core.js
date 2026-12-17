@@ -1733,11 +1733,23 @@ async function buildHomepageSsrShell(env, seo, ctx) {
     })
     .join("");
 
+  const formatTerm = (raw) => {
+    const map = {
+      summer_2027: isZh ? "2027 暑期" : "Summer 2027",
+      winter_spring_2027: isZh ? "2027 冬/春" : "Winter/Spring 2027",
+      fall_2027: isZh ? "2027 秋季" : "Fall 2027",
+      summer_2026: isZh ? "2026 暑期" : "Summer 2026",
+      fall_2026: isZh ? "2026 秋季" : "Fall 2026",
+      year_round: isZh ? "全年/Co-op" : "Year-Round",
+    };
+    return map[raw] || String(raw || "").replace(/_/g, " ");
+  };
+
   const jobsListHtml = sampleJobs
     .map((j) => {
       const pay = j.salary ? ` · ${escSsrHtml(j.salary)}` : "";
       const loc = j.location ? ` · ${escSsrHtml(j.location)}` : "";
-      const term = j.season_term ? ` · ${escSsrHtml(j.season_term)}` : "";
+      const term = j.season_term ? ` · ${escSsrHtml(formatTerm(j.season_term))}` : "";
       return `<li><a href="/jobs/${Number(j.id)}${q}"><strong>${escSsrHtml(j.company)}</strong> — ${escSsrHtml(j.role)}</a>${loc}${term}${pay}</li>`;
     })
     .join("");
@@ -1929,9 +1941,10 @@ async function handleSeoPage(request, env, url, ctx) {
 
   if (ssrShell) {
     const safeFaqJson = JSON.stringify(ssrShell.faqJsonLd).replace(/</g, "\\u003c");
+    const antiFlashSnippet = `<style id="internping-ssr-style">html.js-boot #internping-ssr-shell{display:none!important}html.js-boot,html.js-boot body{background:#FAF9F6}@media(prefers-color-scheme:dark){html.js-boot,html.js-boot body{background:#161514}}</style><script>(function(){var d=document.documentElement;d.classList.add('js-boot');setTimeout(function(){if(document.getElementById('internping-ssr-shell'))d.classList.remove('js-boot')},3500)})();</script>`;
     rewriter.on("head", {
       element(el) {
-        el.append(`<script type="application/ld+json">${safeFaqJson}</script>`, { html: true });
+        el.append(`${antiFlashSnippet}<script type="application/ld+json">${safeFaqJson}</script>`, { html: true });
       },
     });
     rewriter.on("div#root", {
