@@ -4,6 +4,8 @@
  * and delegates SPA routes to Workers Static Assets (env.ASSETS).
  */
 
+import { getHomepageSsrData } from "./d1_optimizer.js";
+
 const SITE_URL = "https://internping.com";
 const SITE_NAME = "InternPing";
 
@@ -1678,7 +1680,7 @@ function escSsrHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-async function buildHomepageSsrShell(env, seo) {
+async function buildHomepageSsrShell(env, seo, ctx) {
   const isZh = seo.isZh;
   const q = isZh ? "?lang=zh" : "";
   let totalActive = 0;
@@ -1688,30 +1690,11 @@ async function buildHomepageSsrShell(env, seo) {
 
   try {
     if (env.DB) {
-      const [statsRow, jobsRes, compsRes] = await Promise.all([
-        env.DB.prepare(
-          "SELECT COUNT(*) AS cnt, COUNT(DISTINCT company) AS comp_cnt FROM internship WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship')"
-        ).first(),
-        env.DB.prepare(
-          `SELECT id, company, role, location, season_term, salary
-           FROM internship
-           WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship')
-           ORDER BY first_seen_at DESC, id DESC
-           LIMIT 10`
-        ).all(),
-        env.DB.prepare(
-          `SELECT company, COUNT(*) AS cnt
-           FROM internship
-           WHERE status = 'active' AND job_type IN ('internship', 'co-op', 'fellowship') AND company IS NOT NULL AND TRIM(company) != ''
-           GROUP BY company
-           ORDER BY cnt DESC, company ASC
-           LIMIT 10`
-        ).all(),
-      ]);
-      totalActive = Number(statsRow?.cnt || 0);
-      companyCount = Number(statsRow?.comp_cnt || 0);
-      sampleJobs = jobsRes?.results || [];
-      topCompanies = compsRes?.results || [];
+      const ssrData = await getHomepageSsrData(env.DB, ctx);
+      totalActive = Number(ssrData?.totalActive || 0);
+      companyCount = Number(ssrData?.companyCount || 0);
+      sampleJobs = Array.isArray(ssrData?.sampleJobs) ? ssrData.sampleJobs : [];
+      topCompanies = Array.isArray(ssrData?.topCompanies) ? ssrData.topCompanies : [];
     }
   } catch {
     // Graceful degradation if DB is unavailable
@@ -1829,7 +1812,7 @@ ${jobsListHtml ? `<section><h2>${isZh ? "最新已验证在招实习岗位" : "L
   return { ssrHtml, faqJsonLd };
 }
 
-async function handleSeoPage(request, env, url) {
+async function handleSeoPage(request, env, url, ctx) {
   if (!env.ASSETS) {
     return new Response("Not Found", { status: 404 });
   }
@@ -1850,7 +1833,7 @@ async function handleSeoPage(request, env, url) {
   }
 
   const seo = buildSeoMeta(url);
-  const ssrShell = url.pathname === "/" ? await buildHomepageSsrShell(env, seo) : null;
+  const ssrShell = url.pathname === "/" ? await buildHomepageSsrShell(env, seo, ctx) : null;
   const headers = new Headers(assetResp.headers);
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Cache-Control", "public, max-age=60, s-maxage=3600, stale-while-revalidate=86400");
@@ -2085,7 +2068,7 @@ export default {
       (url.pathname === "/" || url.pathname === "/index.html") &&
       (request.method === "GET" || request.method === "HEAD")
     ) {
-      return handleSeoPage(request, env, url);
+      return handleSeoPage(request, env, url, ctx);
     }
 
     // Delegate static assets & SPA routing to Workers Static Assets

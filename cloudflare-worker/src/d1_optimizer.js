@@ -303,6 +303,51 @@ export async function getAllCompanyStats(db, ctx) {
 }
 
 /**
+ * Shared cached data payload for the homepage SSR shell (/, /?lang=zh, /?cat=..., etc.).
+ * Independent of query string so crawler sweeps across filtered /?... URLs never re-scan D1.
+ * Warm hit: 0 D1 rows_read. Cold PoP load (every 30m): ~12 D1 rows_read (vs 5,267 previously).
+ */
+export async function getHomepageSsrData(db, ctx) {
+  if (!db) {
+    return { totalActive: 0, companyCount: 0, sampleJobs: [], topCompanies: [] };
+  }
+
+  const payload = await getCachedPublicJson("homepage-ssr-data-v1", 15 * 60 * 1000, 1800, ctx, async () => {
+    const [preStats, allCompanies, jobsRes] = await Promise.all([
+      getMetaJson(db, "precomputed_stats"),
+      getAllCompanyStats(db, ctx),
+      db
+        .prepare(
+          `SELECT id, company, role, location, season_term, salary
+           FROM internship
+           WHERE ${ACTIVE_WHERE}
+           ORDER BY first_seen_at DESC, id DESC
+           LIMIT 10`
+        )
+        .all()
+        .catch(() => ({ results: [] })),
+    ]);
+
+    const companies = Array.isArray(allCompanies) ? allCompanies : [];
+    const fallbackTotal = companies.reduce((sum, c) => sum + Number(c?.cnt || 0), 0);
+    const totalActive = Number(preStats?.total_internships || fallbackTotal || 0);
+    const companyCount = Number(preStats?.companies_count || companies.length || 0);
+    const topCompanies = companies.slice(0, 10).map((c) => ({
+      company: c.company,
+      cnt: Number(c.cnt || 0),
+      slug: c.slug,
+    }));
+    const sampleJobs = Array.isArray(jobsRes?.results) ? jobsRes.results : [];
+
+    return { totalActive, companyCount, sampleJobs, topCompanies };
+  });
+
+  return payload && typeof payload === "object"
+    ? payload
+    : { totalActive: 0, companyCount: 0, sampleJobs: [], topCompanies: [] };
+}
+
+/**
  * Look up a company by slug from the shared cached company directory (0 D1 reads when warm).
  */
 export async function lookupCompanyStatsBySlug(db, ctx, slug) {
