@@ -28,6 +28,8 @@ import argparse
 import hashlib
 import json
 import logging
+import urllib.error
+import urllib.request
 import os
 import re
 import sqlite3
@@ -1128,6 +1130,42 @@ def main():
     logging.info(
         f"D1 sync complete ({database_id}): total rows_read={total_read}, total rows_written={total_written}."
     )
+
+    # Best-effort Cloudflare Edge Cache purge for hot SSR & JSON catalog keys
+    zone_id = os.getenv("CLOUDFLARE_ZONE_ID", "634a07beda4e166ea30e0ed2bdbfd78d").strip()
+    purge_token = os.getenv("CLOUDFLARE_CACHE_PURGE_TOKEN", "").strip() or api_token
+    if zone_id and purge_token:
+        purge_files = [
+            "https://internping.com/",
+            "https://internping.com/?lang=zh",
+            "https://internping.com/sitemap.xml",
+            "https://internping.com/companies",
+            "https://internping.com/categories",
+            "https://internping.com/digest/latest",
+            "https://internping.com/__internal/json-cache/homepage-ssr-data-v1",
+            "https://internping.com/__internal/json-cache/company-stats-v1",
+            "https://internping.com/__internal/json-cache/category-summaries-v1",
+            "https://internping.com/__internal/json-cache/skill-counts-v1",
+        ]
+        try:
+            req = urllib.request.Request(
+                f"https://api.cloudflare.com/client/v4/zones/{zone_id}/purge_cache",
+                data=json.dumps({"files": purge_files}).encode("utf-8"),
+                method="POST",
+                headers={
+                    "Authorization": f"Bearer {purge_token}",
+                    "Content-Type": "application/json",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                logging.info("Purged %d InternPing edge cache URLs (HTTP %s).", len(purge_files), resp.status)
+        except urllib.error.HTTPError as exc:
+            logging.info(
+                "Skipped edge cache purge (HTTP %s; token lacks Zone.Cache Purge — caches will auto-refresh within 15–30m).",
+                exc.code,
+            )
+        except Exception as exc:
+            logging.info("Skipped edge cache purge (non-fatal): %s", exc)
 
 
 if __name__ == "__main__":

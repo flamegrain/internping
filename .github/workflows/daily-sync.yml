@@ -2,15 +2,14 @@ name: Daily Internship Sync & Quality Audit
 
 on:
   schedule:
-    - cron: '0 8 * * *'
+    # 12:00 UTC = 08:00 AM EST / 20:00 CST (fresh North America workday postings)
+    - cron: '0 12 * * *'
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   sync-and-audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -25,18 +24,24 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Restore incremental sync state from Cloudflare R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python backend/sync_state_r2.py pull
+
       - name: Sync verified sources, enrich community ATS links, check dead links, and prune stale postings
         run: python backend/sync_verified_sources.py --prune-stale --check-links
 
       - name: Run 120-sample stratified data quality audit
         run: |
           python backend/audit_data_quality.py
-          python -c "import json, sys; data = json.load(open('backend/data_quality_audit.json')); assert data.get('passed_all_targets') is True, 'Data quality audit failed!'"
+          python -c "import json; data = json.load(open('backend/data_quality_audit.json')); assert data.get('passed_all_targets') is True, 'Data quality audit failed!'"
 
       - name: Translate new postings into Chinese (zh-CN) with incremental cache
         run: python backend/translate_zh.py --workers 4
 
-      - name: Sync verified snapshot to Cloudflare D1 (internping-db)
+      - name: Sync verified snapshot to Cloudflare D1 (internping-db) & refresh edge cache
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -55,17 +60,14 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: python backend/publish_social_alerts.py --mode daily --max-posts 1
 
-      - name: Commit and push updated database
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add backend/database.db backend/data_quality_audit.json backend/translation_cache_zh.json
-          if [ -f backend/social_posted_cache.json ]; then
-            git add backend/social_posted_cache.json
-          fi
-          if git diff --staged --quiet; then
-            echo "No database changes to commit."
-          else
-            git commit -m "chore(data): automated daily sync & audit ($(date -u +'%Y-%m-%d'))"
-            git push
-          fi
+      - name: Persist updated sync state to Cloudflare R2 (zero Git commits)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python backend/sync_state_r2.py push
+
+      - name: Notify Feishu on sync result (optional if FEISHU_WEBHOOK_URL secret configured)
+        if: always()
+        env:
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+        run: python backend/sync_state_r2.py notify --status "${{ job.status }}"
