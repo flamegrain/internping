@@ -660,7 +660,7 @@ function renderJobHtml(job, relatedJobs, isZh) {
       ${degreeQuote ? `<div class="quote-box"><strong>${isZh ? "JD 学历要求摘录" : "Degree Eligibility Evidence"}</strong>“${esc(degreeQuote)}”</div>` : ""}
       ${h1bInfo ? `<div class="quote-box"><strong>${esc(h1bInfo[isZh ? "zh" : "en"])}</strong><div class="disclaimer">${isZh ? "仅反映该雇主历史 USCIS H-1B 申请趋势，不代表此具体实习岗位的签证担保承诺。" : "Company-level historical USCIS H-1B filing trend only — NOT a sponsorship guarantee for this specific internship posting."}</div></div>` : ""}
 
-      ${skills.length ? `<div style="margin-top:18px"><div class="section-label">${isZh ? "核心技术栈与技能要求" : "Required Skills & Stack"}</div><div class="meta-chips">${skills.map((s) => `<a class="chip" href="/?skill=${encodeURIComponent(s)}${isZh ? "&lang=zh" : ""}">${esc(s)}</a>`).join("")}</div></div>` : ""}
+      ${skills.length ? `<div style="margin-top:18px"><div class="section-label">${isZh ? "核心技术栈与技能要求" : "Required Skills & Stack"}</div><div class="meta-chips">${skills.map((s) => `<a class="chip" rel="nofollow" href="/?skill=${encodeURIComponent(s)}${isZh ? "&lang=zh" : ""}">${esc(s)}</a>`).join("")}</div></div>` : ""}
 
       <div class="cta-row">
         <a id="apply-direct-btn" class="btn-primary" href="${esc(job.url)}" target="_blank" rel="noopener noreferrer">

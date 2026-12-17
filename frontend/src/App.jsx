@@ -396,36 +396,44 @@ function App() {
     fetchFeatured();
   }, []);
 
+  const hasInitialUrlSyncRef = useRef(false);
+
   // Sync filters, language and search to URL query parameters + fetch data
   useEffect(() => {
-    const sp = new URLSearchParams();
-    if (lang === 'zh') sp.set('lang', 'zh');
-    if (searchQuery) sp.set('q', searchQuery);
-    if (page > 1) sp.set('page', String(page));
-    if (pageSize !== 24) sp.set('per_page', String(pageSize));
-    if (viewMode === 'table') sp.set('view', 'table');
-    if (selectedSource) sp.set('source', selectedSource);
-    if (sortBy && sortBy !== 'latest') sp.set('sort', sortBy);
-    if (filters.company) sp.set('company', filters.company);
-    if (filters.location) sp.set('location', filters.location);
-    if (filters.region) sp.set('region', filters.region);
-    if (filters.visa_status) sp.set('visa', filters.visa_status);
-    if (filters.h1b_history) sp.set('h1b', filters.h1b_history);
-    if (filters.exclude_restricted) sp.set('no_citizen', '1');
-    if (filters.exclude_defense) sp.set('no_defense', '1');
-    if (filters.role_category) sp.set('cat', filters.role_category);
-    if (filters.degree_level) sp.set('degree', filters.degree_level);
-    if (filters.skill) sp.set('skill', filters.skill);
-    if (filters.min_hourly) sp.set('min_hr', String(filters.min_hourly));
-    else if (filters.high_salary) sp.set('sal', '1');
-    if (filters.source_type) sp.set('src_type', filters.source_type);
-    if (filters.days) sp.set('days', String(filters.days));
-    if (filters.since) sp.set('since', filters.since);
-    if (filters.term) sp.set('term', filters.term);
-    if (filters.job_type) sp.set('job_type', filters.job_type);
-    const qs = sp.toString();
-    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
-    window.history.replaceState(null, '', nextUrl);
+    if (!hasInitialUrlSyncRef.current) {
+      hasInitialUrlSyncRef.current = true;
+    } else {
+      const sp = new URLSearchParams();
+      if (searchQuery) sp.set('q', searchQuery);
+      if (page > 1) sp.set('page', String(page));
+      if (pageSize !== 24) sp.set('per_page', String(pageSize));
+      if (viewMode === 'table') sp.set('view', 'table');
+      if (selectedSource) sp.set('source', selectedSource);
+      if (sortBy && sortBy !== 'latest') sp.set('sort', sortBy);
+      if (filters.role_category) sp.set('cat', filters.role_category);
+      if (filters.term) sp.set('term', filters.term);
+      if (filters.visa_status) sp.set('visa', filters.visa_status);
+      if (filters.h1b_history) sp.set('h1b', filters.h1b_history);
+      if (filters.min_hourly) sp.set('min_hr', String(filters.min_hourly));
+      else if (filters.high_salary) sp.set('sal', '1');
+      if (filters.location) sp.set('location', filters.location);
+      if (filters.region) sp.set('region', filters.region);
+      if (filters.degree_level) sp.set('degree', filters.degree_level);
+      if (filters.company) sp.set('company', filters.company);
+      if (filters.skill) sp.set('skill', filters.skill);
+      if (filters.exclude_restricted) sp.set('no_citizen', '1');
+      if (filters.exclude_defense) sp.set('no_defense', '1');
+      if (filters.source_type) sp.set('src_type', filters.source_type);
+      if (filters.days) sp.set('days', String(filters.days));
+      if (filters.since) sp.set('since', filters.since);
+      if (filters.job_type) sp.set('job_type', filters.job_type);
+      if (lang === 'zh') sp.set('lang', 'zh');
+      const qs = sp.toString();
+      const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+      if (nextUrl !== `${window.location.pathname}${window.location.search}`) {
+        window.history.replaceState(null, '', nextUrl);
+      }
+    }
 
     fetchInternships(searchQuery, page, pageSize, selectedSource, filters, sortBy, hideApplied);
   }, [lang, page, pageSize, viewMode, searchQuery, selectedSource, filters, sortBy, hideApplied, fetchInternships]);

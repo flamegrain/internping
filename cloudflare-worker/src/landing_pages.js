@@ -758,13 +758,13 @@ export async function handleCategoryPage(request, env, url, ctx) {
         ${
           topSkills.length
             ? `<div class="chips" style="margin-top:16px">
-                ${topSkills.map(([s, n]) => `<a class="chip" href="/?skill=${encodeURIComponent(s)}${isZh ? "&lang=zh" : ""}">${esc(s)} (${n})</a>`).join("")}
+                ${topSkills.map(([s, n]) => `<a class="chip" rel="nofollow" href="/?skill=${encodeURIComponent(s)}${isZh ? "&lang=zh" : ""}">${esc(s)} (${n})</a>`).join("")}
               </div>`
             : ""
         }
 
         <div class="cta-row">
-          <a class="btn-primary" href="${esc(isZh ? cfg.radarHrefZh : cfg.radarHrefEn)}">
+          <a class="btn-primary" rel="nofollow" href="${esc(isZh ? cfg.radarHrefZh : cfg.radarHrefEn)}">
             ${isZh ? `在交互式雷达中按城市 / 学历 / 签证筛选全部 ${totalCount} 条 →` : `Filter All ${totalCount} Roles by City, Degree & Visa →`}
           </a>
           <a class="btn-secondary" href="/digest/latest${q}">${isZh ? "查看本周周报" : "Weekly Digest"}</a>
@@ -785,7 +785,7 @@ export async function handleCategoryPage(request, env, url, ctx) {
                 : `Latest ${jobs.length} ${cfg.shortEn} Openings (${totalCount} Active)`
             }</h2>
           </div>
-          <a class="pill-btn" href="${esc(isZh ? cfg.radarHrefZh : cfg.radarHrefEn)}">${isZh ? "交互式筛选全部 →" : "Interactive Search →"}</a>
+          <a class="pill-btn" rel="nofollow" href="${esc(isZh ? cfg.radarHrefZh : cfg.radarHrefEn)}">${isZh ? "交互式筛选全部 →" : "Interactive Search →"}</a>
         </div>
 
         <div class="job-list">
@@ -1207,14 +1207,14 @@ export async function handleCompanyPage(request, env, url, ctx) {
                   .join("")}
                 ${topSkills
                   .slice(0, 8)
-                  .map(([s]) => `<a class="chip" href="/?skill=${encodeURIComponent(s)}${isZh ? "&lang=zh" : ""}">${esc(s)}</a>`)
+                  .map(([s]) => `<a class="chip" rel="nofollow" href="/?skill=${encodeURIComponent(s)}${isZh ? "&lang=zh" : ""}">${esc(s)}</a>`)
                   .join("")}
               </div>`
             : ""
         }
 
         <div class="cta-row">
-          <a class="btn-primary" href="/?company=${encodeURIComponent(displayCompany)}${isZh ? "&lang=zh" : ""}">
+          <a class="btn-primary" rel="nofollow" href="/?company=${encodeURIComponent(displayCompany)}${isZh ? "&lang=zh" : ""}">
             ${isZh ? `在交互式雷达中筛选 ${esc(displayCompany)} 岗位 →` : `Filter ${esc(displayCompany)} in Interactive Radar →`}
           </a>
           <a class="btn-secondary" href="/companies${q}">${isZh ? "全部核心名企" : "All Top Companies"}</a>
