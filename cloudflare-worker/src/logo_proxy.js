@@ -10,10 +10,19 @@
  *     with binary header inspection to reject Google's 16x16 default grey globe placeholder.
  */
 
-const LOGO_CACHE_VERSION = "v2";
+const LOGO_CACHE_VERSION = "v3";
 const LOGO_HIT_TTL_SEC = 2592000; // 30 days
 const LOGO_MISS_TTL_SEC = 86400; // 24 hours
 const DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+function buildMonogramSvg(domain) {
+  const hostLabel = String(domain || "")
+    .replace(/^www\./i, "")
+    .split(".")[0]
+    .replace(/[^a-z0-9]/gi, "");
+  const initials = (hostLabel.slice(0, 2) || "?").toUpperCase();
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="${initials}"><rect width="64" height="64" rx="14" fill="#F5F3EE"/><rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#E7E5E0" stroke-width="2"/><text x="32" y="34" text-anchor="middle" dominant-baseline="central" font-family="ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace" font-size="24" font-weight="700" fill="#57534E">${initials}</text></svg>`;
+}
 
 function isSafePublicDomain(domain) {
   if (!domain || domain.length > 120) return false;
@@ -244,16 +253,21 @@ export async function handleLogoProxy(request, url, ctx) {
         "X-Logo-Cache": "MISS",
         "X-Logo-Source": foundSource,
         "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex",
       },
     });
   } else {
-    outResp = new Response(null, {
-      status: 404,
+    const svg = buildMonogramSvg(rawDomain);
+    outResp = new Response(svg, {
+      status: 200,
       headers: {
+        "Content-Type": "image/svg+xml; charset=utf-8",
         "Cache-Control": `public, max-age=${LOGO_MISS_TTL_SEC}, s-maxage=${LOGO_MISS_TTL_SEC}`,
         "Access-Control-Allow-Origin": "*",
         "X-Logo-Cache": "MISS",
-        "X-Logo-Source": "none",
+        "X-Logo-Source": "monogram",
+        "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex",
       },
     });
   }

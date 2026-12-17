@@ -1000,12 +1000,13 @@ export async function handleCompanyPage(request, env, url, ctx) {
     const resolved = await resolveCompanyBySlug(db, ctx, canonicalSlug);
     if (!resolved) {
       return new Response(
-        `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Company Not Found — InternPing</title></head><body style="font-family:sans-serif;padding:48px;text-align:center;background:#FAF9F6;color:#1C1917"><h1>Company Not Found</h1><p>This employer currently has no verified listings in InternPing.</p><p><a href="/companies">Browse All Hiring Companies →</a></p></body></html>`,
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, follow"><title>No Active Internships — InternPing</title></head><body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:48px 20px;text-align:center;background:#FAF9F6;color:#1C1917"><h1>No Active Internships Currently Listed</h1><p style="color:#57534E">This employer currently has no open verified internships in InternPing&apos;s daily feed.</p><p style="margin-top:20px"><a href="/companies" style="color:#C2410C;font-weight:700;text-decoration:none">Browse All Hiring Companies →</a> &nbsp;·&nbsp; <a href="/" style="color:#57534E;text-decoration:none">Live Radar</a></p></body></html>`,
         {
-          status: 404,
+          status: 410,
           headers: {
             "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=300, s-maxage=300",
+            "Cache-Control": "public, max-age=600, s-maxage=3600",
+            "X-InternPing-SSR": "company-gone",
           },
         }
       );

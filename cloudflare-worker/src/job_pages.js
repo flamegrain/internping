@@ -748,12 +748,13 @@ export async function handleJobDetailPage(request, env, url, ctx) {
     const job = await db.prepare("SELECT * FROM internship WHERE id = ? LIMIT 1").bind(jobId).first();
     if (!job) {
       return new Response(
-        `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Internship Not Found — InternPing</title></head><body style="font-family:sans-serif;padding:48px;text-align:center;background:#FAF9F6;color:#1C1917"><h1>Internship Not Found</h1><p>This posting is no longer in the InternPing directory.</p><p><a href="/">Browse Active Internships →</a></p></body></html>`,
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, follow"><title>Internship Closed / Expired — InternPing</title></head><body style="font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:48px 20px;text-align:center;background:#FAF9F6;color:#1C1917"><h1>Internship Closed or Expired</h1><p style="color:#57534E">This internship posting has closed on the employer ATS and was removed by InternPing&apos;s daily link verification.</p><p style="margin-top:20px"><a href="/" style="color:#C2410C;font-weight:700;text-decoration:none">Browse Active Internships →</a> &nbsp;·&nbsp; <a href="/categories" style="color:#57534E;text-decoration:none">Browse by Category</a></p></body></html>`,
         {
-          status: 404,
+          status: 410,
           headers: {
             "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=300, s-maxage=300",
+            "Cache-Control": "public, max-age=600, s-maxage=3600",
+            "X-InternPing-SSR": "job-gone",
           },
         }
       );
