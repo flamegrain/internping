@@ -159,6 +159,201 @@ function topCounts(items, limit = 8) {
     .slice(0, limit);
 }
 
+function formatDegreeFull(deg, isZh) {
+  const map = {
+    underclassmen: { en: "Freshman / Sophomore", zh: "大一/大二" },
+    bachelors: { en: "Bachelor's", zh: "本科" },
+    masters: { en: "Master's", zh: "硕士" },
+    phd: { en: "PhD", zh: "博士" },
+    bs_ms: { en: "Bachelor's / Master's", zh: "本科/硕士" },
+    ms_phd: { en: "Master's / PhD", zh: "硕士/博士" },
+    bs_ms_phd: { en: "Bachelor's / Master's / PhD", zh: "本/硕/博" },
+  };
+  return map[deg]?.[isZh ? "zh" : "en"] || "";
+}
+
+function buildHiringBriefAndFaq({
+  jobs,
+  totalCount,
+  isZh,
+  entityName,
+  entityKind, // "company" | "category"
+  lastMod,
+  payStats,
+  topLocations = [],
+  topSkills = [],
+  topEmployers = [],
+  h1bInfo = null,
+}) {
+  const seasonCounts = topCounts(
+    jobs.map((j) => formatSeason(j.season_term, isZh)).filter(Boolean),
+    4
+  );
+  const degreeCounts = topCounts(
+    jobs.map((j) => formatDegreeFull(j.degree_level, isZh)).filter(Boolean),
+    4
+  );
+  const visaOpen = jobs.filter(
+    (j) => j.visa_status === "sponsorship_explicitly_supported" || j.visa_status === "open_to_international"
+  ).length;
+  const visaRestricted = jobs.filter((j) => j.visa_status === "explicitly_restricted").length;
+
+  const seasonSummary = seasonCounts.length
+    ? seasonCounts.map(([k, n]) => `${k} (${n})`).join(isZh ? "、" : ", ")
+    : isZh
+    ? "2027 暑期及滚动招聘（以各岗位 JD 为准）"
+    : "Summer 2027 & rolling cycles (per JD)";
+
+  const degreeSummary = degreeCounts.length
+    ? degreeCounts.map(([k, n]) => `${k} (${n})`).join(isZh ? "、" : ", ")
+    : isZh
+    ? "覆盖本科、硕士及博士在读（详见各岗位 JD）"
+    : "Bachelor's, Master's & PhD students (see individual JDs)";
+
+  const paySummary = payStats.median
+    ? isZh
+      ? `披露时薪中位数 $${payStats.median}/hr，区间 $${payStats.min}–$${payStats.max}/hr（共 ${payStats.hourlyCount} 个时薪披露岗位，零虚构估算）。`
+      : `Disclosed hourly median is $${payStats.median}/hr (range $${payStats.min}–$${payStats.max}/hr across ${payStats.hourlyCount} hourly-disclosed openings; no estimated figures).`
+    : payStats.disclosedCount > 0
+    ? isZh
+      ? `当前有 ${payStats.disclosedCount} 个岗位在官方 JD 中披露了薪资区间，其余岗位以官方 JD 为准（零虚构估算）。`
+      : `${payStats.disclosedCount} openings disclose compensation directly in their official JD; remaining roles list pay per employer JD.`
+    : isZh
+    ? "当前在招岗位未在公开 JD 中统一标注时薪，请点击具体岗位直达官方 ATS 查看（零虚构估算）。"
+    : "Public JDs for these openings do not standardize hourly pay; open individual listings for official ATS compensation details.";
+
+  const visaSummary = isZh
+    ? `${visaOpen > 0 ? `明确标注支持赞助或国际生可投 ${visaOpen} 个` : "签证政策以各岗位 JD 原文为准"}${visaRestricted > 0 ? `，限美籍/绿卡 ${visaRestricted} 个` : ""}${h1bInfo ? `；${h1bInfo.zh}` : ""}。`
+    : `${visaOpen > 0 ? `${visaOpen} openings explicitly indicate sponsorship or F-1 eligibility` : "Work authorization is stated per individual JD"}${visaRestricted > 0 ? `, ${visaRestricted} require US citizenship/PR` : ""}${h1bInfo ? `. ${h1bInfo.en}` : ""}.`;
+
+  const locSummary = topLocations.length
+    ? topLocations.slice(0, 4).map(([l]) => l).join(isZh ? "、" : ", ")
+    : isZh
+    ? "北美主要科技城市及远程"
+    : "Major North America hubs & remote";
+
+  const skillSummary = topSkills.length
+    ? topSkills.slice(0, 6).map(([s]) => s).join(", ")
+    : "";
+
+  const empSummary = topEmployers.length
+    ? topEmployers.slice(0, 5).map((e) => e.company).join(isZh ? "、" : ", ")
+    : "";
+
+  const activeCount = Number(totalCount || jobs.length || 0);
+
+  const briefHtml = `<section class="card" style="margin-top:18px" aria-label="${esc(isZh ? "招聘时间线、薪资与申请门槛速览" : "Hiring Timeline, Pay & Eligibility Brief")}">
+    <div class="section-head">
+      <div>
+        <div class="section-label">${isZh ? "核心投递速览" : "AT-A-GLANCE HIRING BRIEF"}</div>
+        <h2 class="section-title">${
+          isZh
+            ? `${esc(entityName)} 招聘时间线、薪资与申请门槛`
+            : `${esc(entityName)} Hiring Timeline, Compensation & Eligibility`
+        }</h2>
+      </div>
+      <span class="chip">${isZh ? `数据核验：${lastMod}` : `Verified ${lastMod}`}</span>
+    </div>
+    <div class="brief-grid">
+      <div class="brief-item">
+        <div class="brief-k">${isZh ? "开放招聘季与节奏" : "Active Recruiting Cycles"}</div>
+        <p class="brief-v">${esc(seasonSummary)}${isZh ? `。每日自动同步官方 ATS，截至 ${lastMod} 共核验 ${activeCount} 个在招岗位。` : `. Daily official ATS verification confirms ${activeCount} active openings as of ${lastMod}.`}</p>
+      </div>
+      <div class="brief-item">
+        <div class="brief-k">${isZh ? "披露薪资范围" : "Disclosed Compensation"}</div>
+        <p class="brief-v">${esc(paySummary)}</p>
+      </div>
+      <div class="brief-item">
+        <div class="brief-k">${isZh ? "学历门槛与签证参考" : "Degree & Visa Eligibility"}</div>
+        <p class="brief-v">${esc(degreeSummary)} · ${esc(visaSummary)}</p>
+      </div>
+    </div>
+  </section>`;
+
+  const faqs =
+    entityKind === "company"
+      ? [
+          {
+            q: isZh
+              ? `${entityName} 目前开放了哪些 2027 / 2026 实习岗位？`
+              : `Is ${entityName} hiring interns for 2027 & 2026 right now?`,
+            a:
+              activeCount > 0
+                ? isZh
+                  ? `截至 ${lastMod}，InternPing 从 ${entityName} 官方招聘系统核验到 ${activeCount} 个在招实习与 Co-op 岗位，主要覆盖周期：${seasonSummary}，主要地点包括 ${locSummary}。`
+                  : `Yes. As of ${lastMod}, InternPing verifies ${activeCount} open ${entityName} internships and co-ops directly from official ATS feeds, covering ${seasonSummary} across ${locSummary}.`
+                : isZh
+                ? `截至 ${lastMod}，${entityName} 当前窗口暂无开放的核验实习岗位。InternPing 每日自动巡检官方 ATS，新岗位放出后将第一时间收录。`
+                : `As of ${lastMod}, ${entityName} has no active verified internship openings in this recruiting window. InternPing checks official ATS boards daily and lists new roles as soon as they open.`,
+          },
+          {
+            q: isZh
+              ? `${entityName} 实习生薪资/时薪大概是多少？`
+              : `How much do ${entityName} internships pay?`,
+            a: paySummary,
+          },
+          {
+            q: isZh
+              ? `${entityName} 实习对学历和国际生签证（F-1/CPT/H-1B）有什么要求？`
+              : `What degree levels and visa sponsorship options apply to ${entityName} internships?`,
+            a: isZh
+              ? `当前在招岗位学历分布：${degreeSummary}。${visaSummary}${skillSummary ? ` 常见技能要求包括 ${skillSummary}。` : ""}`
+              : `Openings span ${degreeSummary}. ${visaSummary}${skillSummary ? ` Frequent skills mentioned include ${skillSummary}.` : ""}`,
+          },
+        ]
+      : [
+          {
+            q: isZh
+              ? `目前有多少个在招的 ${entityName} 实习岗位？哪些名企在招？`
+              : `How many verified ${entityName} internships are open right now?`,
+            a: isZh
+              ? `截至 ${lastMod}，InternPing 共核验 ${activeCount} 个在招 ${entityName} 实习岗位，主要开放周期为 ${seasonSummary}${empSummary ? `，高频招聘雇主包括 ${empSummary} 等` : ""}。`
+              : `As of ${lastMod}, InternPing tracks ${activeCount} verified active ${entityName} internships across ${seasonSummary}${empSummary ? `, with top hiring employers including ${empSummary}` : ""}.`,
+          },
+          {
+            q: isZh
+              ? `${entityName} 实习的披露时薪水平是多少？`
+              : `What is the typical pay range for ${entityName} internships?`,
+            a: paySummary,
+          },
+          {
+            q: isZh
+              ? `申请 ${entityName} 实习常见学历门槛、核心技能与签证情况如何？`
+              : `What degree levels, core skills, and visa options are common for ${entityName} internships?`,
+            a: isZh
+              ? `学历门槛涵盖 ${degreeSummary}。${visaSummary}${skillSummary ? ` 高频技术栈包括 ${skillSummary}。` : ""}`
+              : `Eligibility spans ${degreeSummary}. ${visaSummary}${skillSummary ? ` Most requested skills include ${skillSummary}.` : ""}`,
+          },
+        ];
+
+  const faqHtml = `<section class="card" style="margin-top:18px" aria-label="${esc(isZh ? "常见问题" : "Frequently Asked Questions")}">
+    <div class="section-head">
+      <div>
+        <div class="section-label">${isZh ? "常见问题解答" : "FREQUENTLY ASKED QUESTIONS"}</div>
+        <h2 class="section-title">${isZh ? `${esc(entityName)} 实习申请 FAQ` : `${esc(entityName)} Internship FAQ`}</h2>
+      </div>
+    </div>
+    <dl class="faq-list">
+      ${faqs
+        .map(
+          (f) => `<div class="faq-item"><dt>${esc(f.q)}</dt><dd>${esc(f.a)}</dd></div>`
+        )
+        .join("")}
+    </dl>
+  </section>`;
+
+  const faqJsonLd = {
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  };
+
+  return { briefHtml, faqHtml, faqJsonLd, seasonCounts };
+}
+
 function renderGa4Snippet() {
   if (!GA4_MEASUREMENT_ID) return "";
   return `<script async src="https://www.googletagmanager.com/gtag/js?id=${GA4_MEASUREMENT_ID}"></script>
@@ -235,11 +430,20 @@ a.chip:hover { border-color:var(--accent); color:var(--accent); }
 .dir-title { font-size:14px; font-weight:700; color:var(--ink); }
 .dir-meta { font-size:12px; color:var(--dim); margin-top:2px; }
 .disclaimer { font-size:11.5px; color:var(--dim); margin-top:10px; padding:10px 12px; border-radius:10px; background:var(--subtle); border-left:3px solid var(--accent); }
+.brief-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.brief-item { background:var(--subtle); border:1px solid var(--border); border-radius:12px; padding:13px 14px; }
+.brief-k { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:var(--accent); margin-bottom:6px; }
+.brief-v { margin:0; font-size:13px; color:var(--muted); line-height:1.55; }
+.faq-list { margin:0; display:flex; flex-direction:column; gap:12px; }
+.faq-item { background:var(--subtle); border:1px solid var(--border); border-radius:12px; padding:13px 15px; }
+.faq-item dt { font-size:14px; font-weight:700; color:var(--ink); margin-bottom:5px; }
+.faq-item dd { margin:0; font-size:13px; color:var(--muted); line-height:1.58; }
 footer { margin-top:36px; padding-top:20px; border-top:1px solid var(--border); font-size:12px; color:var(--dim); display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; align-items:center; }
 footer a { color:var(--muted); font-weight:600; }
 footer a:hover { color:var(--accent); }
 @media (max-width:780px) {
   .stats-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .brief-grid { grid-template-columns:1fr; }
   .job-row { flex-direction:column; align-items:flex-start; }
   .job-actions { width:100%; justify-content:flex-start; }
 }
@@ -633,10 +837,28 @@ export async function handleCategoryPage(request, env, url, ctx) {
     const enUrl = `${SITE_URL}/categories/${cfg.slug}`;
     const zhUrl = `${SITE_URL}/categories/${cfg.slug}?lang=zh`;
     const canonicalUrl = isZh ? zhUrl : enUrl;
+    const catGeo = buildHiringBriefAndFaq({
+      jobs,
+      totalCount,
+      isZh,
+      entityName: isZh ? cfg.shortZh : cfg.shortEn,
+      entityKind: "category",
+      lastMod,
+      payStats,
+      topSkills,
+      topEmployers: topHiringCos,
+    });
+    const paySnippet = payStats.median
+      ? isZh
+        ? `披露时薪中位数 $${payStats.median}/hr，`
+        : `Disclosed pay median $${payStats.median}/hr ($${payStats.min}–$${payStats.max}/hr). `
+      : "";
     const pageTitle = isZh
       ? `${cfg.zhTitle}（${totalCount} 个在招）— InternPing 实习雷达`
-      : `${cfg.enTitle} (${totalCount} Open) — InternPing`;
-    const pageDesc = isZh ? cfg.zhDesc : cfg.enDesc;
+      : `${cfg.enTitle} (${totalCount} Verified Open) — InternPing`;
+    const pageDesc = isZh
+      ? `${paySnippet}${cfg.zhDesc}`
+      : `${paySnippet}${cfg.enDesc}`;
 
     const jsonLdGraph = {
       "@context": "https://schema.org",
@@ -672,6 +894,7 @@ export async function handleCategoryPage(request, env, url, ctx) {
             name: `${j.company} — ${j.role}`,
           })),
         },
+        catGeo.faqJsonLd,
       ],
     };
 
@@ -773,6 +996,8 @@ export async function handleCategoryPage(request, env, url, ctx) {
 
       <div class="chips" style="margin:16px 0 4px">${otherCatsHtml}</div>
 
+      ${catGeo.briefHtml}
+
       ${topCosHtml}
 
       <section class="card" style="margin-top:18px">
@@ -795,7 +1020,9 @@ export async function handleCategoryPage(request, env, url, ctx) {
               : `<p style="padding:20px 0;color:var(--muted)">${isZh ? "当前该类别暂无在招岗位，每日自动同步后会立即更新。" : "No active postings in this track right now. Synced daily from official ATS feeds."}</p>`
           }
         </div>
-      </section>`;
+      </section>
+
+      ${catGeo.faqHtml}`;
 
     const html = wrapHtml({
       isZh,
@@ -1062,12 +1289,33 @@ export async function handleCompanyPage(request, env, url, ctx) {
     const zhUrl = `${SITE_URL}/companies/${canonicalSlug}?lang=zh`;
     const canonicalUrl = isZh ? zhUrl : enUrl;
 
+    const compGeo = buildHiringBriefAndFaq({
+      jobs,
+      totalCount: jobs.length,
+      isZh,
+      entityName: isZh ? zhDisplay : displayCompany,
+      entityKind: "company",
+      lastMod,
+      payStats,
+      topLocations,
+      topSkills,
+      h1bInfo,
+    });
+    const seasonLead = compGeo.seasonCounts.length
+      ? compGeo.seasonCounts.slice(0, 2).map(([s]) => s).join(isZh ? "/" : " & ")
+      : "2027 & 2026";
+    const payLead = payStats.median
+      ? isZh
+        ? `披露时薪中位数 $${payStats.median}/hr（$${payStats.min}–$${payStats.max}/hr），`
+        : `Disclosed pay median $${payStats.median}/hr ($${payStats.min}–$${payStats.max}/hr). `
+      : "";
+
     const title = isZh
-      ? `${zhDisplay} 北美实习岗位（${jobs.length} 个在招 · 2027/2026）— 官方直投、时薪与 H-1B | InternPing 实习雷达`
-      : `${displayCompany} Internships 2027 & 2026 (${jobs.length} Verified Open Roles) — Pay & Visa | InternPing`;
+      ? `${zhDisplay} 北美实习岗位（${jobs.length} 个在招 · ${seasonLead}）— 时薪、门槛与官方直投 | InternPing`
+      : `${displayCompany} Internships ${seasonLead} (${jobs.length} Open) — Pay, Timeline & Visa | InternPing`;
     const description = isZh
-      ? `实时追踪 ${zhDisplay} 当前 ${jobs.length} 个北美在招实习与 Co-op 岗位，100% 直连官方 ATS，附披露时薪、学历要求、JD 签证原句与 USCIS H-1B 历史参考。`
-      : `Browse ${jobs.length} verified open ${displayCompany} internships and co-ops for 2027 & 2026. Direct official ATS apply links, disclosed hourly pay, degree eligibility, and USCIS H-1B context.`;
+      ? `截至 ${lastMod} 核验 ${zhDisplay} 共 ${jobs.length} 个在招北美实习与 Co-op（${seasonLead}），${payLead}直连官方 ATS，附学历门槛、JD 签证原句与 H-1B 参考。`
+      : `${jobs.length} verified open ${displayCompany} internships & co-ops (${seasonLead}, updated ${lastMod}). ${payLead}Direct official ATS links, degree eligibility, and USCIS H-1B history.`;
 
     const robots =
       jobs.length > 0
@@ -1118,6 +1366,7 @@ export async function handleCompanyPage(request, env, url, ctx) {
               },
             ]
           : []),
+        compGeo.faqJsonLd,
       ],
     };
 
@@ -1222,6 +1471,8 @@ export async function handleCompanyPage(request, env, url, ctx) {
         </div>
       </section>
 
+      ${compGeo.briefHtml}
+
       <section class="card" style="margin-top:18px">
         <div class="section-head">
           <div>
@@ -1249,6 +1500,8 @@ export async function handleCompanyPage(request, env, url, ctx) {
           }
         </div>
       </section>
+
+      ${compGeo.faqHtml}
 
       ${
         peers.length
